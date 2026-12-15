@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -48,6 +50,8 @@ fun M3UStudioApp() {
     }
 
     var searchQuery by remember { mutableStateOf("") }
+    var channelSearch by remember { mutableStateOf("") }
+
     var sortMode by remember { mutableStateOf("A-Z") }
     var showSortMenu by remember { mutableStateOf(false) }
     var selectionMode by remember { mutableStateOf(false) }
@@ -66,6 +70,17 @@ fun M3UStudioApp() {
 
     var checkingUrl by remember {
         mutableStateOf<String?>(null)
+    }
+
+    var playingChannel by remember {
+        mutableStateOf<M3uChannel?>(null)
+    }
+
+    // Lepaskan pemain apabila aplikasi ditutup
+    DisposableEffect(Unit) {
+        onDispose {
+            M3uPlayer.release()
+        }
     }
 
     fun saveChannels(updated: List<M3uChannel>) {
@@ -103,6 +118,14 @@ fun M3UStudioApp() {
 
     val categories = channels.groupBy {
         it.category.ifBlank { "Uncategorized" }
+    }
+
+    val searchedChannels = channels.filter { channel ->
+        channel.name.contains(channelSearch, ignoreCase = true) ||
+        channel.category.contains(channelSearch, ignoreCase = true) ||
+        channel.url.contains(channelSearch, ignoreCase = true)
+    }.sortedBy {
+        it.name.lowercase()
     }
 
     // IMPORT M3U
@@ -272,13 +295,20 @@ fun M3UStudioApp() {
                     NavigationBarItem(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
-                        icon = { Text("▦") },
-                        label = { Text("Kategori") }
+                        icon = { Text("▶") },
+                        label = { Text("Senarai Saluran") }
                     )
 
                     NavigationBarItem(
                         selected = selectedTab == 2,
                         onClick = { selectedTab = 2 },
+                        icon = { Text("▦") },
+                        label = { Text("Kategori") }
+                    )
+
+                    NavigationBarItem(
+                        selected = selectedTab == 3,
+                        onClick = { selectedTab = 3 },
                         icon = { Text("⚙") },
                         label = { Text("Tetapan") }
                     )
@@ -307,26 +337,20 @@ fun M3UStudioApp() {
                         Text("Jumlah saluran: ${channels.size}")
                     }
 
-                    // SEARCH
                     item {
                         OutlinedTextField(
                             value = searchQuery,
-                            onValueChange = {
-                                searchQuery = it
-                            },
+                            onValueChange = { searchQuery = it },
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text("Cari saluran...") },
                             singleLine = true
                         )
                     }
 
-                    // SORT
                     item {
                         Box {
                             OutlinedButton(
-                                onClick = {
-                                    showSortMenu = true
-                                },
+                                onClick = { showSortMenu = true },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text("Susun: $sortMode")
@@ -338,12 +362,8 @@ fun M3UStudioApp() {
                                     showSortMenu = false
                                 }
                             ) {
-                                listOf(
-                                    "A-Z",
-                                    "Z-A",
-                                    "Kategori"
-                                ).forEach { option ->
-
+                                listOf("A-Z", "Z-A", "Kategori").forEach {
+                                    option ->
                                     DropdownMenuItem(
                                         text = { Text(option) },
                                         onClick = {
@@ -356,19 +376,15 @@ fun M3UStudioApp() {
                         }
                     }
 
-                    // TAMBAH SALURAN
                     item {
                         Button(
-                            onClick = {
-                                showAddDialog = true
-                            },
+                            onClick = { showAddDialog = true },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Tambah Saluran")
                         }
                     }
 
-                    // IMPORT
                     item {
                         OutlinedButton(
                             onClick = {
@@ -380,7 +396,6 @@ fun M3UStudioApp() {
                         }
                     }
 
-                    // MERGE
                     item {
                         OutlinedButton(
                             onClick = {
@@ -392,15 +407,11 @@ fun M3UStudioApp() {
                         }
                     }
 
-                    // AUTO CATEGORY
                     item {
                         OutlinedButton(
                             onClick = {
-                                saveChannels(
-                                    M3uCategory.organize(channels)
-                                )
-
-                                selectedTab = 1
+                                saveChannels(M3uCategory.organize(channels))
+                                selectedTab = 2
 
                                 Toast.makeText(
                                     context,
@@ -414,13 +425,10 @@ fun M3UStudioApp() {
                         }
                     }
 
-                    // EXPORT
                     item {
                         OutlinedButton(
                             onClick = {
-                                exportLauncher.launch(
-                                    "Nt-User-Playlist.m3u"
-                                )
+                                exportLauncher.launch("Nt-User-Playlist.m3u")
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -428,12 +436,9 @@ fun M3UStudioApp() {
                         }
                     }
 
-                    // STREAM CHECKER
                     item {
                         OutlinedButton(
-                            onClick = {
-                                checkAllStreams()
-                            },
+                            onClick = { checkAllStreams() },
                             enabled = checkingUrl == null &&
                                 channels.isNotEmpty(),
                             modifier = Modifier.fillMaxWidth()
@@ -447,7 +452,6 @@ fun M3UStudioApp() {
                         }
                     }
 
-                    // MULTI SELECT TOOLS
                     item {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -643,8 +647,175 @@ fun M3UStudioApp() {
                     }
                 }
 
-                // TAB KATEGORI
+                // TAB SENARAI SALURAN
                 if (selectedTab == 1) {
+
+                    item {
+                        Text(
+                            "Senarai Saluran",
+                            style = MaterialTheme.typography.headlineSmall
+                        )
+
+                        Text("Jumlah saluran: ${channels.size}")
+                    }
+
+                    item {
+                        OutlinedTextField(
+                            value = channelSearch,
+                            onValueChange = {
+                                channelSearch = it
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = {
+                                Text("Search nama, kategori atau URL...")
+                            },
+                            singleLine = true
+                        )
+                    }
+
+                    // PEMAIN VIDEO
+                    if (playingChannel != null) {
+
+                        item {
+                            Card(
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement =
+                                        Arrangement.spacedBy(8.dp)
+                                ) {
+
+                                    Text(
+                                        "Sedang dimainkan",
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+
+                                    Text(
+                                        playingChannel!!.name,
+                                        style = MaterialTheme.typography.titleLarge
+                                    )
+
+                                    AndroidView(
+                                        factory = { playerContext ->
+                                            PlayerView(playerContext).apply {
+                                                player = M3uPlayer.getPlayer(
+                                                    playerContext
+                                                )
+                                                useController = true
+                                            }
+                                        },
+                                        update = { playerView ->
+                                            playerView.player =
+                                                M3uPlayer.getPlayer(context)
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(220.dp)
+                                    )
+
+                                    Row(
+                                        horizontalArrangement =
+                                            Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                M3uPlayer.pause()
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text("Pause")
+                                        }
+
+                                        OutlinedButton(
+                                            onClick = {
+                                                M3uPlayer.stop()
+                                                playingChannel = null
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text("Stop")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        Text(
+                            "Saluran dijumpai: ${searchedChannels.size}",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+
+                    if (searchedChannels.isEmpty()) {
+                        item {
+                            Text(
+                                if (channels.isEmpty())
+                                    "Belum ada saluran. Import playlist dahulu."
+                                else
+                                    "Tiada saluran dijumpai."
+                            )
+                        }
+                    }
+
+                    items(searchedChannels) { channel ->
+
+                        Card(
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement =
+                                    Arrangement.spacedBy(6.dp)
+                            ) {
+
+                                Text(
+                                    channel.name,
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+
+                                Text(
+                                    "Kategori: ${channel.category}",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement =
+                                        Arrangement.spacedBy(8.dp)
+                                ) {
+
+                                    Button(
+                                        onClick = {
+                                            playingChannel = channel
+                                            M3uPlayer.play(
+                                                context,
+                                                channel.url
+                                            )
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text("▶ Play")
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = {
+                                            editingChannel = channel
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text("Edit")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // TAB KATEGORI
+                if (selectedTab == 2) {
 
                     item {
                         Text(
@@ -658,9 +829,7 @@ fun M3UStudioApp() {
                     item {
                         OutlinedButton(
                             onClick = {
-                                saveChannels(
-                                    M3uCategory.organize(channels)
-                                )
+                                saveChannels(M3uCategory.organize(channels))
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -734,7 +903,7 @@ fun M3UStudioApp() {
                 }
 
                 // TAB TETAPAN
-                if (selectedTab == 2) {
+                if (selectedTab == 3) {
 
                     item {
                         Text(
@@ -795,7 +964,7 @@ fun M3UStudioApp() {
 
                     item {
                         Text(
-                            "Ciri tambahan seperti Cloud Backup, EPG dan Video Player akan dibangunkan dalam kemas kini seterusnya.",
+                            "Ciri tambahan seperti Cloud Backup dan EPG akan dibangunkan dalam kemas kini seterusnya.",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
