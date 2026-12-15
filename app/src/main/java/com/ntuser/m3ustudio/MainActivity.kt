@@ -698,7 +698,7 @@ fun M3UStudioApp() {
                     // PEMAIN VIDEO
                     if (playingChannel != null) {
 
-                        item {
+                        stickyHeader {
                             Card(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
