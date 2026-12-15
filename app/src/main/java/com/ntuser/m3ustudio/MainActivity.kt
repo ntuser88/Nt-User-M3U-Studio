@@ -10,10 +10,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
@@ -34,14 +36,28 @@ fun M3UStudioApp() {
     val scope = rememberCoroutineScope()
 
     var darkMode by remember { mutableStateOf(true) }
-    var showDialog by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableIntStateOf(0) }
-    var expandedCategory by remember {
-        mutableStateOf<String?>(null)
+
+    var showAddDialog by remember { mutableStateOf(false) }
+    var editingChannel by remember {
+        mutableStateOf<M3uChannel?>(null)
     }
 
     var channels by remember {
         mutableStateOf(M3uStorage.load(context))
+    }
+
+    var searchQuery by remember { mutableStateOf("") }
+    var sortMode by remember { mutableStateOf("A-Z") }
+    var showSortMenu by remember { mutableStateOf(false) }
+    var selectionMode by remember { mutableStateOf(false) }
+
+    var selectedUrls by remember {
+        mutableStateOf(setOf<String>())
+    }
+
+    var expandedCategory by remember {
+        mutableStateOf<String?>(null)
     }
 
     var streamStatus by remember {
@@ -50,6 +66,39 @@ fun M3UStudioApp() {
 
     var checkingUrl by remember {
         mutableStateOf<String?>(null)
+    }
+
+    fun saveChannels(updated: List<M3uChannel>) {
+        channels = updated
+        M3uStorage.save(context, updated)
+
+        selectedUrls = selectedUrls.intersect(
+            updated.map { it.url }.toSet()
+        )
+    }
+
+    val filteredChannels = channels.filter { channel ->
+        channel.name.contains(searchQuery, ignoreCase = true) ||
+        channel.category.contains(searchQuery, ignoreCase = true) ||
+        channel.url.contains(searchQuery, ignoreCase = true)
+    }
+
+    val sortedChannels = when (sortMode) {
+        "Z-A" -> filteredChannels.sortedByDescending {
+            it.name.lowercase()
+        }
+
+        "Kategori" -> filteredChannels.sortedWith(
+            compareBy<M3uChannel> {
+                it.category.lowercase()
+            }.thenBy {
+                it.name.lowercase()
+            }
+        )
+
+        else -> filteredChannels.sortedBy {
+            it.name.lowercase()
+        }
     }
 
     val categories = channels.groupBy {
@@ -65,11 +114,9 @@ fun M3UStudioApp() {
                 val content = M3uFileManager.readFromUri(context, uri)
                 val imported = M3uParser.parse(content)
 
-                channels = M3uMerger.merge(
-                    listOf(channels, imported)
+                saveChannels(
+                    M3uMerger.merge(listOf(channels, imported))
                 )
-
-                M3uStorage.save(context, channels)
 
                 Toast.makeText(
                     context,
@@ -97,11 +144,9 @@ fun M3UStudioApp() {
                 val imported = M3uParser.parse(content)
                 val oldCount = channels.size
 
-                channels = M3uMerger.merge(
-                    listOf(channels, imported)
+                saveChannels(
+                    M3uMerger.merge(listOf(channels, imported))
                 )
-
-                M3uStorage.save(context, channels)
 
                 Toast.makeText(
                     context,
@@ -133,10 +178,8 @@ fun M3UStudioApp() {
 
                 Toast.makeText(
                     context,
-                    if (success)
-                        "Playlist berjaya dieksport!"
-                    else
-                        "Gagal eksport playlist",
+                    if (success) "Playlist berjaya dieksport!"
+                    else "Gagal eksport playlist",
                     Toast.LENGTH_LONG
                 ).show()
 
@@ -150,7 +193,7 @@ fun M3UStudioApp() {
         }
     }
 
-    // SEMAK SATU STREAM
+    // SEMAK STREAM
     fun checkStream(url: String) {
         if (checkingUrl != null) return
 
@@ -167,7 +210,7 @@ fun M3UStudioApp() {
         }
     }
 
-    // SEMAK SEMUA STREAM SECARA BERURUTAN
+    // SEMAK SEMUA STREAM
     fun checkAllStreams() {
         if (checkingUrl != null) return
 
@@ -175,9 +218,7 @@ fun M3UStudioApp() {
             for (channel in channels) {
                 checkingUrl = channel.url
 
-                val online = M3uStreamChecker.check(
-                    channel.url
-                )
+                val online = M3uStreamChecker.check(channel.url)
 
                 streamStatus = streamStatus + (
                     channel.url to if (online) "ONLINE" else "OFFLINE"
@@ -188,17 +229,15 @@ fun M3UStudioApp() {
 
             Toast.makeText(
                 context,
-                "Semakan semua stream selesai",
+                "Semakan stream selesai",
                 Toast.LENGTH_LONG
             ).show()
         }
     }
 
     MaterialTheme(
-        colorScheme = if (darkMode)
-            darkColorScheme()
-        else
-            lightColorScheme()
+        colorScheme = if (darkMode) darkColorScheme()
+        else lightColorScheme()
     ) {
 
         Scaffold(
@@ -207,6 +246,15 @@ fun M3UStudioApp() {
                 TopAppBar(
                     title = {
                         Text("Nt-User M3U Studio")
+                    },
+                    actions = {
+                        TextButton(
+                            onClick = {
+                                darkMode = !darkMode
+                            }
+                        ) {
+                            Text(if (darkMode) "Light" else "Dark")
+                        }
                     }
                 )
             },
@@ -244,40 +292,85 @@ fun M3UStudioApp() {
                     .fillMaxSize()
                     .padding(padding)
                     .padding(16.dp),
-
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
 
-                // TAB 1: PLAYLIST
+                // TAB PLAYLIST
                 if (selectedTab == 0) {
 
                     item {
                         Text(
-                            "Pengurusan Playlist",
+                            "Playlist Manager 2.0",
                             style = MaterialTheme.typography.headlineSmall
                         )
 
                         Text("Jumlah saluran: ${channels.size}")
                     }
 
+                    // SEARCH
+                    item {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = {
+                                searchQuery = it
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Cari saluran...") },
+                            singleLine = true
+                        )
+                    }
+
+                    // SORT
+                    item {
+                        Box {
+                            OutlinedButton(
+                                onClick = {
+                                    showSortMenu = true
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Susun: $sortMode")
+                            }
+
+                            DropdownMenu(
+                                expanded = showSortMenu,
+                                onDismissRequest = {
+                                    showSortMenu = false
+                                }
+                            ) {
+                                listOf(
+                                    "A-Z",
+                                    "Z-A",
+                                    "Kategori"
+                                ).forEach { option ->
+
+                                    DropdownMenuItem(
+                                        text = { Text(option) },
+                                        onClick = {
+                                            sortMode = option
+                                            showSortMenu = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // TAMBAH SALURAN
                     item {
                         Button(
-                            onClick = { showDialog = true },
+                            onClick = {
+                                showAddDialog = true
+                            },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Tambah Saluran")
                         }
                     }
 
+                    // IMPORT
                     item {
-                        Text(
-                            "Menu Pengurusan",
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                    }
-
-                    item {
-                        Button(
+                        OutlinedButton(
                             onClick = {
                                 importLauncher.launch(arrayOf("*/*"))
                             },
@@ -287,6 +380,7 @@ fun M3UStudioApp() {
                         }
                     }
 
+                    // MERGE
                     item {
                         OutlinedButton(
                             onClick = {
@@ -298,19 +392,21 @@ fun M3UStudioApp() {
                         }
                     }
 
+                    // AUTO CATEGORY
                     item {
                         OutlinedButton(
                             onClick = {
-                                channels = M3uCategory.organize(channels)
-                                M3uStorage.save(context, channels)
+                                saveChannels(
+                                    M3uCategory.organize(channels)
+                                )
+
+                                selectedTab = 1
 
                                 Toast.makeText(
                                     context,
                                     "Kategori dikemas kini",
                                     Toast.LENGTH_SHORT
                                 ).show()
-
-                                selectedTab = 1
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -318,21 +414,7 @@ fun M3UStudioApp() {
                         }
                     }
 
-                    item {
-                        OutlinedButton(
-                            onClick = { checkAllStreams() },
-                            enabled = checkingUrl == null && channels.isNotEmpty(),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                if (checkingUrl != null)
-                                    "Sedang menyemak..."
-                                else
-                                    "Stream Checker"
-                            )
-                        }
-                    }
-
+                    // EXPORT
                     item {
                         OutlinedButton(
                             onClick = {
@@ -346,65 +428,122 @@ fun M3UStudioApp() {
                         }
                     }
 
+                    // STREAM CHECKER
                     item {
                         OutlinedButton(
                             onClick = {
-                                Toast.makeText(
-                                    context,
-                                    "EPG Manager belum diaktifkan",
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                                checkAllStreams()
                             },
+                            enabled = checkingUrl == null &&
+                                channels.isNotEmpty(),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("EPG Manager")
+                            Text(
+                                if (checkingUrl != null)
+                                    "Sedang menyemak..."
+                                else
+                                    "Semak Semua Stream"
+                            )
                         }
                     }
 
+                    // MULTI SELECT TOOLS
                     item {
-                        OutlinedButton(
-                            onClick = {
-                                Toast.makeText(
-                                    context,
-                                    "Video Player belum diaktifkan",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            },
-                            modifier = Modifier.fillMaxWidth()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("Video Player")
+                            OutlinedButton(
+                                onClick = {
+                                    selectionMode = !selectionMode
+                                    selectedUrls = emptySet()
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    if (selectionMode)
+                                        "Batal Pilihan"
+                                    else
+                                        "Pilih Banyak"
+                                )
+                            }
+
+                            if (selectionMode) {
+                                OutlinedButton(
+                                    onClick = {
+                                        selectedUrls =
+                                            if (selectedUrls.size == sortedChannels.size)
+                                                emptySet()
+                                            else
+                                                sortedChannels.map { it.url }.toSet()
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Pilih Semua")
+                                }
+                            }
                         }
                     }
 
-                    item {
-                        OutlinedButton(
-                            onClick = {
-                                Toast.makeText(
-                                    context,
-                                    "Backup & Restore belum diaktifkan",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Backup & Restore")
+                    if (selectionMode) {
+                        item {
+                            Text(
+                                "${selectedUrls.size} saluran dipilih",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+
+                            Button(
+                                onClick = {
+                                    if (selectedUrls.isNotEmpty()) {
+                                        val remaining = channels.filter {
+                                            it.url !in selectedUrls
+                                        }
+
+                                        saveChannels(remaining)
+                                        streamStatus = streamStatus.filterKeys {
+                                            it !in selectedUrls
+                                        }
+
+                                        selectedUrls = emptySet()
+                                        selectionMode = false
+
+                                        Toast.makeText(
+                                            context,
+                                            "Saluran berjaya dipadam",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                },
+                                enabled = selectedUrls.isNotEmpty(),
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.error
+                                )
+                            ) {
+                                Text("Padam ${selectedUrls.size} Saluran")
+                            }
                         }
                     }
 
                     item {
                         Text(
-                            "Senarai Saluran",
+                            "Senarai Saluran (${sortedChannels.size})",
                             style = MaterialTheme.typography.titleLarge
                         )
                     }
 
-                    if (channels.isEmpty()) {
+                    if (sortedChannels.isEmpty()) {
                         item {
-                            Text("Belum ada saluran. Import fail M3U dahulu.")
+                            Text(
+                                if (channels.isEmpty())
+                                    "Belum ada saluran. Import playlist dahulu."
+                                else
+                                    "Tiada saluran ditemui."
+                            )
                         }
                     }
 
-                    items(channels) { channel ->
+                    items(sortedChannels) { channel ->
 
                         Card(
                             modifier = Modifier.fillMaxWidth()
@@ -413,12 +552,35 @@ fun M3UStudioApp() {
                                 modifier = Modifier.padding(12.dp)
                             ) {
 
+                                if (selectionMode) {
+                                    Row(
+                                        horizontalArrangement =
+                                            Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            "Pilih saluran",
+                                            modifier = Modifier.weight(1f)
+                                        )
+
+                                        Checkbox(
+                                            checked = channel.url in selectedUrls,
+                                            onCheckedChange = { checked ->
+                                                selectedUrls =
+                                                    if (checked)
+                                                        selectedUrls + channel.url
+                                                    else
+                                                        selectedUrls - channel.url
+                                            }
+                                        )
+                                    }
+                                }
+
                                 Text(
                                     channel.name,
                                     style = MaterialTheme.typography.titleMedium
                                 )
 
-                                Text(channel.category)
+                                Text("Kategori: ${channel.category}")
 
                                 Text(
                                     channel.url,
@@ -431,40 +593,57 @@ fun M3UStudioApp() {
                                     Text("Status: $status")
                                 }
 
-                                TextButton(
-                                    onClick = {
-                                        checkStream(channel.url)
-                                    },
-                                    enabled = checkingUrl == null
+                                Row(
+                                    horizontalArrangement =
+                                        Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Text(
-                                        if (checkingUrl == channel.url)
-                                            "Menyemak..."
-                                        else
-                                            "Semak Stream"
-                                    )
-                                }
 
-                                TextButton(
-                                    onClick = {
-                                        channels = channels.filter {
-                                            it.url != channel.url
+                                    TextButton(
+                                        onClick = {
+                                            editingChannel = channel
                                         }
-
-                                        M3uStorage.save(context, channels)
-
-                                        streamStatus =
-                                            streamStatus - channel.url
+                                    ) {
+                                        Text("Edit")
                                     }
-                                ) {
-                                    Text("Padam")
+
+                                    TextButton(
+                                        onClick = {
+                                            checkStream(channel.url)
+                                        },
+                                        enabled = checkingUrl == null
+                                    ) {
+                                        Text(
+                                            if (checkingUrl == channel.url)
+                                                "Menyemak..."
+                                            else
+                                                "Semak"
+                                        )
+                                    }
+
+                                    TextButton(
+                                        onClick = {
+                                            saveChannels(
+                                                channels.filter {
+                                                    it.url != channel.url
+                                                }
+                                            )
+
+                                            streamStatus =
+                                                streamStatus - channel.url
+                                        }
+                                    ) {
+                                        Text(
+                                            "Padam",
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                // TAB 2: KATEGORI
+                // TAB KATEGORI
                 if (selectedTab == 1) {
 
                     item {
@@ -479,8 +658,9 @@ fun M3UStudioApp() {
                     item {
                         OutlinedButton(
                             onClick = {
-                                channels = M3uCategory.organize(channels)
-                                M3uStorage.save(context, channels)
+                                saveChannels(
+                                    M3uCategory.organize(channels)
+                                )
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -490,7 +670,7 @@ fun M3UStudioApp() {
 
                     if (categories.isEmpty()) {
                         item {
-                            Text("Belum ada kategori. Import playlist dahulu.")
+                            Text("Belum ada kategori.")
                         }
                     }
 
@@ -514,13 +694,14 @@ fun M3UStudioApp() {
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
-                                        "$category  (${categories[category]?.size ?: 0})"
+                                        "$category (${categories[category]?.size ?: 0})"
                                     )
                                 }
 
                                 if (expandedCategory == category) {
 
-                                    categories[category].orEmpty().forEach { channel ->
+                                    categories[category].orEmpty().forEach {
+                                        channel ->
 
                                         HorizontalDivider()
 
@@ -539,23 +720,10 @@ fun M3UStudioApp() {
 
                                             TextButton(
                                                 onClick = {
-                                                    checkStream(channel.url)
-                                                },
-                                                enabled = checkingUrl == null
+                                                    editingChannel = channel
+                                                }
                                             ) {
-                                                Text(
-                                                    if (checkingUrl == channel.url)
-                                                        "Menyemak..."
-                                                    else
-                                                        "Semak Stream"
-                                                )
-                                            }
-
-                                            val status =
-                                                streamStatus[channel.url]
-
-                                            if (status != null) {
-                                                Text("Status: $status")
+                                                Text("Edit Saluran")
                                             }
                                         }
                                     }
@@ -565,7 +733,7 @@ fun M3UStudioApp() {
                     }
                 }
 
-                // TAB 3: TETAPAN
+                // TAB TETAPAN
                 if (selectedTab == 2) {
 
                     item {
@@ -576,9 +744,7 @@ fun M3UStudioApp() {
                     }
 
                     item {
-                        Card(
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
+                        Card {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -586,7 +752,6 @@ fun M3UStudioApp() {
                                 horizontalArrangement =
                                     Arrangement.SpaceBetween
                             ) {
-
                                 Column {
                                     Text(
                                         "Dark / Light Mode",
@@ -612,9 +777,7 @@ fun M3UStudioApp() {
                     }
 
                     item {
-                        Card(
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
+                        Card {
                             Column(
                                 modifier = Modifier.padding(16.dp)
                             ) {
@@ -632,7 +795,7 @@ fun M3UStudioApp() {
 
                     item {
                         Text(
-                            "Tetapan pemain, cloud backup dan konfigurasi tambahan akan dibangunkan dalam kemas kini seterusnya.",
+                            "Ciri tambahan seperti Cloud Backup, EPG dan Video Player akan dibangunkan dalam kemas kini seterusnya.",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -641,15 +804,15 @@ fun M3UStudioApp() {
         }
 
         // DIALOG TAMBAH SALURAN
-        if (showDialog) {
+        if (showAddDialog) {
 
             var name by remember { mutableStateOf("") }
             var url by remember { mutableStateOf("") }
+            var category by remember { mutableStateOf("") }
 
             AlertDialog(
-
                 onDismissRequest = {
-                    showDialog = false
+                    showAddDialog = false
                 },
 
                 title = {
@@ -658,7 +821,6 @@ fun M3UStudioApp() {
 
                 text = {
                     Column {
-
                         OutlinedTextField(
                             value = name,
                             onValueChange = { name = it },
@@ -668,7 +830,16 @@ fun M3UStudioApp() {
                         OutlinedTextField(
                             value = url,
                             onValueChange = { url = it },
-                            label = { Text("URL Stream") }
+                            label = { Text("URL Stream") },
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Uri
+                            )
+                        )
+
+                        OutlinedTextField(
+                            value = category,
+                            onValueChange = { category = it },
+                            label = { Text("Kategori") }
                         )
                     }
                 },
@@ -676,34 +847,30 @@ fun M3UStudioApp() {
                 confirmButton = {
                     TextButton(
                         onClick = {
-
                             if (
                                 name.isNotBlank() &&
                                 (
-                                    url.startsWith("http://") ||
-                                    url.startsWith("https://")
+                                    url.trim().startsWith("http://") ||
+                                    url.trim().startsWith("https://")
                                 )
                             ) {
-
                                 val newChannel = M3uChannel(
                                     name = name.trim(),
                                     url = url.trim(),
-                                    category = M3uCategory.detect(name)
+                                    category = category.trim().ifBlank {
+                                        M3uCategory.detect(name)
+                                    }
                                 )
 
-                                channels = M3uMerger.merge(
-                                    listOf(
-                                        channels,
-                                        listOf(newChannel)
+                                saveChannels(
+                                    M3uMerger.merge(
+                                        listOf(channels, listOf(newChannel))
                                     )
                                 )
 
-                                M3uStorage.save(context, channels)
-
-                                showDialog = false
+                                showAddDialog = false
 
                             } else {
-
                                 Toast.makeText(
                                     context,
                                     "Sila masukkan nama dan URL yang sah",
@@ -719,13 +886,137 @@ fun M3UStudioApp() {
                 dismissButton = {
                     TextButton(
                         onClick = {
-                            showDialog = false
+                            showAddDialog = false
                         }
                     ) {
                         Text("Batal")
                     }
                 }
             )
+        }
+
+        // DIALOG EDIT SALURAN
+        editingChannel?.let { original ->
+
+            key(original.url) {
+
+                var name by remember {
+                    mutableStateOf(original.name)
+                }
+
+                var url by remember {
+                    mutableStateOf(original.url)
+                }
+
+                var category by remember {
+                    mutableStateOf(original.category)
+                }
+
+                AlertDialog(
+                    onDismissRequest = {
+                        editingChannel = null
+                    },
+
+                    title = {
+                        Text("Edit Saluran")
+                    },
+
+                    text = {
+                        Column {
+                            OutlinedTextField(
+                                value = name,
+                                onValueChange = { name = it },
+                                label = { Text("Nama Saluran") }
+                            )
+
+                            OutlinedTextField(
+                                value = url,
+                                onValueChange = { url = it },
+                                label = { Text("URL Stream") },
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Uri
+                                )
+                            )
+
+                            OutlinedTextField(
+                                value = category,
+                                onValueChange = { category = it },
+                                label = { Text("Kategori") }
+                            )
+                        }
+                    },
+
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                val newUrl = url.trim()
+
+                                if (
+                                    name.isNotBlank() &&
+                                    (
+                                        newUrl.startsWith("http://") ||
+                                        newUrl.startsWith("https://")
+                                    )
+                                ) {
+
+                                    val updatedChannel = original.copy(
+                                        name = name.trim(),
+                                        url = newUrl,
+                                        category = category.trim().ifBlank {
+                                            M3uCategory.detect(name)
+                                        }
+                                    )
+
+                                    val updated = channels.map {
+                                        if (it.url == original.url)
+                                            updatedChannel
+                                        else
+                                            it
+                                    }
+
+                                    val duplicateExists = updated
+                                        .groupBy { it.url }
+                                        .any { it.value.size > 1 }
+
+                                    if (duplicateExists) {
+                                        Toast.makeText(
+                                            context,
+                                            "URL tersebut sudah digunakan saluran lain",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    } else {
+                                        saveChannels(updated)
+
+                                        streamStatus =
+                                            streamStatus - original.url
+
+                                        editingChannel = null
+                                    }
+
+                                } else {
+                                    Toast.makeText(
+                                        context,
+                                        "Sila masukkan nama dan URL yang sah",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        ) {
+                            Text("Simpan")
+                        }
+                    },
+
+                    dismissButton = {
+                        TextButton(
+                            onClick = {
+                                editingChannel = null
+                            }
+                        ) {
+                            Text("Batal")
+                        }
+                    }
+                )
+            }
         }
     }
 }
