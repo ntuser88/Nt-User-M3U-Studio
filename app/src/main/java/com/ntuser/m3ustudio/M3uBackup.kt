@@ -14,6 +14,7 @@ object M3uBackup {
         val array = JSONArray()
 
         channels.forEach { channel ->
+
             val item = JSONObject()
 
             item.put("name", channel.name)
@@ -22,11 +23,22 @@ object M3uBackup {
             item.put("logo", channel.logo)
             item.put("tvgId", channel.tvgId)
 
+            item.put("userAgent", channel.userAgent)
+            item.put("referer", channel.referer)
+
+            val headers = JSONObject()
+
+            channel.customHeaders.forEach { (key, value) ->
+                headers.put(key, value)
+            }
+
+            item.put("customHeaders", headers)
+
             array.put(item)
         }
 
         root.put("app", "Nt-User M3U Studio")
-        root.put("version", 1)
+        root.put("version", 2)
         root.put("channels", array)
 
         return root.toString(2)
@@ -37,12 +49,29 @@ object M3uBackup {
     ): List<M3uChannel> {
 
         return try {
+
             val root = JSONObject(json)
             val array = root.getJSONArray("channels")
             val channels = mutableListOf<M3uChannel>()
 
             for (i in 0 until array.length()) {
+
                 val item = array.getJSONObject(i)
+
+                val headersObject = item.optJSONObject(
+                    "customHeaders"
+                )
+
+                val headers = mutableMapOf<String, String>()
+
+                if (headersObject != null) {
+                    val keys = headersObject.keys()
+
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        headers[key] = headersObject.optString(key)
+                    }
+                }
 
                 channels.add(
                     M3uChannel(
@@ -53,7 +82,10 @@ object M3uBackup {
                             "Uncategorized"
                         ),
                         logo = item.optString("logo"),
-                        tvgId = item.optString("tvgId")
+                        tvgId = item.optString("tvgId"),
+                        userAgent = item.optString("userAgent"),
+                        referer = item.optString("referer"),
+                        customHeaders = headers
                     )
                 )
             }
