@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 
 object M3uPlayer {
@@ -15,10 +16,28 @@ object M3uPlayer {
 
     private val errorListener = object : Player.Listener {
         override fun onPlayerError(error: PlaybackException) {
+
+            var cause: Throwable? = error
+            var httpCode: Int? = null
+
+            while (cause != null) {
+                if (cause is HttpDataSource.InvalidResponseCodeException) {
+                    httpCode = cause.responseCode
+                    break
+                }
+                cause = cause.cause
+            }
+
+            val message = if (httpCode != null) {
+                "HTTP $httpCode: Pelayan menolak permintaan"
+            } else {
+                "Ralat pemain: ${error.errorCodeName}"
+            }
+
             appContext?.let {
                 Toast.makeText(
                     it,
-                    "Gagal memainkan stream: ${error.errorCodeName}",
+                    message,
                     Toast.LENGTH_LONG
                 ).show()
             }
