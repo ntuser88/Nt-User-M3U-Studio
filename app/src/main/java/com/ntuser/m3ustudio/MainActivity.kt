@@ -74,6 +74,43 @@ fun M3UStudioApp() {
         }
     }
 
+    // EXPORT M3U
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument(
+            "audio/x-mpegurl"
+        )
+    ) { uri ->
+
+        if (uri != null) {
+            try {
+                val content = M3uParser.generate(channels)
+
+                val success = M3uFileManager.writeToUri(
+                    context,
+                    uri,
+                    content
+                )
+
+                Toast.makeText(
+                    context,
+                    if (success) {
+                        "Playlist berjaya dieksport!"
+                    } else {
+                        "Gagal mengeksport playlist"
+                    },
+                    Toast.LENGTH_LONG
+                ).show()
+
+            } catch (e: Exception) {
+                Toast.makeText(
+                    context,
+                    "Ralat semasa eksport",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
     MaterialTheme(
         colorScheme = if (darkMode) {
             darkColorScheme()
@@ -165,6 +202,12 @@ fun M3UStudioApp() {
                                             "text/plain",
                                             "*/*"
                                         )
+                                    )
+                                }
+
+                                "Export M3U" -> {
+                                    exportLauncher.launch(
+                                        "Nt-User-Playlist.m3u"
                                     )
                                 }
 
