@@ -46,8 +46,7 @@ fun M3UStudioApp() {
         if (uri != null) {
             try {
                 val content = M3uFileManager.readFromUri(
-                    context,
-                    uri
+                    context, uri
                 )
 
                 val imported = M3uParser.parse(content)
@@ -74,6 +73,45 @@ fun M3UStudioApp() {
         }
     }
 
+    // IMPORT PLAYLIST KEDUA UNTUK MERGE
+    val mergeLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+
+        if (uri != null) {
+            try {
+                val content = M3uFileManager.readFromUri(
+                    context, uri
+                )
+
+                val imported = M3uParser.parse(content)
+
+                val oldCount = channels.size
+
+                channels = M3uMerger.merge(
+                    listOf(channels, imported)
+                )
+
+                val added = channels.size - oldCount
+
+                M3uStorage.save(context, channels)
+
+                Toast.makeText(
+                    context,
+                    "$added saluran baharu berjaya digabungkan",
+                    Toast.LENGTH_LONG
+                ).show()
+
+            } catch (e: Exception) {
+                Toast.makeText(
+                    context,
+                    "Gagal menggabungkan playlist",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
     // EXPORT M3U
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument(
@@ -86,9 +124,7 @@ fun M3UStudioApp() {
                 val content = M3uParser.generate(channels)
 
                 val success = M3uFileManager.writeToUri(
-                    context,
-                    uri,
-                    content
+                    context, uri, content
                 )
 
                 Toast.makeText(
@@ -195,14 +231,31 @@ fun M3UStudioApp() {
 
                                 "Import M3U" -> {
                                     importLauncher.launch(
-                                        arrayOf(
-                                            "application/vnd.apple.mpegurl",
-                                            "application/x-mpegURL",
-                                            "audio/x-mpegurl",
-                                            "text/plain",
-                                            "*/*"
-                                        )
+                                        arrayOf("*/*")
                                     )
+                                }
+
+                                "Merge Playlist" -> {
+                                    mergeLauncher.launch(
+                                        arrayOf("*/*")
+                                    )
+                                }
+
+                                "Auto Category" -> {
+
+                                    channels = M3uCategory.organize(
+                                        channels
+                                    )
+
+                                    M3uStorage.save(
+                                        context, channels
+                                    )
+
+                                    Toast.makeText(
+                                        context,
+                                        "Kategori berjaya dikemas kini!",
+                                        Toast.LENGTH_LONG
+                                    ).show()
                                 }
 
                                 "Export M3U" -> {
@@ -263,8 +316,7 @@ fun M3UStudioApp() {
                                     }
 
                                     M3uStorage.save(
-                                        context,
-                                        channels
+                                        context, channels
                                     )
                                 }
                             ) {
@@ -294,7 +346,6 @@ fun M3UStudioApp() {
                     Text("Tambah Saluran")
                 },
                 text = {
-
                     Column {
 
                         OutlinedTextField(
@@ -319,7 +370,6 @@ fun M3UStudioApp() {
                     }
                 },
                 confirmButton = {
-
                     TextButton(
                         onClick = {
 
@@ -340,8 +390,7 @@ fun M3UStudioApp() {
                                 channels = channels + newChannel
 
                                 M3uStorage.save(
-                                    context,
-                                    channels
+                                    context, channels
                                 )
 
                                 showDialog = false
@@ -360,7 +409,6 @@ fun M3UStudioApp() {
                     }
                 },
                 dismissButton = {
-
                     TextButton(
                         onClick = {
                             showDialog = false
