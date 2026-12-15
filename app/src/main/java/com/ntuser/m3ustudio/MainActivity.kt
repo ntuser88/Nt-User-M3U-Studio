@@ -1,4 +1,3 @@
-
 package com.ntuser.m3ustudio
 
 import android.os.Bundle
@@ -24,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,7 +61,7 @@ fun M3UStudioApp() {
     var showSortMenu by remember { mutableStateOf(false) }
     var selectionMode by remember { mutableStateOf(false) }
 
-    var selectedUrls by remember {
+    var selectedIds by remember {
         mutableStateOf(setOf<String>())
     }
 
@@ -70,10 +70,10 @@ fun M3UStudioApp() {
     }
 
     var streamStatus by remember {
-        mutableStateOf<Map<String, String>>(emptyMap())
+        mutableStateOf>(emptyMap())
     }
 
-    var checkingUrl by remember {
+    var checkingId by remember {
         mutableStateOf<String?>(null)
     }
 
@@ -95,9 +95,9 @@ fun M3UStudioApp() {
         channels = updated
         M3uStorage.save(context, updated)
 
-        selectedUrls = selectedUrls.intersect(
-            updated.map { it.url }.toSet()
-        )
+        val validIds = updated.map { it.id }.toSet()
+        selectedIds = selectedIds.intersect(validIds)
+        streamStatus = streamStatus.filterKeys { it in validIds }
     }
 
     val filteredChannels = channels.filter { channel ->
@@ -227,43 +227,43 @@ fun M3UStudioApp() {
     }
 
     // SEMAK STREAM
-    fun checkStream(url: String) {
-        if (checkingUrl != null) return
+    fun checkStream(channel: M3uChannel) {
+        if (checkingId != null) return
 
         scope.launch {
-            checkingUrl = url
+            checkingId = channel.id
 
             try {
-                val online = M3uStreamChecker.check(url)
+                val online = M3uStreamChecker.check(channel)
 
                 streamStatus = streamStatus + (
-                    url to if (online) "ONLINE" else "OFFLINE"
+                    channel.id to if (online) "ONLINE" else "OFFLINE"
                 )
             } catch (e: Exception) {
-                streamStatus = streamStatus + (url to "OFFLINE")
+                streamStatus = streamStatus + (channel.id to "OFFLINE")
             } finally {
-                checkingUrl = null
+                checkingId = null
             }
         }
     }
 
     // SEMAK SEMUA STREAM
     fun checkAllStreams() {
-        if (checkingUrl != null) return
+        if (checkingId != null) return
 
         scope.launch {
             try {
                 for (channel in channels) {
-                    checkingUrl = channel.url
+                    checkingId = channel.id
 
                     val online = try {
-                        M3uStreamChecker.check(channel.url)
+                        M3uStreamChecker.check(channel)
                     } catch (e: Exception) {
                         false
                     }
 
                     streamStatus = streamStatus + (
-                        channel.url to if (online) "ONLINE" else "OFFLINE"
+                        channel.id to if (online) "ONLINE" else "OFFLINE"
                     )
                 }
 
@@ -274,7 +274,7 @@ fun M3UStudioApp() {
                 ).show()
 
             } finally {
-                checkingUrl = null
+                checkingId = null
             }
         }
     }
@@ -515,7 +515,7 @@ ${M3uPlayer.playbackDiagnostics.value}
 
                         items(
                             items = searchedChannels,
-                            key = { it.url }
+                            key = { it.id }
                         ) { channel ->
 
                             Card(
@@ -700,12 +700,12 @@ ${M3uPlayer.playbackDiagnostics.value}
                         item {
                             OutlinedButton(
                                 onClick = { checkAllStreams() },
-                                enabled = checkingUrl == null &&
+                                enabled = checkingId == null &&
                                     channels.isNotEmpty(),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    if (checkingUrl != null)
+                                    if (checkingId != null)
                                         "Sedang menyemak..."
                                     else
                                         "Semak Semua Stream"
@@ -722,7 +722,7 @@ ${M3uPlayer.playbackDiagnostics.value}
                                 OutlinedButton(
                                     onClick = {
                                         selectionMode = !selectionMode
-                                        selectedUrls = emptySet()
+                                        selectedIds = emptySet()
                                     },
                                     modifier = Modifier.weight(1f)
                                 ) {
@@ -737,11 +737,11 @@ ${M3uPlayer.playbackDiagnostics.value}
                                 if (selectionMode) {
                                     OutlinedButton(
                                         onClick = {
-                                            selectedUrls =
-                                                if (selectedUrls.size == sortedChannels.size)
+                                            selectedIds =
+                                                if (selectedIds.size == sortedChannels.size)
                                                     emptySet()
                                                 else
-                                                    sortedChannels.map { it.url }.toSet()
+                                                    sortedChannels.map { it.id }.toSet()
                                         },
                                         modifier = Modifier.weight(1f)
                                     ) {
@@ -754,24 +754,20 @@ ${M3uPlayer.playbackDiagnostics.value}
                         if (selectionMode) {
                             item {
                                 Text(
-                                    "${selectedUrls.size} saluran dipilih",
+                                    "${selectedIds.size} saluran dipilih",
                                     style = MaterialTheme.typography.titleMedium
                                 )
 
                                 Button(
                                     onClick = {
-                                        if (selectedUrls.isNotEmpty()) {
+                                        if (selectedIds.isNotEmpty()) {
                                             val remaining = channels.filter {
-                                                it.url !in selectedUrls
+                                                it.id !in selectedIds
                                             }
 
                                             saveChannels(remaining)
 
-                                            streamStatus = streamStatus.filterKeys {
-                                                it !in selectedUrls
-                                            }
-
-                                            selectedUrls = emptySet()
+                                            selectedIds = emptySet()
                                             selectionMode = false
 
                                             Toast.makeText(
@@ -781,13 +777,13 @@ ${M3uPlayer.playbackDiagnostics.value}
                                             ).show()
                                         }
                                     },
-                                    enabled = selectedUrls.isNotEmpty(),
+                                    enabled = selectedIds.isNotEmpty(),
                                     modifier = Modifier.fillMaxWidth(),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = MaterialTheme.colorScheme.error
                                     )
                                 ) {
-                                    Text("Padam ${selectedUrls.size} Saluran")
+                                    Text("Padam ${selectedIds.size} Saluran")
                                 }
                             }
                         }
@@ -810,7 +806,10 @@ ${M3uPlayer.playbackDiagnostics.value}
                             }
                         }
 
-                        items(sortedChannels) { channel ->
+                        items(
+                            items = sortedChannels,
+                            key = { it.id }
+                        ) { channel ->
 
                             Card(
                                 modifier = Modifier.fillMaxWidth()
@@ -830,13 +829,13 @@ ${M3uPlayer.playbackDiagnostics.value}
                                             )
 
                                             Checkbox(
-                                                checked = channel.url in selectedUrls,
+                                                checked = channel.id in selectedIds,
                                                 onCheckedChange = { checked ->
-                                                    selectedUrls =
+                                                    selectedIds =
                                                         if (checked)
-                                                            selectedUrls + channel.url
+                                                            selectedIds + channel.id
                                                         else
-                                                            selectedUrls - channel.url
+                                                            selectedIds - channel.id
                                                 }
                                             )
                                         }
@@ -854,7 +853,7 @@ ${M3uPlayer.playbackDiagnostics.value}
                                         style = MaterialTheme.typography.bodySmall
                                     )
 
-                                    val status = streamStatus[channel.url]
+                                    val status = streamStatus[channel.id]
 
                                     if (status != null) {
                                         Text("Status: $status")
@@ -875,12 +874,12 @@ ${M3uPlayer.playbackDiagnostics.value}
 
                                         TextButton(
                                             onClick = {
-                                                checkStream(channel.url)
+                                                checkStream(channel)
                                             },
-                                            enabled = checkingUrl == null
+                                            enabled = checkingId == null
                                         ) {
                                             Text(
-                                                if (checkingUrl == channel.url)
+                                                if (checkingId == channel.id)
                                                     "Menyemak..."
                                                 else
                                                     "Semak"
@@ -891,12 +890,9 @@ ${M3uPlayer.playbackDiagnostics.value}
                                             onClick = {
                                                 saveChannels(
                                                     channels.filter {
-                                                        it.url != channel.url
+                                                        it.id != channel.id
                                                     }
                                                 )
-
-                                                streamStatus =
-                                                    streamStatus - channel.url
                                             }
                                         ) {
                                             Text(
@@ -1123,6 +1119,7 @@ ${M3uPlayer.playbackDiagnostics.value}
                                 )
                             ) {
                                 val newChannel = M3uChannel(
+                                    id = UUID.randomUUID().toString(),
                                     name = name.trim(),
                                     url = url.trim(),
                                     category = category.trim().ifBlank {
@@ -1166,7 +1163,7 @@ ${M3uPlayer.playbackDiagnostics.value}
         // DIALOG EDIT SALURAN
         editingChannel?.let { original ->
 
-            key(original.url) {
+            key(original.id) {
 
                 var name by remember {
                     mutableStateOf(original.name)
@@ -1333,52 +1330,38 @@ ${M3uPlayer.playbackDiagnostics.value}
                                     )
 
                                     val updated = channels.map {
-                                        if (it.url == original.url)
+                                        if (it.id == original.id)
                                             updatedChannel
                                         else
                                             it
                                     }
 
-                                    val duplicateExists = updated
-                                        .groupBy { it.url }
-                                        .any { it.value.size > 1 }
+                                    saveChannels(updated)
+                                    streamStatus = streamStatus - original.id
 
-                                    if (duplicateExists) {
-                                        Toast.makeText(
-                                            context,
-                                            "URL tersebut sudah digunakan saluran lain",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    } else {
-                                        saveChannels(updated)
+                                    if (playingChannel?.id == original.id) {
+                                        playingChannel = updatedChannel
 
-                                        streamStatus =
-                                            streamStatus - original.url
-
-                                        if (playingChannel?.url == original.url) {
-                                            playingChannel = updatedChannel
-
-                                            if (
-                                                original.url != updatedChannel.url ||
-                                                original.userAgent != updatedChannel.userAgent ||
-                                                original.referer != updatedChannel.referer ||
-                                                original.customHeaders != updatedChannel.customHeaders
-                                            ) {
-                                                M3uPlayer.play(
-                                                    context,
-                                                    updatedChannel
-                                                )
-                                            }
+                                        if (
+                                            original.url != updatedChannel.url ||
+                                            original.userAgent != updatedChannel.userAgent ||
+                                            original.referer != updatedChannel.referer ||
+                                            original.customHeaders != updatedChannel.customHeaders
+                                        ) {
+                                            M3uPlayer.play(
+                                                context,
+                                                updatedChannel
+                                            )
                                         }
-
-                                        editingChannel = null
-
-                                        Toast.makeText(
-                                            context,
-                                            "Maklumat saluran berjaya disimpan",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
                                     }
+
+                                    editingChannel = null
+
+                                    Toast.makeText(
+                                        context,
+                                        "Maklumat saluran berjaya disimpan",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
 
                                 } else {
                                     Toast.makeText(
