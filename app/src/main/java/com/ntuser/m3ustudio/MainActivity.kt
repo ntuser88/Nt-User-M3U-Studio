@@ -2,8 +2,11 @@
 package com.ntuser.m3ustudio
 
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,6 +28,7 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun M3UStudioApp() {
+
     val context = LocalContext.current
 
     var darkMode by remember { mutableStateOf(true) }
@@ -34,6 +38,42 @@ fun M3UStudioApp() {
         mutableStateOf(M3uStorage.load(context))
     }
 
+    // IMPORT M3U
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+
+        if (uri != null) {
+            try {
+                val content = M3uFileManager.readFromUri(
+                    context,
+                    uri
+                )
+
+                val imported = M3uParser.parse(content)
+
+                channels = M3uMerger.merge(
+                    listOf(channels, imported)
+                )
+
+                M3uStorage.save(context, channels)
+
+                Toast.makeText(
+                    context,
+                    "${imported.size} saluran berjaya diimport",
+                    Toast.LENGTH_LONG
+                ).show()
+
+            } catch (e: Exception) {
+                Toast.makeText(
+                    context,
+                    "Gagal membaca fail M3U",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
     MaterialTheme(
         colorScheme = if (darkMode) {
             darkColorScheme()
@@ -41,6 +81,7 @@ fun M3UStudioApp() {
             lightColorScheme()
         }
     ) {
+
         Scaffold(
             topBar = {
                 TopAppBar(
@@ -81,7 +122,9 @@ fun M3UStudioApp() {
 
                 item {
                     Button(
-                        onClick = { showDialog = true },
+                        onClick = {
+                            showDialog = true
+                        },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Tambah Saluran")
@@ -107,10 +150,32 @@ fun M3UStudioApp() {
                 )
 
                 items(menu) { name ->
+
                     OutlinedButton(
                         onClick = {
-                            // Fungsi akan disambungkan
-                            // secara berperingkat.
+
+                            when (name) {
+
+                                "Import M3U" -> {
+                                    importLauncher.launch(
+                                        arrayOf(
+                                            "application/vnd.apple.mpegurl",
+                                            "application/x-mpegURL",
+                                            "audio/x-mpegurl",
+                                            "text/plain",
+                                            "*/*"
+                                        )
+                                    )
+                                }
+
+                                else -> {
+                                    Toast.makeText(
+                                        context,
+                                        "$name belum diaktifkan",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -126,12 +191,15 @@ fun M3UStudioApp() {
                 }
 
                 items(channels) { channel ->
+
                     Card(
                         modifier = Modifier.fillMaxWidth()
                     ) {
+
                         Column(
                             modifier = Modifier.padding(12.dp)
                         ) {
+
                             Text(
                                 channel.name,
                                 style = MaterialTheme.typography.titleMedium
@@ -146,10 +214,15 @@ fun M3UStudioApp() {
 
                             TextButton(
                                 onClick = {
+
                                     channels = channels.filter {
                                         it.url != channel.url
                                     }
-                                    M3uStorage.save(context, channels)
+
+                                    M3uStorage.save(
+                                        context,
+                                        channels
+                                    )
                                 }
                             ) {
                                 Text("Padam")
@@ -161,8 +234,14 @@ fun M3UStudioApp() {
         }
 
         if (showDialog) {
-            var name by remember { mutableStateOf("") }
-            var url by remember { mutableStateOf("") }
+
+            var name by remember {
+                mutableStateOf("")
+            }
+
+            var url by remember {
+                mutableStateOf("")
+            }
 
             AlertDialog(
                 onDismissRequest = {
@@ -172,28 +251,43 @@ fun M3UStudioApp() {
                     Text("Tambah Saluran")
                 },
                 text = {
+
                     Column {
+
                         OutlinedTextField(
                             value = name,
-                            onValueChange = { name = it },
-                            label = { Text("Nama Saluran") }
+                            onValueChange = {
+                                name = it
+                            },
+                            label = {
+                                Text("Nama Saluran")
+                            }
                         )
 
                         OutlinedTextField(
                             value = url,
-                            onValueChange = { url = it },
-                            label = { Text("URL Stream") }
+                            onValueChange = {
+                                url = it
+                            },
+                            label = {
+                                Text("URL Stream")
+                            }
                         )
                     }
                 },
                 confirmButton = {
+
                     TextButton(
                         onClick = {
+
                             if (
                                 name.isNotBlank() &&
-                                (url.startsWith("http://") ||
-                                 url.startsWith("https://"))
+                                (
+                                    url.startsWith("http://") ||
+                                    url.startsWith("https://")
+                                )
                             ) {
+
                                 val newChannel = M3uChannel(
                                     name = name.trim(),
                                     url = url.trim(),
@@ -208,6 +302,14 @@ fun M3UStudioApp() {
                                 )
 
                                 showDialog = false
+
+                            } else {
+
+                                Toast.makeText(
+                                    context,
+                                    "Sila masukkan nama dan URL yang sah",
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
                         }
                     ) {
@@ -215,6 +317,7 @@ fun M3UStudioApp() {
                     }
                 },
                 dismissButton = {
+
                     TextButton(
                         onClick = {
                             showDialog = false
