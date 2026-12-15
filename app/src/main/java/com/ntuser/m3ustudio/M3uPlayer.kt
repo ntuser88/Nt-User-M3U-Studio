@@ -1,7 +1,6 @@
 package com.ntuser.m3ustudio
 
 import android.content.Context
-import android.media.MediaDrm
 import android.net.Uri
 import android.util.Base64
 import android.widget.Toast
@@ -22,6 +21,7 @@ import androidx.media3.exoplayer.drm.DrmSessionManager
 import androidx.media3.exoplayer.drm.FrameworkMediaDrm
 import androidx.media3.exoplayer.drm.LocalMediaDrmCallback
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import org.json.JSONObject
 import java.util.UUID
 
 @UnstableApi
@@ -82,33 +82,103 @@ object M3uPlayer {
         }
     }
 
-    private fun hexToBase64Url(hex: String): String {
+    private fun hexToBytes(hex: String): ByteArray {
         val clean = hex.trim().replace("-", "").lowercase()
-        val bytes = clean.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        return clean.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+    }
+
+    private fun bytesToBase64Url(bytes: ByteArray): String {
         return Base64.encodeToString(
             bytes,
             Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
         )
     }
 
-    private fun parseClearKeyPairs(rawKey: String): List<Pair<String, String>> {
-        return rawKey.split(",", ";", "\n", " ")
+    private fun hexToBase64Url(hex: String): String {
+        return bytesToBase64Url(hexToBytes(hex))
+    }
+
+    private fun decodeBase64Any(input: String): ByteArray? {
+        val clean = input.trim()
+            .replace('-', '+')
+            .replace('_', '/')
+        val padded = when (clean.length % 4) {
+            2 -> "$clean=="
+            3 -> "$clean="
+            else -> clean
+        }
+        return try {
+            Base64.decode(padded, Base64.DEFAULT)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
+    /**
+     * Mengembalikan senarai pasangan (kidBase64Url, keyBase64Url) jika berjaya dihuraikan.
+     */
+    private fun parseClearKeyPairsB64Url(rawKey: String): List<Pair<String, String>> {
+        val trimmed = rawKey.trim()
+        if (trimmed.isEmpty()) return emptyList()
+
+        // 1. Cuba format JSON ClearKey: {"keys":[{"kty":"oct","kid":"...","k":"..."}],...}
+        if (trimmed.startsWith("{")) {
+            try {
+                val obj = JSONObject(trimmed)
+                val keysArr = obj.optJSONArray("keys")
+                if (keysArr != null && keysArr.length() > 0) {
+                    val jsonPairs = mutableListOf<Pair<String, String>>()
+                    for (i in 0 until keysArr.length()) {
+                        val item = keysArr.optJSONObject(i) ?: continue
+                        val kidRaw = item.optString("kid", "").trim()
+                        val kRaw = item.optString("k", "").trim()
+                        if (kidRaw.isNotEmpty() && kRaw.isNotEmpty()) {
+                            val kidB64 = if (isValidHex32(kidRaw)) {
+                                hexToBase64Url(kidRaw)
+                            } else {
+                                decodeBase64Any(kidRaw)?.let(::bytesToBase64Url) ?: kidRaw
+                            }
+                            val keyB64 = if (isValidHex32(kRaw)) {
+                                hexToBase64Url(kRaw)
+                            } else {
+                                decodeBase64Any(kRaw)?.let(::bytesToBase64Url) ?: kRaw
+                            }
+                            jsonPairs.add(kidB64 to keyB64)
+                        }
+                    }
+                    if (jsonPairs.isNotEmpty()) return jsonPairs
+                }
+            } catch (_: Exception) {
+                // Teruskan ke semakan format lain
+            }
+        }
+
+        // 2. Cuba pasangan dipisahkan koma/titik koma/baris/ruang dalam format kid:key
+        return trimmed.split(",", ";", "\n", " ")
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .mapNotNull { entry ->
                 val parts = entry.split(":")
                 if (parts.size != 2) return@mapNotNull null
-                val kid = parts[0].trim()
-                val key = parts[1].trim()
-                if (!isValidHex32(kid) || !isValidHex32(key)) return@mapNotNull null
-                kid to key
+                val kidPart = parts[0].trim()
+                val keyPart = parts[1].trim()
+
+                val kidB64 = when {
+                    isValidHex32(kidPart) -> hexToBase64Url(kidPart)
+                    else -> decodeBase64Any(kidPart)?.takeIf { it.isNotEmpty() }?.let(::bytesToBase64Url)
+                }
+
+                val keyB64 = when {
+                    isValidHex32(keyPart) -> hexToBase64Url(keyPart)
+                    else -> decodeBase64Any(keyPart)?.takeIf { it.isNotEmpty() }?.let(::bytesToBase64Url)
+                }
+
+                if (kidB64 != null && keyB64 != null) kidB64 to keyB64 else null
             }
     }
 
-    private fun buildClearKeyJson(pairs: List<Pair<String, String>>): ByteArray {
-        val keysJson = pairs.joinToString(",") { (kidHex, keyHex) ->
-            val kidB64 = hexToBase64Url(kidHex)
-            val keyB64 = hexToBase64Url(keyHex)
+    private fun buildClearKeyJsonFromB64Pairs(pairs: List<Pair<String, String>>): ByteArray {
+        val keysJson = pairs.joinToString(",") { (kidB64, keyB64) ->
             """{"kty":"oct","k":"$keyB64","kid":"$kidB64"}"""
         }
         val json = """{"keys":[$keysJson],"type":"temporary"}"""
@@ -145,15 +215,15 @@ object M3uPlayer {
             return "Maklumat DRM: Tiada arahan DRM dikesan (sesuai untuk MP3 / strim biasa)."
         }
 
-        val pairs = parseClearKeyPairs(channel.drmLicenseKey)
+        val pairs = parseClearKeyPairsB64Url(channel.drmLicenseKey)
         val keyModeText = when {
             channel.drmLicenseKey.isBlank() -> "Tiada nilai kunci"
             channel.drmLicenseKey.startsWith("http://", true) ||
                 channel.drmLicenseKey.startsWith("https://", true) ->
                 "URI Pelayan Lesen (${channel.drmLicenseKey})"
             pairs.isNotEmpty() ->
-                "${pairs.size} pasangan ClearKey (kid:key) sah dimuatkan"
-            else -> "Format kunci tidak sah atau bukan pasangan hex 32-aksara"
+                "${pairs.size} pasangan ClearKey sah dimuatkan"
+            else -> "Format kunci tidak sah atau bukan pasangan hex/base64/JSON yang sah"
         }
 
         return buildString {
@@ -173,7 +243,7 @@ object M3uPlayer {
         headers: Map<String, String>
     ): Pair<MediaItem, DrmSessionManager?> {
         val keyValue = channel.drmLicenseKey.trim()
-        val clearKeyPairs = if (keyValue.isNotBlank()) parseClearKeyPairs(keyValue) else emptyList()
+        val clearKeyPairs = if (keyValue.isNotBlank()) parseClearKeyPairsB64Url(keyValue) else emptyList()
         val uuid = resolveDrmUuid(channel.drmLicenseType)
             ?: if (clearKeyPairs.isNotEmpty()) C.CLEARKEY_UUID else null
 
@@ -181,16 +251,14 @@ object M3uPlayer {
             return MediaItem.fromUri(url) to null
         }
 
-        // Mod ClearKey tempatan (kid:key) menggunakan LocalMediaDrmCallback
         if (uuid == C.CLEARKEY_UUID && clearKeyPairs.isNotEmpty()) {
-            val callback = LocalMediaDrmCallback(buildClearKeyJson(clearKeyPairs))
+            val callback = LocalMediaDrmCallback(buildClearKeyJsonFromB64Pairs(clearKeyPairs))
             val sessionManager = DefaultDrmSessionManager.Builder()
                 .setPlayClearSamplesWithoutKeys(true)
                 .setMultiSession(true)
                 .setUuidAndExoMediaDrmProvider(C.CLEARKEY_UUID, FrameworkMediaDrm.DEFAULT_PROVIDER)
                 .build(callback)
 
-            // Jangan set DrmConfiguration licenseUri pada MediaItem supaya tidak menimpa LocalMediaDrmCallback
             return MediaItem.fromUri(url) to sessionManager
         }
 
