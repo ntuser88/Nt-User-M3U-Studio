@@ -30,6 +30,7 @@ object M3uPlayer {
     private var player: ExoPlayer? = null
     private var appContext: Context? = null
     private var httpFactory: DefaultHttpDataSource.Factory? = null
+    private var activeDrmSessionManager: DrmSessionManager? = null
 
     private var activeHeaders: Map<String, String> = emptyMap()
     private var activeDrmDiagnostic: String = ""
@@ -41,6 +42,15 @@ object M3uPlayer {
     val playbackStatus = mutableStateOf("Pemain sedia")
     val playbackError = mutableStateOf("")
     val playbackDiagnostics = mutableStateOf("Belum ada maklumat trek.")
+
+    private fun releaseCurrentDrmSessionManager() {
+        try {
+            activeDrmSessionManager?.release()
+        } catch (_: Exception) {
+        } finally {
+            activeDrmSessionManager = null
+        }
+    }
 
     private fun refreshDiagnostics() {
         val videoSection = buildString {
@@ -114,14 +124,10 @@ object M3uPlayer {
         }
     }
 
-    /**
-     * Mengembalikan senarai pasangan (kidBase64Url, keyBase64Url) jika berjaya dihuraikan.
-     */
     private fun parseClearKeyPairsB64Url(rawKey: String): List<Pair<String, String>> {
         val trimmed = rawKey.trim()
         if (trimmed.isEmpty()) return emptyList()
 
-        // 1. Cuba format JSON ClearKey: {"keys":[{"kty":"oct","kid":"...","k":"..."}],...}
         if (trimmed.startsWith("{")) {
             try {
                 val obj = JSONObject(trimmed)
@@ -149,11 +155,9 @@ object M3uPlayer {
                     if (jsonPairs.isNotEmpty()) return jsonPairs
                 }
             } catch (_: Exception) {
-                // Teruskan ke semakan format lain
             }
         }
 
-        // 2. Cuba pasangan dipisahkan koma/titik koma/baris/ruang dalam format kid:key
         return trimmed.split(",", ";", "\n", " ")
             .map { it.trim() }
             .filter { it.isNotEmpty() }
@@ -509,6 +513,8 @@ object M3uPlayer {
             refreshDiagnostics()
             playbackStatus.value = "Sedang menyediakan..."
 
+            releaseCurrentDrmSessionManager()
+
             activeHeaders = buildHeaders(channel, pipeHeaders)
             val factory = createHttpFactory(activeHeaders)
             httpFactory = factory
@@ -518,6 +524,7 @@ object M3uPlayer {
                 channel = channel,
                 headers = activeHeaders
             )
+            activeDrmSessionManager = customSessionManager
 
             val exoPlayer = getPlayer(context)
             exoPlayer.stop()
@@ -541,6 +548,7 @@ object M3uPlayer {
             exoPlayer.prepare()
             exoPlayer.play()
         } catch (e: Exception) {
+            releaseCurrentDrmSessionManager()
             val message = e.message ?: "Ralat tidak diketahui"
             playbackStatus.value = "Gagal memainkan"
             playbackError.value = message
@@ -560,6 +568,7 @@ object M3uPlayer {
     fun stop() {
         player?.stop()
         player?.clearMediaItems()
+        releaseCurrentDrmSessionManager()
         activeDrmDiagnostic = ""
         baseTrackDiagnostic = ""
         videoMetaDiagnostic = ""
@@ -574,6 +583,7 @@ object M3uPlayer {
         player?.removeListener(errorListener)
         player?.release()
         player = null
+        releaseCurrentDrmSessionManager()
         httpFactory = null
         appContext = null
         activeHeaders = emptyMap()
