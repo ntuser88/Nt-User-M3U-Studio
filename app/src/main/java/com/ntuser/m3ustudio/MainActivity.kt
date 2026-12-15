@@ -18,6 +18,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -41,6 +43,7 @@ class MainActivity : ComponentActivity() {
 fun M3UStudioApp() {
 
     val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
 
     var darkMode by remember { mutableStateOf(true) }
@@ -82,7 +85,6 @@ fun M3UStudioApp() {
         mutableStateOf<M3uChannel?>(null)
     }
 
-    // Lepaskan pemain apabila aplikasi ditutup
     DisposableEffect(Unit) {
         onDispose {
             M3uPlayer.release()
@@ -693,7 +695,7 @@ fun M3UStudioApp() {
                         )
                     }
 
-                    // PEMAIN VIDEO - KEKAL DI ATAS SEMASA SCROLL
+                    // PEMAIN VIDEO
                     if (playingChannel != null) {
 
                         stickyHeader {
@@ -716,7 +718,6 @@ fun M3UStudioApp() {
                                         style = MaterialTheme.typography.titleLarge
                                     )
 
-                                    // PlayerView dibina semula apabila URL berubah
                                     key(playingChannel!!.url) {
 
                                         AndroidView(
@@ -747,19 +748,68 @@ fun M3UStudioApp() {
                                         )
                                     }
 
-                                    // STATUS PEMAIN
                                     Text(
                                         M3uPlayer.playbackStatus.value,
                                         style = MaterialTheme.typography.bodyMedium
                                     )
 
-                                    // PAPAR RALAT JIKA ADA
                                     if (M3uPlayer.playbackError.value.isNotBlank()) {
                                         Text(
                                             M3uPlayer.playbackError.value,
                                             color = MaterialTheme.colorScheme.error,
                                             style = MaterialTheme.typography.bodySmall
                                         )
+                                    }
+
+                                    // DIAGNOSTIK STREAM
+                                    HorizontalDivider()
+
+                                    Text(
+                                        "DIAGNOSTIK STREAM",
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+
+                                    Text(
+                                        M3uPlayer.playbackDiagnostics.value,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+
+                                    // BUTANG SALIN LAPORAN
+                                    Button(
+                                        onClick = {
+                                            val report = """
+NT-USER M3U STUDIO
+LAPORAN DIAGNOSTIK STREAM
+
+Nama saluran:
+${playingChannel?.name ?: "Tidak diketahui"}
+
+URL:
+${playingChannel?.url ?: "Tidak diketahui"}
+
+Status:
+${M3uPlayer.playbackStatus.value}
+
+Ralat:
+${M3uPlayer.playbackError.value.ifBlank { "Tiada ralat dilaporkan" }}
+
+Diagnostik:
+${M3uPlayer.playbackDiagnostics.value}
+                                            """.trimIndent()
+
+                                            clipboardManager.setText(
+                                                AnnotatedString(report)
+                                            )
+
+                                            Toast.makeText(
+                                                context,
+                                                "Laporan berjaya disalin!",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("📋 SALIN LAPORAN DIAGNOSTIK")
                                     }
 
                                     Row(
