@@ -81,6 +81,11 @@ fun M3UStudioApp() {
         mutableStateOf<M3uChannel?>(null)
     }
 
+    // Kawalan paparan mesej ralat player
+    var showPlaybackError by remember {
+        mutableStateOf(false)
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             M3uPlayer.release()
@@ -334,10 +339,8 @@ fun M3UStudioApp() {
 
         ) { padding ->
 
-            // =====================================================
             // TAB SENARAI SALURAN
-            // PLAYER DAN SENARAI DIASINGKAN SEPENUHNYA
-            // =====================================================
+            // PLAYER DAN SENARAI DIASINGKAN
 
             if (selectedTab == 1) {
 
@@ -348,17 +351,16 @@ fun M3UStudioApp() {
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
 
-                    // PLAYER TETAP DI ATAS
+                    // PLAYER DI BAHAGIAN ATAS
                     if (playingChannel != null) {
 
                         Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
                                 modifier = Modifier.padding(10.dp),
                                 verticalArrangement =
-                                    Arrangement.spacedBy(6.dp)
+                                    Arrangement.spacedBy(5.dp)
                             ) {
 
                                 Text(
@@ -397,7 +399,7 @@ fun M3UStudioApp() {
                                         },
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(180.dp)
+                                            .height(125.dp)
                                     )
                                 }
 
@@ -406,21 +408,40 @@ fun M3UStudioApp() {
                                     style = MaterialTheme.typography.bodySmall
                                 )
 
-                                // RUANG RALAT TERHAD
+                                // MESEJ RALAT DISEMBUNYIKAN
+                                // PAPAR HANYA APABILA BUTANG DITEKAN
                                 if (M3uPlayer.playbackError.value.isNotBlank()) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(max = 55.dp)
-                                            .verticalScroll(
-                                                rememberScrollState()
-                                            )
+
+                                    TextButton(
+                                        onClick = {
+                                            showPlaybackError =
+                                                !showPlaybackError
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
-                                            M3uPlayer.playbackError.value,
-                                            color = MaterialTheme.colorScheme.error,
-                                            style = MaterialTheme.typography.bodySmall
+                                            if (showPlaybackError)
+                                                "▲ Tutup Mesej Ralat"
+                                            else
+                                                "▼ Lihat Mesej Ralat"
                                         )
+                                    }
+
+                                    if (showPlaybackError) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(max = 70.dp)
+                                                .verticalScroll(
+                                                    rememberScrollState()
+                                                )
+                                        ) {
+                                            Text(
+                                                M3uPlayer.playbackError.value,
+                                                color = MaterialTheme.colorScheme.error,
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                        }
                                     }
                                 }
 
@@ -428,7 +449,7 @@ fun M3UStudioApp() {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .heightIn(max = 75.dp)
+                                        .heightIn(max = 55.dp)
                                         .verticalScroll(
                                             rememberScrollState()
                                         )
@@ -497,6 +518,7 @@ ${M3uPlayer.playbackDiagnostics.value}
                                         onClick = {
                                             M3uPlayer.stop()
                                             playingChannel = null
+                                            showPlaybackError = false
                                         },
                                         modifier = Modifier.weight(1f)
                                     ) {
@@ -506,7 +528,7 @@ ${M3uPlayer.playbackDiagnostics.value}
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
                     }
 
                     // TAJUK DAN CARIAN SENARAI
@@ -529,7 +551,7 @@ ${M3uPlayer.playbackDiagnostics.value}
                         singleLine = true
                     )
 
-                    // HANYA BAHAGIAN INI BOLEH SCROLL
+                    // HANYA SENARAI INI BOLEH SCROLL
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -586,6 +608,7 @@ ${M3uPlayer.playbackDiagnostics.value}
 
                                         Button(
                                             onClick = {
+                                                showPlaybackError = false
                                                 playingChannel = channel
                                                 M3uPlayer.play(context, channel)
                                             },
@@ -611,9 +634,7 @@ ${M3uPlayer.playbackDiagnostics.value}
 
             } else {
 
-                // =================================================
-                // TAB LAIN: PLAYLIST, KATEGORI DAN TETAPAN
-                // =================================================
+                // TAB PLAYLIST, KATEGORI DAN TETAPAN
 
                 LazyColumn(
                     modifier = Modifier
