@@ -34,16 +34,29 @@ object M3uPlayer {
     private var activeDrmDiagnostic: String = ""
     private var baseTrackDiagnostic: String = ""
     private var videoMetaDiagnostic: String = ""
+    private var firstFrameRendered: Boolean = false
+    private var errorDetailDiagnostic: String = ""
 
     val playbackStatus = mutableStateOf("Pemain sedia")
     val playbackError = mutableStateOf("")
     val playbackDiagnostics = mutableStateOf("Belum ada maklumat trek.")
 
     private fun refreshDiagnostics() {
+        val videoSection = buildString {
+            if (videoMetaDiagnostic.isNotBlank()) {
+                append(videoMetaDiagnostic)
+            }
+            if (firstFrameRendered) {
+                if (isNotEmpty()) append("\n")
+                append("Frame video pertama berjaya dipaparkan.")
+            }
+        }
+
         val parts = listOfNotNull(
             baseTrackDiagnostic.takeIf { it.isNotBlank() },
-            videoMetaDiagnostic.takeIf { it.isNotBlank() },
-            activeDrmDiagnostic.takeIf { it.isNotBlank() }
+            videoSection.takeIf { it.isNotBlank() },
+            activeDrmDiagnostic.takeIf { it.isNotBlank() },
+            errorDetailDiagnostic.takeIf { it.isNotBlank() }
         )
         if (parts.isNotEmpty()) {
             playbackDiagnostics.value = parts.joinToString("\n\n")
@@ -63,7 +76,9 @@ object M3uPlayer {
 
     private fun isValidHex32(value: String): Boolean {
         val clean = value.trim().replace("-", "")
-        return clean.length == 32 && clean.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+        return clean.length == 32 && clean.all {
+            it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F'
+        }
     }
 
     private fun hexToBase64Url(hex: String): String {
@@ -299,10 +314,8 @@ object M3uPlayer {
         }
 
         override fun onRenderedFirstFrame() {
-            if (videoMetaDiagnostic.isNotBlank() && "Frame video pertama" !in videoMetaDiagnostic) {
-                videoMetaDiagnostic += "\nFrame video pertama berjaya dipaparkan."
-                refreshDiagnostics()
-            }
+            firstFrameRendered = true
+            refreshDiagnostics()
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -331,11 +344,9 @@ object M3uPlayer {
             playbackStatus.value = "Gagal memainkan"
             playbackError.value = message
 
-            val currentText = playbackDiagnostics.value
-            if (causes.isNotEmpty() && "Butiran teknikal:" !in currentText) {
-                playbackDiagnostics.value = currentText +
-                    "\n\nButiran teknikal:\n" +
-                    causes.distinct().joinToString("\n")
+            if (causes.isNotEmpty()) {
+                errorDetailDiagnostic = "Butiran teknikal:\n" + causes.distinct().joinToString("\n")
+                refreshDiagnostics()
             }
 
             appContext?.let {
@@ -405,6 +416,8 @@ object M3uPlayer {
 
             playbackError.value = ""
             videoMetaDiagnostic = ""
+            firstFrameRendered = false
+            errorDetailDiagnostic = ""
             baseTrackDiagnostic = "Sedang mengesan format audio/stream..."
             activeDrmDiagnostic = buildDrmDiagnostic(channel)
             refreshDiagnostics()
@@ -463,6 +476,8 @@ object M3uPlayer {
         activeDrmDiagnostic = ""
         baseTrackDiagnostic = ""
         videoMetaDiagnostic = ""
+        firstFrameRendered = false
+        errorDetailDiagnostic = ""
         playbackStatus.value = "Pemain dihentikan"
         playbackError.value = ""
         playbackDiagnostics.value = "Pemain dihentikan."
@@ -478,6 +493,8 @@ object M3uPlayer {
         activeDrmDiagnostic = ""
         baseTrackDiagnostic = ""
         videoMetaDiagnostic = ""
+        firstFrameRendered = false
+        errorDetailDiagnostic = ""
         playbackStatus.value = "Pemain sedia"
         playbackError.value = ""
         playbackDiagnostics.value = "Belum ada maklumat trek."
