@@ -10,6 +10,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.stickyHeader
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -673,10 +676,10 @@ fun M3UStudioApp() {
                         )
                     }
 
-                    // PEMAIN VIDEO
+                    // PEMAIN VIDEO - KEKAL DI ATAS SEMASA SCROLL
                     if (playingChannel != null) {
 
-                        item {
+                        stickyHeader {
                             Card(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -792,7 +795,7 @@ fun M3UStudioApp() {
                                             playingChannel = channel
                                             M3uPlayer.play(
                                                 context,
-                                                channel.url
+                                                channel
                                             )
                                         },
                                         modifier = Modifier.weight(1f)
@@ -1081,6 +1084,23 @@ fun M3UStudioApp() {
                     mutableStateOf(original.category)
                 }
 
+                // Tetapan HTTP untuk setiap saluran
+                var userAgent by remember {
+                    mutableStateOf(original.userAgent)
+                }
+
+                var referer by remember {
+                    mutableStateOf(original.referer)
+                }
+
+                var customHeadersText by remember {
+                    mutableStateOf(
+                        original.customHeaders.entries.joinToString("\n") {
+                            "${it.key}: ${it.value}"
+                        }
+                    )
+                }
+
                 AlertDialog(
                     onDismissRequest = {
                         editingChannel = null
@@ -1091,11 +1111,19 @@ fun M3UStudioApp() {
                     },
 
                     text = {
-                        Column {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 450.dp)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement =
+                                Arrangement.spacedBy(8.dp)
+                        ) {
                             OutlinedTextField(
                                 value = name,
                                 onValueChange = { name = it },
-                                label = { Text("Nama Saluran") }
+                                label = { Text("Nama Saluran") },
+                                modifier = Modifier.fillMaxWidth()
                             )
 
                             OutlinedTextField(
@@ -1104,13 +1132,58 @@ fun M3UStudioApp() {
                                 label = { Text("URL Stream") },
                                 keyboardOptions = KeyboardOptions(
                                     keyboardType = KeyboardType.Uri
-                                )
+                                ),
+                                modifier = Modifier.fillMaxWidth()
                             )
 
                             OutlinedTextField(
                                 value = category,
                                 onValueChange = { category = it },
-                                label = { Text("Kategori") }
+                                label = { Text("Kategori") },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            HorizontalDivider()
+
+                            Text(
+                                "Tetapan HTTP Stream",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+
+                            Text(
+                                "Isi maklumat ini hanya jika diperlukan oleh pelayan stream.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+
+                            OutlinedTextField(
+                                value = userAgent,
+                                onValueChange = { userAgent = it },
+                                label = { Text("User-Agent") },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            OutlinedTextField(
+                                value = referer,
+                                onValueChange = { referer = it },
+                                label = { Text("Referer") },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            OutlinedTextField(
+                                value = customHeadersText,
+                                onValueChange = {
+                                    customHeadersText = it
+                                },
+                                label = {
+                                    Text("Custom HTTP Headers")
+                                },
+                                placeholder = {
+                                    Text(
+                                        "Authorization: Bearer TOKEN\nCookie: nilai"
+                                    )
+                                },
+                                minLines = 3,
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                     },
@@ -1128,12 +1201,42 @@ fun M3UStudioApp() {
                                     )
                                 ) {
 
+                                    // Baca Custom Headers
+                                    val parsedHeaders = customHeadersText
+                                        .lines()
+                                        .mapNotNull { line ->
+                                            val separator = line.indexOf(":")
+
+                                            if (separator <= 0) {
+                                                null
+                                            } else {
+                                                val headerName = line
+                                                    .substring(0, separator)
+                                                    .trim()
+
+                                                val headerValue = line
+                                                    .substring(separator + 1)
+                                                    .trim()
+
+                                                if (headerName.isBlank()) {
+                                                    null
+                                                } else {
+                                                    headerName to headerValue
+                                                }
+                                            }
+                                        }
+                                        .toMap()
+
+                                    // Simpan semua maklumat saluran
                                     val updatedChannel = original.copy(
                                         name = name.trim(),
                                         url = newUrl,
                                         category = category.trim().ifBlank {
                                             M3uCategory.detect(name)
-                                        }
+                                        },
+                                        userAgent = userAgent.trim(),
+                                        referer = referer.trim(),
+                                        customHeaders = parsedHeaders
                                     )
 
                                     val updated = channels.map {
@@ -1159,7 +1262,21 @@ fun M3UStudioApp() {
                                         streamStatus =
                                             streamStatus - original.url
 
+                                        // Jika saluran sedang dimainkan,
+                                        // kemas kini maklumat saluran aktif.
+                                        if (
+                                            playingChannel?.url == original.url
+                                        ) {
+                                            playingChannel = updatedChannel
+                                        }
+
                                         editingChannel = null
+
+                                        Toast.makeText(
+                                            context,
+                                            "Maklumat saluran berjaya disimpan",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
                                     }
 
                                 } else {
