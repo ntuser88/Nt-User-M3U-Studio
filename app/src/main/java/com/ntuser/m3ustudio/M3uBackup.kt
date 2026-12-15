@@ -2,6 +2,7 @@ package com.ntuser.m3ustudio
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
 
 object M3uBackup {
 
@@ -16,6 +17,7 @@ object M3uBackup {
 
             val item = JSONObject()
 
+            item.put("id", channel.id)
             item.put("name", channel.name)
             item.put("url", channel.url)
             item.put("category", channel.category)
@@ -40,7 +42,7 @@ object M3uBackup {
         }
 
         root.put("app", "Nt-User M3U Studio")
-        root.put("version", 2)
+        root.put("version", 3)
         root.put("channels", array)
 
         return root.toString(2)
@@ -75,8 +77,13 @@ object M3uBackup {
                     }
                 }
 
+                val restoredId = item.optString("id").trim().ifBlank {
+                    UUID.randomUUID().toString()
+                }
+
                 channels.add(
                     M3uChannel(
+                        id = restoredId,
                         name = item.optString("name"),
                         url = item.optString("url"),
                         category = item.optString(
