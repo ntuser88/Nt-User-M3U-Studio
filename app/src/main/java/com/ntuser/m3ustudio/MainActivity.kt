@@ -1,3 +1,4 @@
+
 package com.ntuser.m3ustudio
 
 import android.os.Bundle
@@ -8,19 +9,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -28,7 +22,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.launch
 
@@ -41,10 +34,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(
-    ExperimentalMaterial3Api::class,
-    UnstableApi::class
-)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun M3UStudioApp() {
 
@@ -53,7 +43,7 @@ fun M3UStudioApp() {
     val scope = rememberCoroutineScope()
 
     var darkMode by remember { mutableStateOf(true) }
-    var selectedTab by remember { mutableStateOf(0) }
+    var selectedTab by remember { mutableIntStateOf(0) }
 
     var showAddDialog by remember { mutableStateOf(false) }
     var editingChannel by remember {
@@ -80,7 +70,7 @@ fun M3UStudioApp() {
     }
 
     var streamStatus by remember {
-        mutableStateOf>(emptyMap())
+        mutableStateOf<Map<String, String>>(emptyMap())
     }
 
     var checkingUrl by remember {
@@ -559,10 +549,10 @@ ${M3uPlayer.playbackDiagnostics.value}
                             }
                         }
 
-                        itemsIndexed(
+                        items(
                             items = searchedChannels,
-                            key = { index, channel -> "${index}_${channel.url}_${channel.name}" }
-                        ) { _, channel ->
+                            key = { it.url }
+                        ) { channel ->
 
                             Card(
                                 modifier = Modifier.fillMaxWidth()
@@ -858,10 +848,7 @@ ${M3uPlayer.playbackDiagnostics.value}
                             }
                         }
 
-                        itemsIndexed(
-                            items = sortedChannels,
-                            key = { index, channel -> "${index}_${channel.url}_${channel.name}" }
-                        ) { _, channel ->
+                        items(sortedChannels) { channel ->
 
                             Card(
                                 modifier = Modifier.fillMaxWidth()
@@ -990,10 +977,7 @@ ${M3uPlayer.playbackDiagnostics.value}
                             }
                         }
 
-                        itemsIndexed(
-                            items = categories.keys.sorted(),
-                            key = { index, category -> "${index}_$category" }
-                        ) { _, category ->
+                        items(categories.keys.sorted()) { category ->
 
                             Card(
                                 modifier = Modifier.fillMaxWidth()
@@ -1129,8 +1113,6 @@ ${M3uPlayer.playbackDiagnostics.value}
             var name by remember { mutableStateOf("") }
             var url by remember { mutableStateOf("") }
             var category by remember { mutableStateOf("") }
-            var drmLicenseType by remember { mutableStateOf("") }
-            var drmLicenseKey by remember { mutableStateOf("") }
 
             AlertDialog(
                 onDismissRequest = {
@@ -1143,17 +1125,12 @@ ${M3uPlayer.playbackDiagnostics.value}
 
                 text = {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 450.dp)
-                            .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         OutlinedTextField(
                             value = name,
                             onValueChange = { name = it },
-                            label = { Text("Nama Saluran") },
-                            modifier = Modifier.fillMaxWidth()
+                            label = { Text("Nama Saluran") }
                         )
 
                         OutlinedTextField(
@@ -1162,37 +1139,13 @@ ${M3uPlayer.playbackDiagnostics.value}
                             label = { Text("URL Stream") },
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Uri
-                            ),
-                            modifier = Modifier.fillMaxWidth()
+                            )
                         )
 
                         OutlinedTextField(
                             value = category,
                             onValueChange = { category = it },
-                            label = { Text("Kategori") },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        HorizontalDivider()
-
-                        Text(
-                            "Tetapan DRM (Pilihan)",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-
-                        OutlinedTextField(
-                            value = drmLicenseType,
-                            onValueChange = { drmLicenseType = it },
-                            label = { Text("Jenis Lesen DRM (cth: org.w3.clearkey)") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        OutlinedTextField(
-                            value = drmLicenseKey,
-                            onValueChange = { drmLicenseKey = it },
-                            label = { Text("Kunci / URL Lesen DRM (kid:key atau URL)") },
-                            modifier = Modifier.fillMaxWidth()
+                            label = { Text("Kategori") }
                         )
                     }
                 },
@@ -1212,9 +1165,7 @@ ${M3uPlayer.playbackDiagnostics.value}
                                     url = url.trim(),
                                     category = category.trim().ifBlank {
                                         M3uCategory.detect(name)
-                                    },
-                                    drmLicenseType = drmLicenseType.trim(),
-                                    drmLicenseKey = drmLicenseKey.trim()
+                                    }
                                 )
 
                                 saveChannels(
@@ -1281,14 +1232,6 @@ ${M3uPlayer.playbackDiagnostics.value}
                             "${it.key}: ${it.value}"
                         }
                     )
-                }
-
-                var drmLicenseType by remember {
-                    mutableStateOf(original.drmLicenseType)
-                }
-
-                var drmLicenseKey by remember {
-                    mutableStateOf(original.drmLicenseKey)
                 }
 
                 AlertDialog(
@@ -1375,28 +1318,6 @@ ${M3uPlayer.playbackDiagnostics.value}
                                 minLines = 3,
                                 modifier = Modifier.fillMaxWidth()
                             )
-
-                            HorizontalDivider()
-
-                            Text(
-                                "Tetapan DRM",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-
-                            OutlinedTextField(
-                                value = drmLicenseType,
-                                onValueChange = { drmLicenseType = it },
-                                label = { Text("Jenis Lesen DRM (cth: org.w3.clearkey)") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-
-                            OutlinedTextField(
-                                value = drmLicenseKey,
-                                onValueChange = { drmLicenseKey = it },
-                                label = { Text("Kunci / URL Lesen DRM (kid:key atau URL)") },
-                                modifier = Modifier.fillMaxWidth()
-                            )
                         }
                     },
 
@@ -1446,9 +1367,7 @@ ${M3uPlayer.playbackDiagnostics.value}
                                         },
                                         userAgent = userAgent.trim(),
                                         referer = referer.trim(),
-                                        customHeaders = parsedHeaders,
-                                        drmLicenseType = drmLicenseType.trim(),
-                                        drmLicenseKey = drmLicenseKey.trim()
+                                        customHeaders = parsedHeaders
                                     )
 
                                     val updated = channels.map {
@@ -1481,9 +1400,7 @@ ${M3uPlayer.playbackDiagnostics.value}
                                                 original.url != updatedChannel.url ||
                                                 original.userAgent != updatedChannel.userAgent ||
                                                 original.referer != updatedChannel.referer ||
-                                                original.customHeaders != updatedChannel.customHeaders ||
-                                                original.drmLicenseType != updatedChannel.drmLicenseType ||
-                                                original.drmLicenseKey != updatedChannel.drmLicenseKey
+                                                original.customHeaders != updatedChannel.customHeaders
                                             ) {
                                                 M3uPlayer.play(
                                                     context,
