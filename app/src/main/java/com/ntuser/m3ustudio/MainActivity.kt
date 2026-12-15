@@ -1,4 +1,3 @@
-
 package com.ntuser.m3ustudio
 
 import android.os.Bundle
@@ -22,6 +21,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.launch
 
@@ -34,7 +34,10 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    UnstableApi::class
+)
 @Composable
 fun M3UStudioApp() {
 
@@ -70,7 +73,7 @@ fun M3UStudioApp() {
     }
 
     var streamStatus by remember {
-        mutableStateOf<Map<String, String>>(emptyMap())
+        mutableStateOf>(emptyMap())
     }
 
     var checkingUrl by remember {
@@ -1234,6 +1237,14 @@ ${M3uPlayer.playbackDiagnostics.value}
                     )
                 }
 
+                var drmLicenseType by remember {
+                    mutableStateOf(original.drmLicenseType)
+                }
+
+                var drmLicenseKey by remember {
+                    mutableStateOf(original.drmLicenseKey)
+                }
+
                 AlertDialog(
                     onDismissRequest = {
                         editingChannel = null
@@ -1318,6 +1329,28 @@ ${M3uPlayer.playbackDiagnostics.value}
                                 minLines = 3,
                                 modifier = Modifier.fillMaxWidth()
                             )
+
+                            HorizontalDivider()
+
+                            Text(
+                                "Tetapan DRM",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+
+                            OutlinedTextField(
+                                value = drmLicenseType,
+                                onValueChange = { drmLicenseType = it },
+                                label = { Text("Jenis Lesen DRM (cth: org.w3.clearkey)") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            OutlinedTextField(
+                                value = drmLicenseKey,
+                                onValueChange = { drmLicenseKey = it },
+                                label = { Text("Kunci / URL Lesen DRM (kid:key atau URL)") },
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                     },
 
@@ -1367,7 +1400,9 @@ ${M3uPlayer.playbackDiagnostics.value}
                                         },
                                         userAgent = userAgent.trim(),
                                         referer = referer.trim(),
-                                        customHeaders = parsedHeaders
+                                        customHeaders = parsedHeaders,
+                                        drmLicenseType = drmLicenseType.trim(),
+                                        drmLicenseKey = drmLicenseKey.trim()
                                     )
 
                                     val updated = channels.map {
@@ -1400,7 +1435,9 @@ ${M3uPlayer.playbackDiagnostics.value}
                                                 original.url != updatedChannel.url ||
                                                 original.userAgent != updatedChannel.userAgent ||
                                                 original.referer != updatedChannel.referer ||
-                                                original.customHeaders != updatedChannel.customHeaders
+                                                original.customHeaders != updatedChannel.customHeaders ||
+                                                original.drmLicenseType != updatedChannel.drmLicenseType ||
+                                                original.drmLicenseKey != updatedChannel.drmLicenseKey
                                             ) {
                                                 M3uPlayer.play(
                                                     context,
