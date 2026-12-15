@@ -30,9 +30,11 @@ object M3uPlayer {
 
     private var player: ExoPlayer? = null
     private var appContext: Context? = null
-    private var httpFactory: DefaultHttpDataSource.Factory? = null
+    private var mediaHttpFactory: DefaultHttpDataSource.Factory? = null
+    private var drmHttpFactory: DefaultHttpDataSource.Factory? = null
 
-    private var activeHeaders: Map<String, String> = emptyMap()
+    private var activeMediaHeaders: Map<String, String> = emptyMap()
+    private var activeDrmHeaders: Map<String, String> = emptyMap()
     private var activeDrmDiagnostic = ""
     private var baseTrackDiagnostic = ""
     private var videoMetaDiagnostic = ""
@@ -340,7 +342,7 @@ object M3uPlayer {
     private fun prepareDrmTarget(
         url: String,
         channel: M3uChannel,
-        headers: Map<String, String>
+        drmHeaders: Map<String, String>
     ): PreparedDrmTarget {
         val keyValue = channel.drmLicenseKey.trim()
         val clearKeyPairs = if (keyValue.isNotBlank() && !isLicenseServerUrl(keyValue)) {
@@ -395,8 +397,8 @@ object M3uPlayer {
 
         if (isLicenseServerUrl(keyValue)) {
             drmBuilder.setLicenseUri(keyValue)
-            if (headers.isNotEmpty()) {
-                drmBuilder.setLicenseRequestHeaders(headers)
+            if (drmHeaders.isNotEmpty()) {
+                drmBuilder.setLicenseRequestHeaders(drmHeaders)
             }
         }
 
@@ -646,11 +648,11 @@ object M3uPlayer {
     // HEADER
     // ---------------------------------------------------------
 
-    private fun buildHeaders(
+    private fun buildMediaHeaders(
         channel: M3uChannel,
         pipeHeaders: Map<String, String>
     ): Map<String, String> {
-        val headers = mutableMapOf<String, String>()
+        val headers = linkedMapOf<String, String>()
 
         pipeHeaders.forEach { (key, value) ->
             if (key.isNotBlank() && value.isNotBlank()) {
@@ -670,6 +672,24 @@ object M3uPlayer {
 
         if (channel.referer.isNotBlank()) {
             headers["Referer"] = channel.referer.trim()
+        }
+
+        return headers
+    }
+
+    private fun buildDrmLicenseHeaders(
+        channel: M3uChannel
+    ): Map<String, String> {
+        val headers = linkedMapOf<String, String>()
+
+        channel.drmHeaders.forEach { (key, value) ->
+            if (key.isNotBlank() && value.isNotBlank()) {
+                headers[key.trim()] = value.trim()
+            }
+        }
+
+        if ("User-Agent" !in headers && channel.userAgent.isNotBlank()) {
+            headers["User-Agent"] = channel.userAgent.trim()
         }
 
         return headers
@@ -702,12 +722,14 @@ object M3uPlayer {
     fun getPlayer(context: Context): ExoPlayer {
         if (player == null) {
             appContext = context.applicationContext
-            val factory = createHttpFactory(activeHeaders)
-            httpFactory = factory
+            val mFactory = createHttpFactory(activeMediaHeaders)
+            val lFactory = createHttpFactory(activeDrmHeaders)
+            mediaHttpFactory = mFactory
+            drmHttpFactory = lFactory
 
-            val dataSourceFactory = DefaultDataSource.Factory(appContext!!, factory)
+            val dataSourceFactory = DefaultDataSource.Factory(appContext!!, mFactory)
             val drmProvider = DefaultDrmSessionManagerProvider().apply {
-                setDrmHttpDataSourceFactory(factory)
+                setDrmHttpDataSourceFactory(lFactory)
             }
             val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
                 .setDrmSessionManagerProvider(drmProvider)
@@ -755,20 +777,24 @@ object M3uPlayer {
             refreshDiagnostics()
             playbackStatus.value = "Sedang menyediakan..."
 
-            activeHeaders = buildHeaders(channel, pipeHeaders)
-            val factory = createHttpFactory(activeHeaders)
-            httpFactory = factory
+            activeMediaHeaders = buildMediaHeaders(channel, pipeHeaders)
+            activeDrmHeaders = buildDrmLicenseHeaders(channel)
+
+            val mFactory = createHttpFactory(activeMediaHeaders)
+            val lFactory = createHttpFactory(activeDrmHeaders)
+            mediaHttpFactory = mFactory
+            drmHttpFactory = lFactory
 
             val exoPlayer = getPlayer(context)
-            val dataSourceFactory = DefaultDataSource.Factory(context.applicationContext, factory)
+            val dataSourceFactory = DefaultDataSource.Factory(context.applicationContext, mFactory)
             val defaultDrmProvider = DefaultDrmSessionManagerProvider().apply {
-                setDrmHttpDataSourceFactory(factory)
+                setDrmHttpDataSourceFactory(lFactory)
             }
 
             val prepared = prepareDrmTarget(
                 url = url,
                 channel = channel,
-                headers = activeHeaders
+                drmHeaders = activeDrmHeaders
             )
 
             val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory).apply {
@@ -849,9 +875,11 @@ object M3uPlayer {
         }
 
         player = null
-        httpFactory = null
+        mediaHttpFactory = null
+        drmHttpFactory = null
         appContext = null
-        activeHeaders = emptyMap()
+        activeMediaHeaders = emptyMap()
+        activeDrmHeaders = emptyMap()
 
         activeDrmDiagnostic = ""
         baseTrackDiagnostic = ""
