@@ -698,7 +698,7 @@ fun M3UStudioApp() {
                     // PEMAIN VIDEO
                     if (playingChannel != null) {
 
-                        stickyHeader {
+                        item {
                             Card(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -753,15 +753,22 @@ fun M3UStudioApp() {
                                         style = MaterialTheme.typography.bodyMedium
                                     )
 
+                                    // RUANG RALAT BOLEH SCROLL
                                     if (M3uPlayer.playbackError.value.isNotBlank()) {
-                                        Text(
-                                            M3uPlayer.playbackError.value,
-                                            color = MaterialTheme.colorScheme.error,
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(max = 120.dp)
+                                                .verticalScroll(rememberScrollState())
+                                        ) {
+                                            Text(
+                                                M3uPlayer.playbackError.value,
+                                                color = MaterialTheme.colorScheme.error,
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                        }
                                     }
 
-                                    // DIAGNOSTIK STREAM
                                     HorizontalDivider()
 
                                     Text(
@@ -769,12 +776,23 @@ fun M3UStudioApp() {
                                         style = MaterialTheme.typography.titleSmall
                                     )
 
-                                    Text(
-                                        M3uPlayer.playbackDiagnostics.value,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
+                                    // DIAGNOSTIK BOLEH SCROLL
+                                    // Had ketinggian supaya butang salin
+                                    // tidak ditolak terlalu jauh ke bawah.
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(max = 170.dp)
+                                            .verticalScroll(rememberScrollState())
+                                    ) {
+                                        Text(
+                                            M3uPlayer.playbackDiagnostics.value,
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    }
 
-                                    // BUTANG SALIN LAPORAN
+                                    // BUTANG SALIN SENTIASA DI LUAR
+                                    // RUANG SCROLL DIAGNOSTIK
                                     Button(
                                         onClick = {
                                             val report = """
