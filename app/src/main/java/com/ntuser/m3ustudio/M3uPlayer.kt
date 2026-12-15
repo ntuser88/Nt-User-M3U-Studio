@@ -20,7 +20,6 @@ import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider
 import androidx.media3.exoplayer.drm.DrmSessionManager
 import androidx.media3.exoplayer.drm.FrameworkMediaDrm
-import androidx.media3.exoplayer.drm.HttpMediaDrmCallback
 import androidx.media3.exoplayer.drm.LocalMediaDrmCallback
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import org.json.JSONObject
@@ -330,15 +329,19 @@ object M3uPlayer {
     }
 
     // ---------------------------------------------------------
-    // MEDIA ITEM DAN DRM SESSION
+    // MEDIA ITEM DAN DRM PROVIDER
     // ---------------------------------------------------------
 
-    private fun buildMediaItemAndSessionManager(
+    private data class PreparedDrmTarget(
+        val mediaItem: MediaItem,
+        val localClearKeySessionManager: DrmSessionManager?
+    )
+
+    private fun prepareDrmTarget(
         url: String,
         channel: M3uChannel,
-        headers: Map<String, String>,
-        licenseHttpFactory: DefaultHttpDataSource.Factory
-    ): Pair<MediaItem, DrmSessionManager?> {
+        headers: Map<String, String>
+    ): PreparedDrmTarget {
         val keyValue = channel.drmLicenseKey.trim()
         val clearKeyPairs = if (keyValue.isNotBlank() && !isLicenseServerUrl(keyValue)) {
             parseClearKeyPairsB64Url(keyValue)
@@ -350,7 +353,10 @@ object M3uPlayer {
             ?: if (clearKeyPairs.isNotEmpty()) C.CLEARKEY_UUID else null
 
         if (uuid == null && keyValue.isBlank()) {
-            return MediaItem.fromUri(url) to null
+            return PreparedDrmTarget(
+                mediaItem = MediaItem.fromUri(url),
+                localClearKeySessionManager = null
+            )
         }
 
         // 1. ClearKey tempatan (pasangan kid:key / JWK)
@@ -376,10 +382,13 @@ object M3uPlayer {
                 )
                 .build()
 
-            return mediaItem to sessionManager
+            return PreparedDrmTarget(
+                mediaItem = mediaItem,
+                localClearKeySessionManager = sessionManager
+            )
         }
 
-        // 2. Pelayan lesen jauh (Widevine / PlayReady / ClearKey URL)
+        // 2. Pelayan lesen jauh (Widevine / PlayReady / ClearKey URI)
         val targetUuid = uuid ?: C.WIDEVINE_UUID
         val drmBuilder = MediaItem.DrmConfiguration.Builder(targetUuid)
             .setMultiSession(true)
@@ -389,20 +398,6 @@ object M3uPlayer {
             if (headers.isNotEmpty()) {
                 drmBuilder.setLicenseRequestHeaders(headers)
             }
-
-            // Gunakan DefaultDrmSessionManagerProvider dengan HttpDataSource yang sama
-            val drmProvider = DefaultDrmSessionManagerProvider().apply {
-                setDrmHttpDataSourceFactory(licenseHttpFactory)
-            }
-
-            val mediaItem = MediaItem.Builder()
-                .setUri(url)
-                .setDrmConfiguration(drmBuilder.build())
-                .build()
-
-            // DrmSessionManager akan diuruskan oleh DefaultMediaSourceFactory melalui provider
-            val sessionManager = drmProvider.get(mediaItem)
-            return mediaItem to sessionManager
         }
 
         val mediaItem = MediaItem.Builder()
@@ -410,7 +405,10 @@ object M3uPlayer {
             .setDrmConfiguration(drmBuilder.build())
             .build()
 
-        return mediaItem to null
+        return PreparedDrmTarget(
+            mediaItem = mediaItem,
+            localClearKeySessionManager = null
+        )
     }
 
     // ---------------------------------------------------------
@@ -708,7 +706,11 @@ object M3uPlayer {
             httpFactory = factory
 
             val dataSourceFactory = DefaultDataSource.Factory(appContext!!, factory)
+            val drmProvider = DefaultDrmSessionManagerProvider().apply {
+                setDrmHttpDataSourceFactory(factory)
+            }
             val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
+                .setDrmSessionManagerProvider(drmProvider)
 
             player = ExoPlayer.Builder(appContext!!)
                 .setMediaSourceFactory(mediaSourceFactory)
@@ -759,21 +761,25 @@ object M3uPlayer {
 
             val exoPlayer = getPlayer(context)
             val dataSourceFactory = DefaultDataSource.Factory(context.applicationContext, factory)
+            val defaultDrmProvider = DefaultDrmSessionManagerProvider().apply {
+                setDrmHttpDataSourceFactory(factory)
+            }
 
-            val (mediaItem, customSessionManager) = buildMediaItemAndSessionManager(
+            val prepared = prepareDrmTarget(
                 url = url,
                 channel = channel,
-                headers = activeHeaders,
-                licenseHttpFactory = factory
+                headers = activeHeaders
             )
 
             val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory).apply {
-                if (customSessionManager != null) {
-                    setDrmSessionManagerProvider { customSessionManager }
+                if (prepared.localClearKeySessionManager != null) {
+                    setDrmSessionManagerProvider { prepared.localClearKeySessionManager }
+                } else {
+                    setDrmSessionManagerProvider(defaultDrmProvider)
                 }
             }
 
-            val mediaSource = mediaSourceFactory.createMediaSource(mediaItem)
+            val mediaSource = mediaSourceFactory.createMediaSource(prepared.mediaItem)
 
             exoPlayer.stop()
             exoPlayer.clearMediaItems()
