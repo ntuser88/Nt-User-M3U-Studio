@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -32,7 +33,10 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalFoundationApi::class
+)
 @Composable
 fun M3UStudioApp() {
 
@@ -152,7 +156,7 @@ fun M3UStudioApp() {
             } catch (e: Exception) {
                 Toast.makeText(
                     context,
-                    "Gagal membaca fail M3U",
+                    "Gagal membaca fail M3U: ${e.message}",
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -182,7 +186,7 @@ fun M3UStudioApp() {
             } catch (e: Exception) {
                 Toast.makeText(
                     context,
-                    "Gagal menggabungkan playlist",
+                    "Gagal menggabungkan playlist: ${e.message}",
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -211,7 +215,7 @@ fun M3UStudioApp() {
             } catch (e: Exception) {
                 Toast.makeText(
                     context,
-                    "Ralat semasa eksport",
+                    "Ralat semasa eksport: ${e.message}",
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -225,13 +229,17 @@ fun M3UStudioApp() {
         scope.launch {
             checkingUrl = url
 
-            val online = M3uStreamChecker.check(url)
+            try {
+                val online = M3uStreamChecker.check(url)
 
-            streamStatus = streamStatus + (
-                url to if (online) "ONLINE" else "OFFLINE"
-            )
-
-            checkingUrl = null
+                streamStatus = streamStatus + (
+                    url to if (online) "ONLINE" else "OFFLINE"
+                )
+            } catch (e: Exception) {
+                streamStatus = streamStatus + (url to "OFFLINE")
+            } finally {
+                checkingUrl = null
+            }
         }
     }
 
@@ -240,23 +248,30 @@ fun M3UStudioApp() {
         if (checkingUrl != null) return
 
         scope.launch {
-            for (channel in channels) {
-                checkingUrl = channel.url
+            try {
+                for (channel in channels) {
+                    checkingUrl = channel.url
 
-                val online = M3uStreamChecker.check(channel.url)
+                    val online = try {
+                        M3uStreamChecker.check(channel.url)
+                    } catch (e: Exception) {
+                        false
+                    }
 
-                streamStatus = streamStatus + (
-                    channel.url to if (online) "ONLINE" else "OFFLINE"
-                )
+                    streamStatus = streamStatus + (
+                        channel.url to if (online) "ONLINE" else "OFFLINE"
+                    )
+                }
+
+                Toast.makeText(
+                    context,
+                    "Semakan stream selesai",
+                    Toast.LENGTH_LONG
+                ).show()
+
+            } finally {
+                checkingUrl = null
             }
-
-            checkingUrl = null
-
-            Toast.makeText(
-                context,
-                "Semakan stream selesai",
-                Toast.LENGTH_LONG
-            ).show()
         }
     }
 
@@ -689,8 +704,8 @@ fun M3UStudioApp() {
                                 ) {
 
                                     Text(
-                                        "Sedang dimainkan",
-                                        style = MaterialTheme.typography.titleMedium
+                                        "SEDANG DIMAINKAN",
+                                        style = MaterialTheme.typography.labelLarge
                                     )
 
                                     Text(
@@ -698,28 +713,59 @@ fun M3UStudioApp() {
                                         style = MaterialTheme.typography.titleLarge
                                     )
 
-                                    AndroidView(
-                                        factory = { playerContext ->
-                                            PlayerView(playerContext).apply {
-                                                player = M3uPlayer.getPlayer(
-                                                    playerContext
-                                                )
-                                                useController = true
-                                            }
-                                        },
-                                        update = { playerView ->
-                                            playerView.player =
-                                                M3uPlayer.getPlayer(context)
-                                        },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(220.dp)
+                                    // Bina semula PlayerView apabila URL berubah.
+                                    // ExoPlayer masih menggunakan instance yang sama.
+                                    key(playingChannel!!.url) {
+
+                                        AndroidView(
+                                            factory = { playerContext ->
+                                                PlayerView(playerContext).apply {
+                                                    player = M3uPlayer.getPlayer(
+                                                        playerContext
+                                                    )
+
+                                                    useController = true
+                                                    keepContentOnPlayerReset = false
+                                                    setShowBuffering(
+                                                        PlayerView.SHOW_BUFFERING_ALWAYS
+                                                    )
+                                                }
+                                            },
+                                            update = { playerView ->
+                                                val currentPlayer =
+                                                    M3uPlayer.getPlayer(context)
+
+                                                if (playerView.player !== currentPlayer) {
+                                                    playerView.player = currentPlayer
+                                                }
+                                            },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(230.dp)
+                                        )
+                                    }
+
+                                    // STATUS PEMAIN
+                                    Text(
+                                        M3uPlayer.playbackStatus.value,
+                                        style = MaterialTheme.typography.bodyMedium
                                     )
 
+                                    // PAPAR RALAT JIKA ADA
+                                    if (M3uPlayer.playbackError.value.isNotBlank()) {
+                                        Text(
+                                            M3uPlayer.playbackError.value,
+                                            color = MaterialTheme.colorScheme.error,
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    }
+
                                     Row(
+                                        modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement =
                                             Arrangement.spacedBy(8.dp)
                                     ) {
+
                                         OutlinedButton(
                                             onClick = {
                                                 M3uPlayer.pause()
@@ -792,10 +838,7 @@ fun M3UStudioApp() {
                                     Button(
                                         onClick = {
                                             playingChannel = channel
-                                            M3uPlayer.play(
-                                                context,
-                                                channel
-                                            )
+                                            M3uPlayer.play(context, channel)
                                         },
                                         modifier = Modifier.weight(1f)
                                     ) {
@@ -991,7 +1034,9 @@ fun M3UStudioApp() {
                 },
 
                 text = {
-                    Column {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         OutlinedTextField(
                             value = name,
                             onValueChange = { name = it },
@@ -1083,7 +1128,6 @@ fun M3UStudioApp() {
                     mutableStateOf(original.category)
                 }
 
-                // Tetapan HTTP untuk setiap saluran
                 var userAgent by remember {
                     mutableStateOf(original.userAgent)
                 }
@@ -1200,7 +1244,6 @@ fun M3UStudioApp() {
                                     )
                                 ) {
 
-                                    // Baca Custom Headers
                                     val parsedHeaders = customHeadersText
                                         .lines()
                                         .mapNotNull { line ->
@@ -1226,7 +1269,6 @@ fun M3UStudioApp() {
                                         }
                                         .toMap()
 
-                                    // Simpan semua maklumat saluran
                                     val updatedChannel = original.copy(
                                         name = name.trim(),
                                         url = newUrl,
@@ -1263,10 +1305,22 @@ fun M3UStudioApp() {
 
                                         // Jika saluran sedang dimainkan,
                                         // kemas kini maklumat saluran aktif.
-                                        if (
-                                            playingChannel?.url == original.url
-                                        ) {
+                                        if (playingChannel?.url == original.url) {
                                             playingChannel = updatedChannel
+
+                                            // Mainkan semula jika URL atau
+                                            // tetapan HTTP telah berubah.
+                                            if (
+                                                original.url != updatedChannel.url ||
+                                                original.userAgent != updatedChannel.userAgent ||
+                                                original.referer != updatedChannel.referer ||
+                                                original.customHeaders != updatedChannel.customHeaders
+                                            ) {
+                                                M3uPlayer.play(
+                                                    context,
+                                                    updatedChannel
+                                                )
+                                            }
                                         }
 
                                         editingChannel = null
