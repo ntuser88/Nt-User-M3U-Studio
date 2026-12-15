@@ -1,3 +1,4 @@
+
 package com.ntuser.m3ustudio
 
 import android.os.Bundle
@@ -99,7 +100,11 @@ fun M3UStudioApp() {
 
     var expandedCategory by remember { mutableStateOf<String?>(null) }
 
-    var streamStatus by remember { mutableStateOf>(emptyMap()) }
+    // PEMBETULAN 1: Tetapkan jenis Map dengan jelas.
+    var streamStatus by remember {
+        mutableStateOf<Map<String, String>>(emptyMap())
+    }
+
     var checkingId by remember { mutableStateOf<String?>(null) }
     var isCheckingAll by remember { mutableStateOf(false) }
 
@@ -122,13 +127,14 @@ fun M3UStudioApp() {
     }
 
     val allCategoryNames = remember(channels) {
-        listOf("Semua") + channels.map { it.category.ifBlank { "Uncategorized" } }
-            .distinct()
-            .sortedBy { it.lowercase() }
+        listOf("Semua") + channels.map {
+            it.category.ifBlank { "Uncategorized" }
+        }.distinct().sortedBy { it.lowercase() }
     }
 
     val filteredChannels = channels.filter { channel ->
         val catName = channel.category.ifBlank { "Uncategorized" }
+
         val matchCat = selectedCategoryFilter == "Semua" ||
             catName.equals(selectedCategoryFilter, ignoreCase = true)
 
@@ -142,16 +148,25 @@ fun M3UStudioApp() {
 
     val sortedChannels = when (sortMode) {
         "Z-A" -> filteredChannels.sortedByDescending { it.name.lowercase() }
+
         "Kategori" -> filteredChannels.sortedWith(
-            compareBy<M3uChannel> { it.category.ifBlank { "Uncategorized" }.lowercase() }
-                .thenBy { it.name.lowercase() }
+            compareBy<M3uChannel> {
+                it.category.ifBlank { "Uncategorized" }.lowercase()
+            }.thenBy { it.name.lowercase() }
         )
+
         else -> filteredChannels.sortedBy { it.name.lowercase() }
     }
 
-    val categoriesMap = channels.groupBy { it.category.ifBlank { "Uncategorized" } }
+    val categoriesMap = channels.groupBy {
+        it.category.ifBlank { "Uncategorized" }
+    }
+
     val filteredCategoryKeys = categoriesMap.keys
-        .filter { categorySearch.isBlank() || it.contains(categorySearch, ignoreCase = true) }
+        .filter {
+            categorySearch.isBlank() ||
+                it.contains(categorySearch, ignoreCase = true)
+        }
         .sortedBy { it.lowercase() }
 
     val searchedPlayChannels = channels.filter { channel ->
@@ -169,7 +184,11 @@ fun M3UStudioApp() {
             try {
                 val content = M3uFileManager.readFromUri(context, uri)
                 val imported = M3uParser.parse(content)
-                saveChannels(M3uMerger.merge(listOf(channels, imported)))
+
+                saveChannels(
+                    M3uMerger.merge(listOf(channels, imported))
+                )
+
                 Toast.makeText(
                     context,
                     "${imported.size} saluran berjaya diimport",
@@ -194,8 +213,13 @@ fun M3UStudioApp() {
                 val content = M3uFileManager.readFromUri(context, uri)
                 val imported = M3uParser.parse(content)
                 val oldCount = channels.size
-                val merged = M3uMerger.merge(listOf(channels, imported))
+
+                val merged = M3uMerger.merge(
+                    listOf(channels, imported)
+                )
+
                 saveChannels(merged)
+
                 Toast.makeText(
                     context,
                     "${merged.size - oldCount} saluran baharu digabungkan",
@@ -222,6 +246,7 @@ fun M3UStudioApp() {
                     uri,
                     M3uParser.generate(channels)
                 )
+
                 Toast.makeText(
                     context,
                     if (success) "Playlist berjaya dieksport!"
@@ -240,13 +265,20 @@ fun M3UStudioApp() {
 
     fun checkSingleStream(channel: M3uChannel) {
         if (checkingId != null || isCheckingAll) return
+
         scope.launch {
             checkingId = channel.id
+
             try {
                 val online = M3uStreamChecker.check(channel)
-                streamStatus = streamStatus + (channel.id to if (online) "ONLINE" else "OFFLINE")
+
+                streamStatus = streamStatus + (
+                    channel.id to if (online) "ONLINE" else "OFFLINE"
+                )
             } catch (_: Exception) {
-                streamStatus = streamStatus + (channel.id to "OFFLINE")
+                streamStatus = streamStatus + (
+                    channel.id to "OFFLINE"
+                )
             } finally {
                 checkingId = null
             }
@@ -255,18 +287,25 @@ fun M3UStudioApp() {
 
     fun checkAllStreams() {
         if (checkingId != null || isCheckingAll || channels.isEmpty()) return
+
         scope.launch {
             isCheckingAll = true
+
             try {
                 for (channel in channels) {
                     checkingId = channel.id
+
                     val online = try {
                         M3uStreamChecker.check(channel)
                     } catch (_: Exception) {
                         false
                     }
-                    streamStatus = streamStatus + (channel.id to if (online) "ONLINE" else "OFFLINE")
+
+                    streamStatus = streamStatus + (
+                        channel.id to if (online) "ONLINE" else "OFFLINE"
+                    )
                 }
+
                 Toast.makeText(
                     context,
                     "Semakan stream selesai",
@@ -290,6 +329,7 @@ fun M3UStudioApp() {
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.SemiBold
                             )
+
                             Text(
                                 "${channels.size} saluran • ${categoriesMap.size} kategori",
                                 style = MaterialTheme.typography.labelSmall,
@@ -300,9 +340,13 @@ fun M3UStudioApp() {
                     actions = {
                         if (selectedTab == 0) {
                             IconButton(onClick = { showAddDialog = true }) {
-                                Text("+", style = MaterialTheme.typography.headlineSmall)
+                                Text(
+                                    "+",
+                                    style = MaterialTheme.typography.headlineSmall
+                                )
                             }
                         }
+
                         TextButton(onClick = { darkMode = !darkMode }) {
                             Text(
                                 if (darkMode) "Light" else "Dark",
@@ -320,18 +364,21 @@ fun M3UStudioApp() {
                         icon = { Text("≡") },
                         label = { Text("Playlist") }
                     )
+
                     NavigationBarItem(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
                         icon = { Text("▶") },
                         label = { Text("Pemain") }
                     )
+
                     NavigationBarItem(
                         selected = selectedTab == 2,
                         onClick = { selectedTab = 2 },
                         icon = { Text("◫") },
                         label = { Text("Kategori") }
                     )
+
                     NavigationBarItem(
                         selected = selectedTab == 3,
                         onClick = { selectedTab = 3 },
@@ -354,7 +401,10 @@ fun M3UStudioApp() {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outline
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -366,11 +416,15 @@ fun M3UStudioApp() {
                                     PlayerView(playerContext).apply {
                                         player = M3uPlayer.getPlayer(playerContext)
                                         useController = true
-                                        setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
+                                        setShowBuffering(
+                                            PlayerView.SHOW_BUFFERING_ALWAYS
+                                        )
                                     }
                                 },
                                 update = { playerView ->
-                                    val currentPlayer = M3uPlayer.getPlayer(context)
+                                    val currentPlayer =
+                                        M3uPlayer.getPlayer(context)
+
                                     if (playerView.player !== currentPlayer) {
                                         playerView.player = currentPlayer
                                     }
@@ -386,13 +440,15 @@ fun M3UStudioApp() {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    playingChannel?.name ?: "Tiada saluran dipilih",
+                                    playingChannel?.name
+                                        ?: "Tiada saluran dipilih",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
+
                                 Text(
                                     M3uPlayer.playbackStatus.value,
                                     style = MaterialTheme.typography.labelSmall,
@@ -407,11 +463,17 @@ fun M3UStudioApp() {
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     TextButton(
-                                        onClick = { showPlaybackError = !showPlaybackError },
-                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                                        onClick = {
+                                            showPlaybackError = !showPlaybackError
+                                        },
+                                        contentPadding = PaddingValues(
+                                            horizontal = 4.dp,
+                                            vertical = 0.dp
+                                        )
                                     ) {
                                         Text(
-                                            if (showPlaybackError) "Tutup Ralat" else "Lihat Ralat",
+                                            if (showPlaybackError) "Tutup Ralat"
+                                            else "Lihat Ralat",
                                             style = MaterialTheme.typography.labelSmall
                                         )
                                     }
@@ -427,16 +489,26 @@ Status: ${M3uPlayer.playbackStatus.value}
 Ralat: ${M3uPlayer.playbackError.value}
 Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                 """.trimIndent()
-                                                clipboardManager.setText(AnnotatedString(report))
+
+                                                clipboardManager.setText(
+                                                    AnnotatedString(report)
+                                                )
+
                                                 Toast.makeText(
                                                     context,
                                                     "Laporan disalin",
                                                     Toast.LENGTH_SHORT
                                                 ).show()
                                             },
-                                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                                            contentPadding = PaddingValues(
+                                                horizontal = 4.dp,
+                                                vertical = 0.dp
+                                            )
                                         ) {
-                                            Text("Salin Log", style = MaterialTheme.typography.labelSmall)
+                                            Text(
+                                                "Salin Log",
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
                                         }
                                     }
                                 }
@@ -468,7 +540,9 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                         onValueChange = { channelSearch = it },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
-                        placeholder = { Text("Cari saluran untuk dimainkan...") },
+                        placeholder = {
+                            Text("Cari saluran untuk dimainkan...")
+                        },
                         singleLine = true
                     )
 
@@ -481,23 +555,32 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                         if (searchedPlayChannels.isEmpty()) {
                             item {
                                 MinimalEmptyState(
-                                    message = if (channels.isEmpty())
+                                    message = if (channels.isEmpty()) {
                                         "Belum ada saluran. Pergi ke tab Playlist untuk import M3U."
-                                    else
+                                    } else {
                                         "Tiada saluran sepadan dengan carian."
+                                    }
                                 )
                             }
                         }
 
-                        items(items = searchedPlayChannels, key = { it.id }) { channel ->
-                            val isCurrent = playingChannel?.id == channel.id
+                        items(
+                            items = searchedPlayChannels,
+                            key = { it.id }
+                        ) { channel ->
+                            val isCurrent =
+                                playingChannel?.id == channel.id
+
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.surface,
                                 border = BorderStroke(
                                     1.dp,
-                                    if (isCurrent) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.outline
+                                    if (isCurrent) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outline
+                                    }
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -510,7 +593,10 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        .padding(
+                                            horizontal = 14.dp,
+                                            vertical = 10.dp
+                                        ),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -527,8 +613,11 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
+
                                         Text(
-                                            channel.category.ifBlank { "Uncategorized" },
+                                            channel.category.ifBlank {
+                                                "Uncategorized"
+                                            },
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
@@ -542,7 +631,10 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             playingChannel = channel
                                             M3uPlayer.play(context, channel)
                                         },
-                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                                        contentPadding = PaddingValues(
+                                            horizontal = 14.dp,
+                                            vertical = 6.dp
+                                        )
                                     ) {
                                         Text(if (isCurrent) "Main" else "▶")
                                     }
@@ -562,7 +654,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Carian + Susun dalam satu baris
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -573,7 +664,9 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                             onValueChange = { searchQuery = it },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp),
-                            placeholder = { Text("Cari nama, kategori, URL...") },
+                            placeholder = {
+                                Text("Cari nama, kategori, URL...")
+                            },
                             singleLine = true
                         )
 
@@ -581,10 +674,14 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                             OutlinedButton(
                                 onClick = { showSortMenu = true },
                                 shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp)
+                                contentPadding = PaddingValues(
+                                    horizontal = 12.dp,
+                                    vertical = 14.dp
+                                )
                             ) {
                                 Text(sortMode, maxLines = 1)
                             }
+
                             DropdownMenu(
                                 expanded = showSortMenu,
                                 onDismissRequest = { showSortMenu = false }
@@ -602,39 +699,67 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                         }
                     }
 
-                    // Bar Aksi Kompak (boleh scroll mendatar agar tidak memenuhi skrin)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FilledTonalButton(onClick = { showAddDialog = true }) {
+                        FilledTonalButton(
+                            onClick = { showAddDialog = true }
+                        ) {
                             Text("+ Tambah")
                         }
-                        OutlinedButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) {
+
+                        OutlinedButton(
+                            onClick = {
+                                importLauncher.launch(arrayOf("*/*"))
+                            }
+                        ) {
                             Text("Import")
                         }
-                        OutlinedButton(onClick = { mergeLauncher.launch(arrayOf("*/*")) }) {
+
+                        OutlinedButton(
+                            onClick = {
+                                mergeLauncher.launch(arrayOf("*/*"))
+                            }
+                        ) {
                             Text("Merge")
                         }
-                        OutlinedButton(onClick = { exportLauncher.launch("Nt-User-Playlist.m3u") }) {
+
+                        OutlinedButton(
+                            onClick = {
+                                exportLauncher.launch("Nt-User-Playlist.m3u")
+                            }
+                        ) {
                             Text("Export")
                         }
+
                         OutlinedButton(
                             onClick = {
                                 saveChannels(M3uCategory.organize(channels))
-                                Toast.makeText(context, "Kategori dikemas kini", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    "Kategori dikemas kini",
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
                         ) {
                             Text("Auto Kategori")
                         }
+
                         OutlinedButton(
                             onClick = { checkAllStreams() },
-                            enabled = !isCheckingAll && checkingId == null && channels.isNotEmpty()
+                            enabled = !isCheckingAll &&
+                                checkingId == null &&
+                                channels.isNotEmpty()
                         ) {
-                            Text(if (isCheckingAll) "Menyemak..." else "Semak Semua")
+                            Text(
+                                if (isCheckingAll) "Menyemak..."
+                                else "Semak Semua"
+                            )
                         }
+
                         OutlinedButton(
                             onClick = {
                                 selectionMode = !selectionMode
@@ -645,7 +770,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                         }
                     }
 
-                    // Penapis Kategori Pantas (Chips)
                     if (allCategoryNames.size > 1) {
                         Row(
                             modifier = Modifier
@@ -656,14 +780,17 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                             allCategoryNames.forEach { cat ->
                                 FilterChip(
                                     selected = selectedCategoryFilter == cat,
-                                    onClick = { selectedCategoryFilter = cat },
-                                    label = { Text(cat, maxLines = 1) }
+                                    onClick = {
+                                        selectedCategoryFilter = cat
+                                    },
+                                    label = {
+                                        Text(cat, maxLines = 1)
+                                    }
                                 )
                             }
                         }
                     }
 
-                    // Bar Tindakan Pukal (apabila Pilih Banyak aktif)
                     if (selectionMode) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
@@ -673,7 +800,10 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    .padding(
+                                        horizontal = 12.dp,
+                                        vertical = 8.dp
+                                    ),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -682,26 +812,41 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Medium
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
                                     TextButton(
                                         onClick = {
-                                            selectedIds = if (selectedIds.size == sortedChannels.size)
-                                                emptySet()
-                                            else
-                                                sortedChannels.map { it.id }.toSet()
+                                            selectedIds =
+                                                if (selectedIds.size == sortedChannels.size) {
+                                                    emptySet()
+                                                } else {
+                                                    sortedChannels.map { it.id }.toSet()
+                                                }
                                         }
                                     ) {
                                         Text(
-                                            if (selectedIds.size == sortedChannels.size) "Nyahpilih"
-                                            else "Semua"
+                                            if (selectedIds.size == sortedChannels.size) {
+                                                "Nyahpilih"
+                                            } else {
+                                                "Semua"
+                                            }
                                         )
                                     }
+
                                     Button(
                                         onClick = {
                                             if (selectedIds.isNotEmpty()) {
-                                                saveChannels(channels.filter { it.id !in selectedIds })
+                                                saveChannels(
+                                                    channels.filter {
+                                                        it.id !in selectedIds
+                                                    }
+                                                )
+
                                                 selectedIds = emptySet()
                                                 selectionMode = false
+
                                                 Toast.makeText(
                                                     context,
                                                     "Saluran dipadam",
@@ -736,22 +881,33 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                         if (sortedChannels.isEmpty()) {
                             item {
                                 MinimalEmptyState(
-                                    message = if (channels.isEmpty())
+                                    message = if (channels.isEmpty()) {
                                         "Belum ada saluran. Tekan Import atau + Tambah."
-                                    else
+                                    } else {
                                         "Tiada saluran ditemui."
+                                    }
                                 )
                             }
                         }
 
-                        items(items = sortedChannels, key = { it.id }) { channel ->
-                            val status = streamStatus[channel.id]
-                            val catDisplay = channel.category.ifBlank { "Uncategorized" }
+                        items(
+                            items = sortedChannels,
+                            key = { it.id }
+                        ) { channel ->
+
+                            // PEMBETULAN 2: Tetapkan jenis status secara jelas.
+                            val status: String? = streamStatus[channel.id]
+
+                            val catDisplay =
+                                channel.category.ifBlank { "Uncategorized" }
 
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outline
+                                ),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
@@ -767,8 +923,12 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             Checkbox(
                                                 checked = channel.id in selectedIds,
                                                 onCheckedChange = { checked ->
-                                                    selectedIds = if (checked) selectedIds + channel.id
-                                                    else selectedIds - channel.id
+                                                    selectedIds =
+                                                        if (checked) {
+                                                            selectedIds + channel.id
+                                                        } else {
+                                                            selectedIds - channel.id
+                                                        }
                                                 },
                                                 modifier = Modifier
                                                     .size(32.dp)
@@ -817,34 +977,62 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                 M3uPlayer.play(context, channel)
                                                 selectedTab = 1
                                             },
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                        ) {
-                                            Text("Play", style = MaterialTheme.typography.labelLarge)
-                                        }
-
-                                        TextButton(
-                                            onClick = { checkSingleStream(channel) },
-                                            enabled = checkingId == null && !isCheckingAll,
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                            contentPadding = PaddingValues(
+                                                horizontal = 8.dp,
+                                                vertical = 2.dp
+                                            )
                                         ) {
                                             Text(
-                                                if (checkingId == channel.id) "..." else "Semak",
+                                                "Play",
                                                 style = MaterialTheme.typography.labelLarge
                                             )
                                         }
 
                                         TextButton(
-                                            onClick = { editingChannel = channel },
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                            onClick = {
+                                                checkSingleStream(channel)
+                                            },
+                                            enabled = checkingId == null &&
+                                                !isCheckingAll,
+                                            contentPadding = PaddingValues(
+                                                horizontal = 8.dp,
+                                                vertical = 2.dp
+                                            )
                                         ) {
-                                            Text("Edit", style = MaterialTheme.typography.labelLarge)
+                                            Text(
+                                                if (checkingId == channel.id) "..."
+                                                else "Semak",
+                                                style = MaterialTheme.typography.labelLarge
+                                            )
                                         }
 
                                         TextButton(
                                             onClick = {
-                                                saveChannels(channels.filter { it.id != channel.id })
+                                                editingChannel = channel
                                             },
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                            contentPadding = PaddingValues(
+                                                horizontal = 8.dp,
+                                                vertical = 2.dp
+                                            )
+                                        ) {
+                                            Text(
+                                                "Edit",
+                                                style = MaterialTheme.typography.labelLarge
+                                            )
+                                        }
+
+                                        TextButton(
+                                            onClick = {
+                                                saveChannels(
+                                                    channels.filter {
+                                                        it.id != channel.id
+                                                    }
+                                                )
+                                            },
+                                            contentPadding = PaddingValues(
+                                                horizontal = 8.dp,
+                                                vertical = 2.dp
+                                            )
                                         ) {
                                             Text(
                                                 "Padam",
@@ -879,10 +1067,15 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
+
                         OutlinedButton(
                             onClick = {
                                 saveChannels(M3uCategory.organize(channels))
-                                Toast.makeText(context, "Kategori dikemas kini", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    "Kategori dikemas kini",
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
                         ) {
                             Text("Auto Susun")
@@ -905,17 +1098,25 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         if (filteredCategoryKeys.isEmpty()) {
-                            item { MinimalEmptyState("Tiada kategori ditemui.") }
+                            item {
+                                MinimalEmptyState("Tiada kategori ditemui.")
+                            }
                         }
 
                         items(filteredCategoryKeys) { category ->
-                            val itemsInCat = categoriesMap[category].orEmpty()
-                            val isExpanded = expandedCategory == category
+                            val itemsInCat =
+                                categoriesMap[category].orEmpty()
+
+                            val isExpanded =
+                                expandedCategory == category
 
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outline
+                                ),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column {
@@ -923,9 +1124,13 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clickable {
-                                                expandedCategory = if (isExpanded) null else category
+                                                expandedCategory =
+                                                    if (isExpanded) null else category
                                             }
-                                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                                            .padding(
+                                                horizontal = 14.dp,
+                                                vertical = 12.dp
+                                            ),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
@@ -937,6 +1142,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
                                         )
+
                                         Text(
                                             "${itemsInCat.size}  ${if (isExpanded) "▲" else "▼"}",
                                             style = MaterialTheme.typography.labelLarge,
@@ -945,12 +1151,18 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     }
 
                                     if (isExpanded) {
-                                        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                                        HorizontalDivider(
+                                            color = MaterialTheme.colorScheme.outline
+                                        )
+
                                         itemsInCat.forEach { channel ->
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                                                    .padding(
+                                                        horizontal = 14.dp,
+                                                        vertical = 8.dp
+                                                    ),
                                                 horizontalArrangement = Arrangement.SpaceBetween,
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
@@ -966,6 +1178,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
                                                     )
+
                                                     Text(
                                                         channel.url,
                                                         style = MaterialTheme.typography.bodySmall,
@@ -974,8 +1187,11 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                         overflow = TextOverflow.Ellipsis
                                                     )
                                                 }
+
                                                 TextButton(
-                                                    onClick = { editingChannel = channel }
+                                                    onClick = {
+                                                        editingChannel = channel
+                                                    }
                                                 ) {
                                                     Text("Edit")
                                                 }
@@ -1002,7 +1218,10 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            border = BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.outline
+                            ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -1018,12 +1237,15 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Medium
                                     )
+
                                     Text(
-                                        if (darkMode) "Mod gelap aktif" else "Mod cerah aktif",
+                                        if (darkMode) "Mod gelap aktif"
+                                        else "Mod cerah aktif",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+
                                 Switch(
                                     checked = darkMode,
                                     onCheckedChange = { darkMode = it }
@@ -1036,7 +1258,10 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            border = BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.outline
+                            ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -1048,9 +1273,21 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Medium
                                 )
-                                Text("Nama: Nt-User M3U Studio", style = MaterialTheme.typography.bodyMedium)
-                                Text("Versi: 1.0.0", style = MaterialTheme.typography.bodyMedium)
-                                Text("Jumlah saluran: ${channels.size}", style = MaterialTheme.typography.bodyMedium)
+
+                                Text(
+                                    "Nama: Nt-User M3U Studio",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+
+                                Text(
+                                    "Versi: 1.0.0",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+
+                                Text(
+                                    "Jumlah saluran: ${channels.size}",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
                             }
                         }
                     }
@@ -1076,20 +1313,26 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                 onDismissRequest = { showAddDialog = false },
                 title = { Text("Tambah Saluran") },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         OutlinedTextField(
                             value = name,
                             onValueChange = { name = it },
                             label = { Text("Nama Saluran") },
                             singleLine = true
                         )
+
                         OutlinedTextField(
                             value = url,
                             onValueChange = { url = it },
                             label = { Text("URL Stream") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Uri
+                            ),
                             singleLine = true
                         )
+
                         OutlinedTextField(
                             value = category,
                             onValueChange = { category = it },
@@ -1102,17 +1345,29 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                     TextButton(
                         onClick = {
                             val cleanUrl = url.trim()
+
                             if (
                                 name.isNotBlank() &&
-                                (cleanUrl.startsWith("http://") || cleanUrl.startsWith("https://"))
+                                (
+                                    cleanUrl.startsWith("http://") ||
+                                        cleanUrl.startsWith("https://")
+                                    )
                             ) {
                                 val newChannel = M3uChannel(
                                     id = UUID.randomUUID().toString(),
                                     name = name.trim(),
                                     url = cleanUrl,
-                                    category = category.trim().ifBlank { M3uCategory.detect(name) }
+                                    category = category.trim().ifBlank {
+                                        M3uCategory.detect(name)
+                                    }
                                 )
-                                saveChannels(M3uMerger.merge(listOf(channels, listOf(newChannel))))
+
+                                saveChannels(
+                                    M3uMerger.merge(
+                                        listOf(channels, listOf(newChannel))
+                                    )
+                                )
+
                                 showAddDialog = false
                             } else {
                                 Toast.makeText(
@@ -1127,7 +1382,9 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showAddDialog = false }) {
+                    TextButton(
+                        onClick = { showAddDialog = false }
+                    ) {
                         Text("Batal")
                     }
                 }
@@ -1137,14 +1394,31 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
         // DIALOG EDIT SALURAN
         editingChannel?.let { original ->
             key(original.id) {
-                var name by remember { mutableStateOf(original.name) }
-                var url by remember { mutableStateOf(original.url) }
-                var category by remember { mutableStateOf(original.category) }
-                var userAgent by remember { mutableStateOf(original.userAgent) }
-                var referer by remember { mutableStateOf(original.referer) }
+                var name by remember {
+                    mutableStateOf(original.name)
+                }
+
+                var url by remember {
+                    mutableStateOf(original.url)
+                }
+
+                var category by remember {
+                    mutableStateOf(original.category)
+                }
+
+                var userAgent by remember {
+                    mutableStateOf(original.userAgent)
+                }
+
+                var referer by remember {
+                    mutableStateOf(original.referer)
+                }
+
                 var customHeadersText by remember {
                     mutableStateOf(
-                        original.customHeaders.entries.joinToString("\n") { "${it.key}: ${it.value}" }
+                        original.customHeaders.entries.joinToString("\n") {
+                            "${it.key}: ${it.value}"
+                        }
                     )
                 }
 
@@ -1165,13 +1439,17 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 label = { Text("Nama Saluran") },
                                 modifier = Modifier.fillMaxWidth()
                             )
+
                             OutlinedTextField(
                                 value = url,
                                 onValueChange = { url = it },
                                 label = { Text("URL Stream") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Uri
+                                ),
                                 modifier = Modifier.fillMaxWidth()
                             )
+
                             OutlinedTextField(
                                 value = category,
                                 onValueChange = { category = it },
@@ -1185,6 +1463,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 "Tetapan HTTP Stream",
                                 style = MaterialTheme.typography.titleMedium
                             )
+
                             Text(
                                 "Isi maklumat ini hanya jika diperlukan oleh pelayan stream.",
                                 style = MaterialTheme.typography.bodySmall,
@@ -1197,17 +1476,23 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 label = { Text("User-Agent") },
                                 modifier = Modifier.fillMaxWidth()
                             )
+
                             OutlinedTextField(
                                 value = referer,
                                 onValueChange = { referer = it },
                                 label = { Text("Referer") },
                                 modifier = Modifier.fillMaxWidth()
                             )
+
                             OutlinedTextField(
                                 value = customHeadersText,
                                 onValueChange = { customHeadersText = it },
                                 label = { Text("Custom HTTP Headers") },
-                                placeholder = { Text("Authorization: Bearer TOKEN\nCookie: nilai") },
+                                placeholder = {
+                                    Text(
+                                        "Authorization: Bearer TOKEN\nCookie: nilai"
+                                    )
+                                },
                                 minLines = 3,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -1217,19 +1502,33 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                         TextButton(
                             onClick = {
                                 val newUrl = url.trim()
+
                                 if (
                                     name.isNotBlank() &&
-                                    (newUrl.startsWith("http://") || newUrl.startsWith("https://"))
+                                    (
+                                        newUrl.startsWith("http://") ||
+                                            newUrl.startsWith("https://")
+                                        )
                                 ) {
                                     val parsedHeaders = customHeadersText
                                         .lines()
                                         .mapNotNull { line ->
                                             val separator = line.indexOf(":")
-                                            if (separator <= 0) null
-                                            else {
-                                                val headerName = line.substring(0, separator).trim()
-                                                val headerValue = line.substring(separator + 1).trim()
-                                                if (headerName.isBlank()) null else headerName to headerValue
+
+                                            if (separator <= 0) {
+                                                null
+                                            } else {
+                                                val headerName =
+                                                    line.substring(0, separator).trim()
+
+                                                val headerValue =
+                                                    line.substring(separator + 1).trim()
+
+                                                if (headerName.isBlank()) {
+                                                    null
+                                                } else {
+                                                    headerName to headerValue
+                                                }
                                             }
                                         }
                                         .toMap()
@@ -1237,28 +1536,44 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     val updatedChannel = original.copy(
                                         name = name.trim(),
                                         url = newUrl,
-                                        category = category.trim().ifBlank { M3uCategory.detect(name) },
+                                        category = category.trim().ifBlank {
+                                            M3uCategory.detect(name)
+                                        },
                                         userAgent = userAgent.trim(),
                                         referer = referer.trim(),
                                         customHeaders = parsedHeaders
                                     )
 
-                                    saveChannels(channels.map { if (it.id == original.id) updatedChannel else it })
+                                    saveChannels(
+                                        channels.map {
+                                            if (it.id == original.id) {
+                                                updatedChannel
+                                            } else {
+                                                it
+                                            }
+                                        }
+                                    )
+
                                     streamStatus = streamStatus - original.id
 
                                     if (playingChannel?.id == original.id) {
                                         playingChannel = updatedChannel
+
                                         if (
                                             original.url != updatedChannel.url ||
                                             original.userAgent != updatedChannel.userAgent ||
                                             original.referer != updatedChannel.referer ||
                                             original.customHeaders != updatedChannel.customHeaders
                                         ) {
-                                            M3uPlayer.play(context, updatedChannel)
+                                            M3uPlayer.play(
+                                                context,
+                                                updatedChannel
+                                            )
                                         }
                                     }
 
                                     editingChannel = null
+
                                     Toast.makeText(
                                         context,
                                         "Maklumat saluran berjaya disimpan",
@@ -1277,7 +1592,9 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                         }
                     },
                     dismissButton = {
-                        TextButton(onClick = { editingChannel = null }) {
+                        TextButton(
+                            onClick = { editingChannel = null }
+                        ) {
                             Text("Batal")
                         }
                     }
@@ -1290,17 +1607,28 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
 @Composable
 private fun StatusPill(status: String) {
     val isOnline = status == "ONLINE"
+
     Surface(
         shape = RoundedCornerShape(999.dp),
-        color = if (isOnline) Color(0xFF1E8E3E).copy(alpha = 0.16f)
-        else MaterialTheme.colorScheme.error.copy(alpha = 0.16f)
+        color = if (isOnline) {
+            Color(0xFF1E8E3E).copy(alpha = 0.16f)
+        } else {
+            MaterialTheme.colorScheme.error.copy(alpha = 0.16f)
+        }
     ) {
         Text(
             text = status,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
-            color = if (isOnline) Color(0xFF34A853) else MaterialTheme.colorScheme.error,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+            color = if (isOnline) {
+                Color(0xFF34A853)
+            } else {
+                MaterialTheme.colorScheme.error
+            },
+            modifier = Modifier.padding(
+                horizontal = 8.dp,
+                vertical = 3.dp
+            )
         )
     }
 }
@@ -1310,7 +1638,10 @@ private fun MinimalEmptyState(message: String) {
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outline
+        ),
         modifier = Modifier.fillMaxWidth()
     ) {
         Text(
