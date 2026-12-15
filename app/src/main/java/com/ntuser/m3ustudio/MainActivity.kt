@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,6 +31,7 @@ class MainActivity : ComponentActivity() {
 fun M3UStudioApp() {
 
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     var darkMode by remember { mutableStateOf(true) }
     var showDialog by remember { mutableStateOf(false) }
@@ -38,23 +40,24 @@ fun M3UStudioApp() {
         mutableStateOf(M3uStorage.load(context))
     }
 
+    var streamStatus by remember {
+        mutableStateOf<Map<String, String>>(emptyMap())
+    }
+
+    var checkingUrl by remember {
+        mutableStateOf<String?>(null)
+    }
+
     // IMPORT M3U
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-
         if (uri != null) {
             try {
-                val content = M3uFileManager.readFromUri(
-                    context, uri
-                )
-
+                val content = M3uFileManager.readFromUri(context, uri)
                 val imported = M3uParser.parse(content)
 
-                channels = M3uMerger.merge(
-                    listOf(channels, imported)
-                )
-
+                channels = M3uMerger.merge(listOf(channels, imported))
                 M3uStorage.save(context, channels)
 
                 Toast.makeText(
@@ -62,114 +65,84 @@ fun M3UStudioApp() {
                     "${imported.size} saluran berjaya diimport",
                     Toast.LENGTH_LONG
                 ).show()
-
             } catch (e: Exception) {
-                Toast.makeText(
-                    context,
-                    "Gagal membaca fail M3U",
-                    Toast.LENGTH_LONG
-                ).show()
+                Toast.makeText(context, "Gagal membaca fail M3U", Toast.LENGTH_LONG).show()
             }
         }
     }
 
-    // IMPORT PLAYLIST KEDUA UNTUK MERGE
+    // MERGE PLAYLIST
     val mergeLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-
         if (uri != null) {
             try {
-                val content = M3uFileManager.readFromUri(
-                    context, uri
-                )
-
+                val content = M3uFileManager.readFromUri(context, uri)
                 val imported = M3uParser.parse(content)
-
                 val oldCount = channels.size
 
-                channels = M3uMerger.merge(
-                    listOf(channels, imported)
-                )
-
-                val added = channels.size - oldCount
-
+                channels = M3uMerger.merge(listOf(channels, imported))
                 M3uStorage.save(context, channels)
 
                 Toast.makeText(
                     context,
-                    "$added saluran baharu berjaya digabungkan",
+                    "${channels.size - oldCount} saluran baharu digabungkan",
                     Toast.LENGTH_LONG
                 ).show()
-
             } catch (e: Exception) {
-                Toast.makeText(
-                    context,
-                    "Gagal menggabungkan playlist",
-                    Toast.LENGTH_LONG
-                ).show()
+                Toast.makeText(context, "Gagal menggabungkan playlist", Toast.LENGTH_LONG).show()
             }
         }
     }
 
     // EXPORT M3U
     val exportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument(
-            "audio/x-mpegurl"
-        )
+        contract = ActivityResultContracts.CreateDocument("audio/x-mpegurl")
     ) { uri ->
-
         if (uri != null) {
             try {
-                val content = M3uParser.generate(channels)
-
                 val success = M3uFileManager.writeToUri(
-                    context, uri, content
+                    context,
+                    uri,
+                    M3uParser.generate(channels)
                 )
 
                 Toast.makeText(
                     context,
-                    if (success) {
-                        "Playlist berjaya dieksport!"
-                    } else {
-                        "Gagal mengeksport playlist"
-                    },
+                    if (success) "Playlist berjaya dieksport!" else "Gagal eksport playlist",
                     Toast.LENGTH_LONG
                 ).show()
-
             } catch (e: Exception) {
-                Toast.makeText(
-                    context,
-                    "Ralat semasa eksport",
-                    Toast.LENGTH_LONG
-                ).show()
+                Toast.makeText(context, "Ralat semasa eksport", Toast.LENGTH_LONG).show()
             }
         }
     }
 
-    MaterialTheme(
-        colorScheme = if (darkMode) {
-            darkColorScheme()
-        } else {
-            lightColorScheme()
-        }
-    ) {
+    // SEMAK SATU URL
+    fun checkStream(url: String) {
+        scope.launch {
+            checkingUrl = url
 
+            val online = M3uStreamChecker.check(url)
+
+            streamStatus = streamStatus + (
+                url to if (online) "ONLINE" else "OFFLINE"
+            )
+
+            checkingUrl = null
+        }
+    }
+
+    MaterialTheme(
+        colorScheme = if (darkMode) darkColorScheme() else lightColorScheme()
+    ) {
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = {
-                        Text("Nt-User M3U Studio")
-                    },
+                    title = { Text("Nt-User M3U Studio") },
                     actions = {
-                        TextButton(
-                            onClick = {
-                                darkMode = !darkMode
-                            }
-                        ) {
-                            Text(
-                                if (darkMode) "Light" else "Dark"
-                            )
+                        TextButton(onClick = { darkMode = !darkMode }) {
+                            Text(if (darkMode) "Light" else "Dark")
                         }
                     }
                 )
@@ -185,19 +158,13 @@ fun M3UStudioApp() {
             ) {
 
                 item {
-                    Text(
-                        "M3U Playlist Manager",
-                        style = MaterialTheme.typography.headlineSmall
-                    )
-
+                    Text("M3U Playlist Manager", style = MaterialTheme.typography.headlineSmall)
                     Text("Jumlah saluran: ${channels.size}")
                 }
 
                 item {
                     Button(
-                        onClick = {
-                            showDialog = true
-                        },
+                        onClick = { showDialog = true },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Tambah Saluran")
@@ -205,10 +172,7 @@ fun M3UStudioApp() {
                 }
 
                 item {
-                    Text(
-                        "Menu Pengurusan",
-                        style = MaterialTheme.typography.titleLarge
-                    )
+                    Text("Menu Pengurusan", style = MaterialTheme.typography.titleLarge)
                 }
 
                 val menu = listOf(
@@ -223,101 +187,78 @@ fun M3UStudioApp() {
                 )
 
                 items(menu) { name ->
-
                     OutlinedButton(
                         onClick = {
-
                             when (name) {
+                                "Import M3U" -> importLauncher.launch(arrayOf("*/*"))
 
-                                "Import M3U" -> {
-                                    importLauncher.launch(
-                                        arrayOf("*/*")
-                                    )
-                                }
-
-                                "Merge Playlist" -> {
-                                    mergeLauncher.launch(
-                                        arrayOf("*/*")
-                                    )
-                                }
+                                "Merge Playlist" -> mergeLauncher.launch(arrayOf("*/*"))
 
                                 "Auto Category" -> {
-
-                                    channels = M3uCategory.organize(
-                                        channels
-                                    )
-
-                                    M3uStorage.save(
-                                        context, channels
-                                    )
-
-                                    Toast.makeText(
-                                        context,
-                                        "Kategori berjaya dikemas kini!",
-                                        Toast.LENGTH_LONG
-                                    ).show()
+                                    channels = M3uCategory.organize(channels)
+                                    M3uStorage.save(context, channels)
+                                    Toast.makeText(context, "Kategori dikemas kini", Toast.LENGTH_SHORT).show()
                                 }
 
-                                "Export M3U" -> {
-                                    exportLauncher.launch(
-                                        "Nt-User-Playlist.m3u"
-                                    )
+                                "Stream Checker" -> {
+                                    channels.forEach { channel ->
+                                        checkStream(channel.url)
+                                    }
                                 }
 
-                                else -> {
-                                    Toast.makeText(
-                                        context,
-                                        "$name belum diaktifkan",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
+                                "Export M3U" -> exportLauncher.launch("Nt-User-Playlist.m3u")
+
+                                else -> Toast.makeText(
+                                    context,
+                                    "$name belum diaktifkan",
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
                         },
+                        enabled = !(name == "Stream Checker" && checkingUrl != null),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(name)
+                        Text(
+                            if (name == "Stream Checker" && checkingUrl != null)
+                                "Sedang menyemak..."
+                            else name
+                        )
                     }
                 }
 
                 item {
-                    Text(
-                        "Senarai Saluran",
-                        style = MaterialTheme.typography.titleLarge
-                    )
+                    Text("Senarai Saluran", style = MaterialTheme.typography.titleLarge)
                 }
 
                 items(channels) { channel ->
-
-                    Card(
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-
-                        Column(
-                            modifier = Modifier.padding(12.dp)
-                        ) {
-
-                            Text(
-                                channel.name,
-                                style = MaterialTheme.typography.titleMedium
-                            )
-
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text(channel.name, style = MaterialTheme.typography.titleMedium)
                             Text(channel.category)
+                            Text(channel.url, style = MaterialTheme.typography.bodySmall)
 
-                            Text(
-                                channel.url,
-                                style = MaterialTheme.typography.bodySmall
-                            )
+                            val status = streamStatus[channel.url]
+
+                            if (status != null) {
+                                Text("Status: $status")
+                            }
+
+                            TextButton(
+                                onClick = { checkStream(channel.url) },
+                                enabled = checkingUrl == null
+                            ) {
+                                Text(
+                                    if (checkingUrl == channel.url)
+                                        "Menyemak..."
+                                    else "Semak Stream"
+                                )
+                            }
 
                             TextButton(
                                 onClick = {
-
-                                    channels = channels.filter {
-                                        it.url != channel.url
-                                    }
-
-                                    M3uStorage.save(
-                                        context, channels
-                                    )
+                                    channels = channels.filter { it.url != channel.url }
+                                    M3uStorage.save(context, channels)
+                                    streamStatus = streamStatus - channel.url
                                 }
                             ) {
                                 Text("Padam")
@@ -329,74 +270,46 @@ fun M3UStudioApp() {
         }
 
         if (showDialog) {
-
-            var name by remember {
-                mutableStateOf("")
-            }
-
-            var url by remember {
-                mutableStateOf("")
-            }
+            var name by remember { mutableStateOf("") }
+            var url by remember { mutableStateOf("") }
 
             AlertDialog(
-                onDismissRequest = {
-                    showDialog = false
-                },
-                title = {
-                    Text("Tambah Saluran")
-                },
+                onDismissRequest = { showDialog = false },
+                title = { Text("Tambah Saluran") },
                 text = {
                     Column {
-
                         OutlinedTextField(
                             value = name,
-                            onValueChange = {
-                                name = it
-                            },
-                            label = {
-                                Text("Nama Saluran")
-                            }
+                            onValueChange = { name = it },
+                            label = { Text("Nama Saluran") }
                         )
-
                         OutlinedTextField(
                             value = url,
-                            onValueChange = {
-                                url = it
-                            },
-                            label = {
-                                Text("URL Stream")
-                            }
+                            onValueChange = { url = it },
+                            label = { Text("URL Stream") }
                         )
                     }
                 },
                 confirmButton = {
                     TextButton(
                         onClick = {
-
                             if (
                                 name.isNotBlank() &&
-                                (
-                                    url.startsWith("http://") ||
-                                    url.startsWith("https://")
-                                )
+                                (url.startsWith("http://") || url.startsWith("https://"))
                             ) {
-
                                 val newChannel = M3uChannel(
                                     name = name.trim(),
                                     url = url.trim(),
                                     category = M3uCategory.detect(name)
                                 )
 
-                                channels = channels + newChannel
-
-                                M3uStorage.save(
-                                    context, channels
+                                channels = M3uMerger.merge(
+                                    listOf(channels, listOf(newChannel))
                                 )
 
+                                M3uStorage.save(context, channels)
                                 showDialog = false
-
                             } else {
-
                                 Toast.makeText(
                                     context,
                                     "Sila masukkan nama dan URL yang sah",
@@ -409,11 +322,7 @@ fun M3UStudioApp() {
                     }
                 },
                 dismissButton = {
-                    TextButton(
-                        onClick = {
-                            showDialog = false
-                        }
-                    ) {
+                    TextButton(onClick = { showDialog = false }) {
                         Text("Batal")
                     }
                 }
