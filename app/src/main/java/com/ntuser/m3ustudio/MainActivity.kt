@@ -81,7 +81,6 @@ fun M3UStudioApp() {
         mutableStateOf<M3uChannel?>(null)
     }
 
-    // Kawalan paparan mesej ralat player
     var showPlaybackError by remember {
         mutableStateOf(false)
     }
@@ -340,8 +339,6 @@ fun M3UStudioApp() {
         ) { padding ->
 
             // TAB SENARAI SALURAN
-            // PLAYER DAN SENARAI DIASINGKAN
-
             if (selectedTab == 1) {
 
                 Column(
@@ -351,116 +348,89 @@ fun M3UStudioApp() {
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
 
-                    // PLAYER DI BAHAGIAN ATAS
-                    if (playingChannel != null) {
-
-                        Card(
-                            modifier = Modifier.fillMaxWidth()
+                    // PLAYER KEKAL DI ATAS
+                    Card(
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(6.dp),
+                            verticalArrangement =
+                                Arrangement.spacedBy(4.dp)
                         ) {
-                            Column(
-                                modifier = Modifier.padding(10.dp),
-                                verticalArrangement =
-                                    Arrangement.spacedBy(5.dp)
-                            ) {
 
-                                Text(
-                                    "SEDANG DIMAINKAN",
-                                    style = MaterialTheme.typography.labelLarge
-                                )
+                            // PLAYER SENTIASA WUJUD
+                            AndroidView(
+                                factory = { playerContext ->
+                                    PlayerView(playerContext).apply {
+                                        player = M3uPlayer.getPlayer(
+                                            playerContext
+                                        )
 
-                                Text(
-                                    playingChannel!!.name,
-                                    style = MaterialTheme.typography.titleMedium
-                                )
+                                        useController = true
 
-                                key(playingChannel!!.url) {
-
-                                    AndroidView(
-                                        factory = { playerContext ->
-                                            PlayerView(playerContext).apply {
-                                                player = M3uPlayer.getPlayer(
-                                                    playerContext
-                                                )
-
-                                                useController = true
-
-                                                setShowBuffering(
-                                                    PlayerView.SHOW_BUFFERING_ALWAYS
-                                                )
-                                            }
-                                        },
-                                        update = { playerView ->
-                                            val currentPlayer =
-                                                M3uPlayer.getPlayer(context)
-
-                                            if (playerView.player !== currentPlayer) {
-                                                playerView.player = currentPlayer
-                                            }
-                                        },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(125.dp)
-                                    )
-                                }
-
-                                Text(
-                                    M3uPlayer.playbackStatus.value,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-
-                                // MESEJ RALAT DISEMBUNYIKAN
-                                // PAPAR HANYA APABILA BUTANG DITEKAN
-                                if (M3uPlayer.playbackError.value.isNotBlank()) {
-
-                                    TextButton(
-                                        onClick = {
-                                            showPlaybackError =
-                                                !showPlaybackError
-                                        },
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            if (showPlaybackError)
-                                                "▲ Tutup Mesej Ralat"
-                                            else
-                                                "▼ Lihat Mesej Ralat"
+                                        setShowBuffering(
+                                            PlayerView.SHOW_BUFFERING_ALWAYS
                                         )
                                     }
+                                },
+                                update = { playerView ->
+                                    val currentPlayer =
+                                        M3uPlayer.getPlayer(context)
 
-                                    if (showPlaybackError) {
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .heightIn(max = 70.dp)
-                                                .verticalScroll(
-                                                    rememberScrollState()
-                                                )
-                                        ) {
-                                            Text(
-                                                M3uPlayer.playbackError.value,
-                                                color = MaterialTheme.colorScheme.error,
-                                                style = MaterialTheme.typography.bodySmall
-                                            )
-                                        }
+                                    if (playerView.player !== currentPlayer) {
+                                        playerView.player = currentPlayer
                                     }
-                                }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(125.dp)
+                            )
 
-                                // DIAGNOSTIK TERHAD
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(max = 55.dp)
-                                        .verticalScroll(
-                                            rememberScrollState()
-                                        )
+                            // STATUS PLAYER
+                            Text(
+                                M3uPlayer.playbackStatus.value,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+
+                            // BUTANG PAPAR MESEJ RALAT
+                            if (M3uPlayer.playbackError.value.isNotBlank()) {
+
+                                TextButton(
+                                    onClick = {
+                                        showPlaybackError =
+                                            !showPlaybackError
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
-                                        M3uPlayer.playbackDiagnostics.value,
-                                        style = MaterialTheme.typography.bodySmall
+                                        if (showPlaybackError)
+                                            "▲ Tutup Mesej Ralat"
+                                        else
+                                            "▼ Lihat Mesej Ralat"
                                     )
                                 }
 
-                                // SALIN LAPORAN
+                                if (showPlaybackError) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(max = 70.dp)
+                                            .verticalScroll(
+                                                rememberScrollState()
+                                            )
+                                    ) {
+                                        Text(
+                                            M3uPlayer.playbackError.value,
+                                            color = MaterialTheme.colorScheme.error,
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    }
+                                }
+                            }
+
+                            // BUTANG SALIN LAPORAN
+                            if (playingChannel != null) {
+
                                 OutlinedButton(
                                     onClick = {
                                         val report = """
@@ -497,39 +467,11 @@ ${M3uPlayer.playbackDiagnostics.value}
                                 ) {
                                     Text("📋 SALIN LAPORAN DIAGNOSTIK")
                                 }
-
-                                // KAWALAN PLAYER
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement =
-                                        Arrangement.spacedBy(8.dp)
-                                ) {
-
-                                    OutlinedButton(
-                                        onClick = {
-                                            M3uPlayer.pause()
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text("Pause")
-                                    }
-
-                                    OutlinedButton(
-                                        onClick = {
-                                            M3uPlayer.stop()
-                                            playingChannel = null
-                                            showPlaybackError = false
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text("Stop")
-                                    }
-                                }
                             }
                         }
-
-                        Spacer(modifier = Modifier.height(6.dp))
                     }
+
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     // TAJUK DAN CARIAN SENARAI
                     Text(
@@ -551,7 +493,7 @@ ${M3uPlayer.playbackDiagnostics.value}
                         singleLine = true
                     )
 
-                    // HANYA SENARAI INI BOLEH SCROLL
+                    // HANYA SENARAI BOLEH SCROLL
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -635,7 +577,6 @@ ${M3uPlayer.playbackDiagnostics.value}
             } else {
 
                 // TAB PLAYLIST, KATEGORI DAN TETAPAN
-
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
