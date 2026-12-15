@@ -1,3 +1,4 @@
+
 package com.ntuser.m3ustudio
 
 import android.content.Context
@@ -33,11 +34,11 @@ object M3uPlayer {
     private var activeDrmSessionManager: DrmSessionManager? = null
 
     private var activeHeaders: Map<String, String> = emptyMap()
-    private var activeDrmDiagnostic: String = ""
-    private var baseTrackDiagnostic: String = ""
-    private var videoMetaDiagnostic: String = ""
-    private var firstFrameRendered: Boolean = false
-    private var errorDetailDiagnostic: String = ""
+    private var activeDrmDiagnostic = ""
+    private var baseTrackDiagnostic = ""
+    private var videoMetaDiagnostic = ""
+    private var firstFrameRendered = false
+    private var errorDetailDiagnostic = ""
 
     val playbackStatus = mutableStateOf("Pemain sedia")
     val playbackError = mutableStateOf("")
@@ -57,6 +58,7 @@ object M3uPlayer {
             if (videoMetaDiagnostic.isNotBlank()) {
                 append(videoMetaDiagnostic)
             }
+
             if (firstFrameRendered) {
                 if (isNotEmpty()) append("\n")
                 append("Frame video pertama berjaya dipaparkan.")
@@ -69,6 +71,7 @@ object M3uPlayer {
             activeDrmDiagnostic.takeIf { it.isNotBlank() },
             errorDetailDiagnostic.takeIf { it.isNotBlank() }
         )
+
         if (parts.isNotEmpty()) {
             playbackDiagnostics.value = parts.joinToString("\n\n")
         }
@@ -76,10 +79,12 @@ object M3uPlayer {
 
     private fun resolveDrmUuid(licenseType: String): UUID? {
         val normalized = licenseType.trim().lowercase()
+
         return when {
             normalized.isBlank() -> null
             "widevine" in normalized -> C.WIDEVINE_UUID
-            "clearkey" in normalized || "clear_key" in normalized -> C.CLEARKEY_UUID
+            "clearkey" in normalized || "clear_key" in normalized ->
+                C.CLEARKEY_UUID
             "playready" in normalized -> C.PLAYREADY_UUID
             else -> null
         }
@@ -87,6 +92,7 @@ object M3uPlayer {
 
     private fun isValidHex32(value: String): Boolean {
         val clean = value.trim().replace("-", "")
+
         return clean.length == 32 && clean.all {
             it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F'
         }
@@ -94,7 +100,10 @@ object M3uPlayer {
 
     private fun hexToBytes(hex: String): ByteArray {
         val clean = hex.trim().replace("-", "").lowercase()
-        return clean.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+
+        return clean.chunked(2)
+            .map { it.toInt(16).toByte() }
+            .toByteArray()
     }
 
     private fun bytesToBase64Url(bytes: ByteArray): String {
@@ -112,11 +121,13 @@ object M3uPlayer {
         val clean = input.trim()
             .replace('-', '+')
             .replace('_', '/')
+
         val padded = when (clean.length % 4) {
             2 -> "$clean=="
             3 -> "$clean="
             else -> clean
         }
+
         return try {
             Base64.decode(padded, Base64.DEFAULT)
         } catch (_: IllegalArgumentException) {
@@ -124,7 +135,10 @@ object M3uPlayer {
         }
     }
 
-    private fun parseClearKeyPairsB64Url(rawKey: String): List<Pair<String, String>> {
+    private fun parseClearKeyPairsB64Url(
+        rawKey: String
+    ): List<Pair<String, String>> {
+
         val trimmed = rawKey.trim()
         if (trimmed.isEmpty()) return emptyList()
 
@@ -132,26 +146,35 @@ object M3uPlayer {
             try {
                 val obj = JSONObject(trimmed)
                 val keysArr = obj.optJSONArray("keys")
+
                 if (keysArr != null && keysArr.length() > 0) {
                     val jsonPairs = mutableListOf<Pair<String, String>>()
+
                     for (i in 0 until keysArr.length()) {
                         val item = keysArr.optJSONObject(i) ?: continue
+
                         val kidRaw = item.optString("kid", "").trim()
                         val kRaw = item.optString("k", "").trim()
+
                         if (kidRaw.isNotEmpty() && kRaw.isNotEmpty()) {
                             val kidB64 = if (isValidHex32(kidRaw)) {
                                 hexToBase64Url(kidRaw)
                             } else {
-                                decodeBase64Any(kidRaw)?.let(::bytesToBase64Url) ?: kidRaw
+                                decodeBase64Any(kidRaw)
+                                    ?.let(::bytesToBase64Url) ?: kidRaw
                             }
+
                             val keyB64 = if (isValidHex32(kRaw)) {
                                 hexToBase64Url(kRaw)
                             } else {
-                                decodeBase64Any(kRaw)?.let(::bytesToBase64Url) ?: kRaw
+                                decodeBase64Any(kRaw)
+                                    ?.let(::bytesToBase64Url) ?: kRaw
                             }
+
                             jsonPairs.add(kidB64 to keyB64)
                         }
                     }
+
                     if (jsonPairs.isNotEmpty()) return jsonPairs
                 }
             } catch (_: Exception) {
@@ -162,82 +185,148 @@ object M3uPlayer {
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .mapNotNull { entry ->
+
                 val parts = entry.split(":")
                 if (parts.size != 2) return@mapNotNull null
+
                 val kidPart = parts[0].trim()
                 val keyPart = parts[1].trim()
 
                 val kidB64 = when {
-                    isValidHex32(kidPart) -> hexToBase64Url(kidPart)
-                    else -> decodeBase64Any(kidPart)?.takeIf { it.isNotEmpty() }?.let(::bytesToBase64Url)
+                    isValidHex32(kidPart) ->
+                        hexToBase64Url(kidPart)
+
+                    else ->
+                        decodeBase64Any(kidPart)
+                            ?.takeIf { it.isNotEmpty() }
+                            ?.let(::bytesToBase64Url)
                 }
 
                 val keyB64 = when {
-                    isValidHex32(keyPart) -> hexToBase64Url(keyPart)
-                    else -> decodeBase64Any(keyPart)?.takeIf { it.isNotEmpty() }?.let(::bytesToBase64Url)
+                    isValidHex32(keyPart) ->
+                        hexToBase64Url(keyPart)
+
+                    else ->
+                        decodeBase64Any(keyPart)
+                            ?.takeIf { it.isNotEmpty() }
+                            ?.let(::bytesToBase64Url)
                 }
 
-                if (kidB64 != null && keyB64 != null) kidB64 to keyB64 else null
+                if (kidB64 != null && keyB64 != null) {
+                    kidB64 to keyB64
+                } else {
+                    null
+                }
             }
     }
 
-    private fun buildClearKeyJsonFromB64Pairs(pairs: List<Pair<String, String>>): ByteArray {
+    private fun buildClearKeyJsonFromB64Pairs(
+        pairs: List<Pair<String, String>>
+    ): ByteArray {
+
         val keysJson = pairs.joinToString(",") { (kidB64, keyB64) ->
             """{"kty":"oct","k":"$keyB64","kid":"$kidB64"}"""
         }
+
         val json = """{"keys":[$keysJson],"type":"temporary"}"""
+
         return json.toByteArray(Charsets.UTF_8)
     }
 
-    private fun splitPipeUrlAndHeaders(rawUrl: String): Pair<String, Map<String, String>> {
+    private fun splitPipeUrlAndHeaders(
+        rawUrl: String
+    ): Pair<String, Map<String, String>> {
+
         val pipeIndex = rawUrl.indexOf('|')
-        if (pipeIndex < 0) return rawUrl.trim() to emptyMap()
+
+        if (pipeIndex < 0) {
+            return rawUrl.trim() to emptyMap()
+        }
 
         val cleanUrl = rawUrl.substring(0, pipeIndex).trim()
         val rawParams = rawUrl.substring(pipeIndex + 1).trim()
-        if (rawParams.isEmpty()) return cleanUrl to emptyMap()
+
+        if (rawParams.isEmpty()) {
+            return cleanUrl to emptyMap()
+        }
 
         val parsed = linkedMapOf<String, String>()
+
         rawParams.split("&").forEach { part ->
             val eqIndex = part.indexOf('=')
+
             if (eqIndex > 0) {
-                val key = Uri.decode(part.substring(0, eqIndex)).trim()
-                val value = Uri.decode(part.substring(eqIndex + 1)).trim()
+                val key = Uri.decode(
+                    part.substring(0, eqIndex)
+                ).trim()
+
+                val value = Uri.decode(
+                    part.substring(eqIndex + 1)
+                ).trim()
+
                 if (key.isNotEmpty() && value.isNotEmpty()) {
                     parsed[key] = value
                 }
             }
         }
+
         return cleanUrl to parsed
     }
 
+    // URL lesen tidak dipaparkan untuk melindungi token akses.
+    private fun isLicenseServerUrl(value: String): Boolean {
+        return value.startsWith("http://", true) ||
+            value.startsWith("https://", true)
+    }
+
     private fun buildDrmDiagnostic(channel: M3uChannel): String {
+
         if (
             channel.drmLicenseType.isBlank() &&
             !channel.drmLicenseKeyPresent
         ) {
-            return "Maklumat DRM: Tiada arahan DRM dikesan (sesuai untuk MP3 / strim biasa)."
+            return "Maklumat DRM: Tiada arahan DRM dikesan."
         }
 
-        val pairs = parseClearKeyPairsB64Url(channel.drmLicenseKey)
+        val keyValue = channel.drmLicenseKey.trim()
+        val pairs = if (keyValue.isNotBlank() && !isLicenseServerUrl(keyValue)) {
+            parseClearKeyPairsB64Url(keyValue)
+        } else {
+            emptyList()
+        }
+
         val keyModeText = when {
-            channel.drmLicenseKey.isBlank() -> "Tiada nilai kunci"
-            channel.drmLicenseKey.startsWith("http://", true) ||
-                channel.drmLicenseKey.startsWith("https://", true) ->
-                "URI Pelayan Lesen (${channel.drmLicenseKey})"
+            keyValue.isBlank() ->
+                "Tiada nilai kunci"
+
+            isLicenseServerUrl(keyValue) ->
+                "URI pelayan lesen dikesan (alamat dirahsiakan)"
+
             pairs.isNotEmpty() ->
-                "${pairs.size} pasangan ClearKey sah dimuatkan"
-            else -> "Format kunci tidak sah atau bukan pasangan hex/base64/JSON yang sah"
+                "${pairs.size} pasangan ClearKey dalam format yang boleh dibaca"
+
+            else ->
+                "Format kunci tidak dapat dikenal pasti"
         }
 
         return buildString {
             append("PENGESANAN DRM\n")
             append("Jenis lesen: ")
             append(channel.drmLicenseType.ifBlank { "Tidak dinyatakan" })
-            append("\nKehadiran kunci: ")
-            append(if (channel.drmLicenseKeyPresent) "Dikesan" else "Tidak dikesan")
+
+            append("\nKehadiran maklumat kunci: ")
+            append(
+                if (channel.drmLicenseKeyPresent || keyValue.isNotBlank()) {
+                    "Dikesan"
+                } else {
+                    "Tidak dikesan"
+                }
+            )
+
             append("\nMod kunci: ")
             append(keyModeText)
+
+            append("\nNota: Pengesanan format tidak mengesahkan kesahihan lesen.")
         }
     }
 
@@ -246,8 +335,17 @@ object M3uPlayer {
         channel: M3uChannel,
         headers: Map<String, String>
     ): Pair<MediaItem, DrmSessionManager?> {
+
         val keyValue = channel.drmLicenseKey.trim()
-        val clearKeyPairs = if (keyValue.isNotBlank()) parseClearKeyPairsB64Url(keyValue) else emptyList()
+
+        val clearKeyPairs = if (
+            keyValue.isNotBlank() && !isLicenseServerUrl(keyValue)
+        ) {
+            parseClearKeyPairsB64Url(keyValue)
+        } else {
+            emptyList()
+        }
+
         val uuid = resolveDrmUuid(channel.drmLicenseType)
             ?: if (clearKeyPairs.isNotEmpty()) C.CLEARKEY_UUID else null
 
@@ -255,26 +353,34 @@ object M3uPlayer {
             return MediaItem.fromUri(url) to null
         }
 
+        // ClearKey setempat menggunakan maklumat lesen yang dibekalkan
+        // secara sah oleh penyedia kandungan.
         if (uuid == C.CLEARKEY_UUID && clearKeyPairs.isNotEmpty()) {
-            val callback = LocalMediaDrmCallback(buildClearKeyJsonFromB64Pairs(clearKeyPairs))
+
+            val callback = LocalMediaDrmCallback(
+                buildClearKeyJsonFromB64Pairs(clearKeyPairs)
+            )
+
             val sessionManager = DefaultDrmSessionManager.Builder()
                 .setPlayClearSamplesWithoutKeys(true)
                 .setMultiSession(true)
-                .setUuidAndExoMediaDrmProvider(C.CLEARKEY_UUID, FrameworkMediaDrm.DEFAULT_PROVIDER)
+                .setUuidAndExoMediaDrmProvider(
+                    C.CLEARKEY_UUID,
+                    FrameworkMediaDrm.DEFAULT_PROVIDER
+                )
                 .build(callback)
 
             return MediaItem.fromUri(url) to sessionManager
         }
 
         val targetUuid = uuid ?: C.WIDEVINE_UUID
+
         val drmBuilder = MediaItem.DrmConfiguration.Builder(targetUuid)
             .setMultiSession(true)
 
-        if (
-            keyValue.startsWith("http://", true) ||
-            keyValue.startsWith("https://", true)
-        ) {
+        if (isLicenseServerUrl(keyValue)) {
             drmBuilder.setLicenseUri(keyValue)
+
             if (headers.isNotEmpty()) {
                 drmBuilder.setLicenseRequestHeaders(headers)
             }
@@ -289,26 +395,33 @@ object M3uPlayer {
     }
 
     private fun formatTrackInfo(tracks: Tracks): String {
+
         var audioFound = false
         var videoFound = false
+
         val details = mutableListOf<String>()
 
         for (group in tracks.groups) {
+
             val typeName = when (group.type) {
                 C.TRACK_TYPE_AUDIO -> {
                     audioFound = true
                     "AUDIO"
                 }
+
                 C.TRACK_TYPE_VIDEO -> {
                     videoFound = true
                     "VIDEO"
                 }
+
                 C.TRACK_TYPE_TEXT -> "SARIKATA"
                 else -> "LAIN-LAIN"
             }
 
             for (i in 0 until group.length) {
+
                 val format = group.getTrackFormat(i)
+
                 val codec = format.codecs
                     ?: format.sampleMimeType
                     ?: "Tidak diketahui"
@@ -338,6 +451,7 @@ object M3uPlayer {
                         append(" saluran audio")
                     }
                 }
+
                 details.add(info)
             }
         }
@@ -345,9 +459,22 @@ object M3uPlayer {
         val summary = buildString {
             append("Pengesanan trek:\n")
             append("Video: ")
-            append(if (videoFound) "Dikesan" else "Tiada trek video (Audio / MP3)")
+            append(
+                if (videoFound) {
+                    "Dikesan"
+                } else {
+                    "Tiada trek video (Audio / MP3)"
+                }
+            )
+
             append("\nAudio: ")
-            append(if (audioFound) "Dikesan" else "TIADA TREK AUDIO")
+            append(
+                if (audioFound) {
+                    "Dikesan"
+                } else {
+                    "TIADA TREK AUDIO"
+                }
+            )
         }
 
         return summary + "\n\n" +
@@ -358,20 +485,64 @@ object M3uPlayer {
             }
     }
 
+    private fun classifyPlaybackError(
+        error: PlaybackException,
+        causes: List<String>
+    ): String {
+
+        val allText = (
+            error.errorCodeName + " " +
+                error.message.orEmpty() + " " +
+                causes.joinToString(" ")
+            ).uppercase()
+
+        return when {
+            "NO_LICENSE" in allText ||
+                "LICENSE" in allText && "DRM" in allText -> {
+                "Ralat DRM: Lesen tidak diperoleh atau tidak diterima oleh sistem DRM. Semak konfigurasi lesen yang sah daripada penyedia kandungan."
+            }
+
+            "DRM" in allText -> {
+                "Ralat DRM: Sistem perlindungan kandungan gagal memproses strim."
+            }
+
+            "DECODER" in allText ||
+                "CODEC" in allText -> {
+                "Ralat codec: Peranti mungkin tidak menyokong format audio atau video ini."
+            }
+
+            "HTTP" in allText -> {
+                "Ralat rangkaian HTTP: Pelayan gagal memberikan kandungan."
+            }
+
+            else -> {
+                "Ralat ${error.errorCodeName}: ${error.message ?: "Main balik gagal"}"
+            }
+        }
+    }
+
     private val errorListener = object : Player.Listener {
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+
             playbackStatus.value = when (playbackState) {
                 Player.STATE_IDLE -> "Pemain sedia"
                 Player.STATE_BUFFERING -> "Sedang memuatkan..."
+
                 Player.STATE_READY ->
-                    if (player?.isPlaying == true) "Sedang dimainkan" else "Sedia dimainkan"
+                    if (player?.isPlaying == true) {
+                        "Sedang dimainkan"
+                    } else {
+                        "Sedia dimainkan"
+                    }
+
                 Player.STATE_ENDED -> "Main balik tamat"
                 else -> "Status tidak diketahui"
             }
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+
             if (isPlaying) {
                 playbackStatus.value = "Sedang dimainkan"
                 playbackError.value = ""
@@ -386,8 +557,11 @@ object M3uPlayer {
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
+
             if (videoSize.width > 0 && videoSize.height > 0) {
-                videoMetaDiagnostic = "Saiz video sebenar: ${videoSize.width} x ${videoSize.height}"
+                videoMetaDiagnostic =
+                    "Saiz video sebenar: ${videoSize.width} x ${videoSize.height}"
+
                 refreshDiagnostics()
             }
         }
@@ -398,43 +572,80 @@ object M3uPlayer {
         }
 
         override fun onPlayerError(error: PlaybackException) {
+
             var cause: Throwable? = error
             var httpCode: Int? = null
-            val detail = error.message ?: error.errorCodeName
+
             val causes = mutableListOf<String>()
 
             while (cause != null) {
-                cause.message
-                    ?.takeIf { it.isNotBlank() }
-                    ?.let { causes.add(it) }
+
+                val causeName = cause.javaClass.simpleName
+                val causeMessage = cause.message.orEmpty()
+
+                // Jangan masukkan URL penuh atau token ke dalam diagnostik.
+                val safeMessage = causeMessage
+                    .replace(
+                        Regex("""https?://[^\s"'<>]+"""),
+                        "[URL dirahsiakan]"
+                    )
+
+                if (causeName.isNotBlank()) {
+                    causes.add(
+                        if (safeMessage.isNotBlank()) {
+                            "$causeName: $safeMessage"
+                        } else {
+                            causeName
+                        }
+                    )
+                }
 
                 if (cause is HttpDataSource.InvalidResponseCodeException) {
                     httpCode = cause.responseCode
                 }
+
                 cause = cause.cause
             }
 
             val message = if (httpCode != null) {
-                "HTTP $httpCode: Pelayan menolak permintaan"
+                "HTTP $httpCode: Pelayan menolak permintaan."
             } else {
-                "Ralat ${error.errorCodeName}: $detail"
+                classifyPlaybackError(error, causes)
             }
 
             playbackStatus.value = "Gagal memainkan"
             playbackError.value = message
 
-            if (causes.isNotEmpty()) {
-                errorDetailDiagnostic = "Butiran teknikal:\n" + causes.distinct().joinToString("\n")
-                refreshDiagnostics()
+            errorDetailDiagnostic = buildString {
+                append("DIAGNOSTIK RALAT\n")
+                append("Kod ralat: ")
+                append(error.errorCodeName)
+                append("\n")
+                append(message)
+
+                if (causes.isNotEmpty()) {
+                    append("\n\nButiran teknikal:\n")
+                    append(causes.distinct().joinToString("\n"))
+                }
             }
 
+            refreshDiagnostics()
+
             appContext?.let {
-                Toast.makeText(it, message, Toast.LENGTH_LONG).show()
+                Toast.makeText(
+                    it,
+                    message,
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
     }
 
-    private fun buildHeaders(channel: M3uChannel, pipeHeaders: Map<String, String>): Map<String, String> {
+    private fun buildHeaders(
+        channel: M3uChannel,
+        pipeHeaders: Map<String, String>
+    ): Map<String, String> {
+
         val headers = mutableMapOf<String, String>()
 
         pipeHeaders.forEach { (key, value) ->
@@ -442,42 +653,62 @@ object M3uPlayer {
                 headers[key.trim()] = value.trim()
             }
         }
+
         channel.customHeaders.forEach { (key, value) ->
             if (key.isNotBlank() && value.isNotBlank()) {
                 headers[key.trim()] = value.trim()
             }
         }
+
         if (channel.userAgent.isNotBlank()) {
             headers["User-Agent"] = channel.userAgent.trim()
         }
+
         if (channel.referer.isNotBlank()) {
             headers["Referer"] = channel.referer.trim()
         }
+
         return headers
     }
 
-    private fun createHttpFactory(headers: Map<String, String>): DefaultHttpDataSource.Factory {
+    private fun createHttpFactory(
+        headers: Map<String, String>
+    ): DefaultHttpDataSource.Factory {
+
         val factory = DefaultHttpDataSource.Factory()
             .setConnectTimeoutMs(15000)
             .setReadTimeoutMs(20000)
             .setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(headers)
 
-        val ua = headers.entries.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
+        val ua = headers.entries.firstOrNull {
+            it.key.equals("User-Agent", ignoreCase = true)
+        }?.value
+
         if (!ua.isNullOrBlank()) {
             factory.setUserAgent(ua)
         }
+
         return factory
     }
 
     fun getPlayer(context: Context): ExoPlayer {
+
         if (player == null) {
+
             appContext = context.applicationContext
+
             val factory = createHttpFactory(activeHeaders)
             httpFactory = factory
 
-            val dataSourceFactory = DefaultDataSource.Factory(appContext!!, factory)
-            val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
+            val dataSourceFactory = DefaultDataSource.Factory(
+                appContext!!,
+                factory
+            )
+
+            val mediaSourceFactory = DefaultMediaSourceFactory(
+                dataSourceFactory
+            )
 
             player = ExoPlayer.Builder(appContext!!)
                 .setMediaSourceFactory(mediaSourceFactory)
@@ -487,12 +718,19 @@ object M3uPlayer {
                     addListener(errorListener)
                 }
         }
+
         return player!!
     }
 
-    fun play(context: Context, channel: M3uChannel) {
+    fun play(
+        context: Context,
+        channel: M3uChannel
+    ) {
+
         try {
+
             val (url, pipeHeaders) = splitPipeUrlAndHeaders(channel.url)
+
             if (
                 !url.startsWith("http://", true) &&
                 !url.startsWith("https://", true) &&
@@ -500,7 +738,9 @@ object M3uPlayer {
                 !url.startsWith("content://", true)
             ) {
                 playbackStatus.value = "URI tidak sah"
-                playbackError.value = "URI mesti bermula dengan http://, https://, file:// atau content://"
+                playbackError.value =
+                    "URI mesti bermula dengan http://, https://, file:// atau content://"
+
                 return
             }
 
@@ -508,25 +748,34 @@ object M3uPlayer {
             videoMetaDiagnostic = ""
             firstFrameRendered = false
             errorDetailDiagnostic = ""
-            baseTrackDiagnostic = "Sedang mengesan format audio/stream..."
+
+            baseTrackDiagnostic =
+                "Sedang mengesan format audio/stream..."
+
             activeDrmDiagnostic = buildDrmDiagnostic(channel)
+
             refreshDiagnostics()
+
             playbackStatus.value = "Sedang menyediakan..."
 
             releaseCurrentDrmSessionManager()
 
             activeHeaders = buildHeaders(channel, pipeHeaders)
+
             val factory = createHttpFactory(activeHeaders)
             httpFactory = factory
 
-            val (mediaItem, customSessionManager) = buildMediaItemAndSessionManager(
-                url = url,
-                channel = channel,
-                headers = activeHeaders
-            )
+            val (mediaItem, customSessionManager) =
+                buildMediaItemAndSessionManager(
+                    url = url,
+                    channel = channel,
+                    headers = activeHeaders
+                )
+
             activeDrmSessionManager = customSessionManager
 
             val exoPlayer = getPlayer(context)
+
             exoPlayer.stop()
             exoPlayer.clearMediaItems()
 
@@ -536,10 +785,15 @@ object M3uPlayer {
             )
 
             val mediaSource = if (customSessionManager != null) {
+
                 DefaultMediaSourceFactory(dataSourceFactory)
-                    .setDrmSessionManagerProvider { customSessionManager }
+                    .setDrmSessionManagerProvider {
+                        customSessionManager
+                    }
                     .createMediaSource(mediaItem)
+
             } else {
+
                 DefaultMediaSourceFactory(dataSourceFactory)
                     .createMediaSource(mediaItem)
             }
@@ -547,9 +801,13 @@ object M3uPlayer {
             exoPlayer.setMediaSource(mediaSource)
             exoPlayer.prepare()
             exoPlayer.play()
+
         } catch (e: Exception) {
+
             releaseCurrentDrmSessionManager()
+
             val message = e.message ?: "Ralat tidak diketahui"
+
             playbackStatus.value = "Gagal memainkan"
             playbackError.value = message
 
@@ -566,32 +824,42 @@ object M3uPlayer {
     }
 
     fun stop() {
+
         player?.stop()
         player?.clearMediaItems()
+
         releaseCurrentDrmSessionManager()
+
         activeDrmDiagnostic = ""
         baseTrackDiagnostic = ""
         videoMetaDiagnostic = ""
         firstFrameRendered = false
         errorDetailDiagnostic = ""
+
         playbackStatus.value = "Pemain dihentikan"
         playbackError.value = ""
         playbackDiagnostics.value = "Pemain dihentikan."
     }
 
     fun release() {
+
         player?.removeListener(errorListener)
         player?.release()
+
         player = null
+
         releaseCurrentDrmSessionManager()
+
         httpFactory = null
         appContext = null
         activeHeaders = emptyMap()
+
         activeDrmDiagnostic = ""
         baseTrackDiagnostic = ""
         videoMetaDiagnostic = ""
         firstFrameRendered = false
         errorDetailDiagnostic = ""
+
         playbackStatus.value = "Pemain sedia"
         playbackError.value = ""
         playbackDiagnostics.value = "Belum ada maklumat trek."
