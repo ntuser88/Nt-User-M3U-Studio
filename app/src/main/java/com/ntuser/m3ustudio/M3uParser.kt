@@ -1,6 +1,9 @@
 package com.ntuser.m3ustudio
 
+import java.util.UUID
+
 data class M3uChannel(
+    val id: String = UUID.randomUUID().toString(),
     val name: String,
     val url: String,
     val category: String = "Uncategorized",
@@ -19,6 +22,7 @@ data class M3uChannel(
 object M3uParser {
 
     private data class ChannelBuilder(
+        var id: String = UUID.randomUUID().toString(),
         var name: String = "",
         var url: String = "",
         var category: String = "Uncategorized",
@@ -35,6 +39,7 @@ object M3uParser {
             if (cleanUrl.isBlank()) return null
 
             return M3uChannel(
+                id = id.ifBlank { UUID.randomUUID().toString() },
                 name = name.ifBlank { "Unknown Channel" },
                 url = cleanUrl,
                 category = category.ifBlank { "Uncategorized" },
@@ -51,7 +56,6 @@ object M3uParser {
 
     private fun parseHeaderString(rawHeaders: String): Map<String, String> {
         val result = linkedMapOf<String, String>()
-        // Menyokong format seperti "Key1=Val1&Key2=Val2" atau "Key1: Val1|Key2: Val2"
         val entries = rawHeaders.split("|", "&", ";")
         for (entry in entries) {
             val trimmed = entry.trim()
@@ -190,7 +194,7 @@ object M3uParser {
     }
 
     fun merge(playlists: List<List<M3uChannel>>): List<M3uChannel> {
-        return playlists.flatten().distinctBy { it.url.trim() }
+        return M3uMerger.merge(playlists)
     }
 
     fun removeDuplicates(channels: List<M3uChannel>): List<M3uChannel> {
