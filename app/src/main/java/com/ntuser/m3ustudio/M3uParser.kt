@@ -1,5 +1,6 @@
 package com.ntuser.m3ustudio
 
+import android.net.Uri
 import java.util.UUID
 
 data class M3uChannel(
@@ -79,6 +80,58 @@ object M3uParser {
         return result
     }
 
+    private fun applyPipeHeadersToChannel(
+        rawLine: String,
+        channel: ChannelBuilder
+    ): String {
+        val pipeIndex = rawLine.indexOf('|')
+        if (pipeIndex < 0) {
+            return rawLine.trim()
+        }
+
+        val cleanUrl = rawLine.substring(0, pipeIndex).trim()
+        val rawParams = rawLine.substring(pipeIndex + 1).trim()
+        if (rawParams.isEmpty()) {
+            return cleanUrl
+        }
+
+        rawParams.split("&").forEach { part ->
+            val trimmedPart = part.trim()
+            if (trimmedPart.isEmpty()) return@forEach
+
+            val sepIndex = when {
+                trimmedPart.contains("=") -> trimmedPart.indexOf("=")
+                trimmedPart.contains(":") -> trimmedPart.indexOf(":")
+                else -> -1
+            }
+
+            if (sepIndex > 0) {
+                val key = Uri.decode(trimmedPart.substring(0, sepIndex)).trim()
+                val value = Uri.decode(trimmedPart.substring(sepIndex + 1)).trim()
+
+                if (key.isNotEmpty() && value.isNotEmpty()) {
+                    when (key.lowercase()) {
+                        "user-agent", "useragent" -> {
+                            if (channel.userAgent.isBlank()) {
+                                channel.userAgent = value
+                            }
+                        }
+                        "referer", "referrer" -> {
+                            if (channel.referer.isBlank()) {
+                                channel.referer = value
+                            }
+                        }
+                        else -> {
+                            channel.customHeaders.putIfAbsent(key, value)
+                        }
+                    }
+                }
+            }
+        }
+
+        return cleanUrl
+    }
+
     fun parse(content: String): List<M3uChannel> {
         val channels = mutableListOf<M3uChannel>()
         var current: ChannelBuilder? = null
@@ -150,7 +203,7 @@ object M3uParser {
                 line.startsWith("http://", true) ||
                 line.startsWith("https://", true) -> {
                     val channel = current ?: return@forEach
-                    channel.url = line
+                    channel.url = applyPipeHeadersToChannel(line, channel)
                 }
             }
         }
@@ -220,4 +273,3 @@ object M3uParser {
         return value.replace("\"", "'")
     }
 }
- 
