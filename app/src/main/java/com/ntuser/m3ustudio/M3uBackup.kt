@@ -1,4 +1,3 @@
-
 package com.ntuser.m3ustudio
 
 import org.json.JSONArray
@@ -25,6 +24,9 @@ object M3uBackup {
 
             item.put("userAgent", channel.userAgent)
             item.put("referer", channel.referer)
+
+            item.put("drmLicenseType", channel.drmLicenseType)
+            item.put("drmLicenseKey", channel.drmLicenseKey)
 
             val headers = JSONObject()
 
@@ -85,7 +87,9 @@ object M3uBackup {
                         tvgId = item.optString("tvgId"),
                         userAgent = item.optString("userAgent"),
                         referer = item.optString("referer"),
-                        customHeaders = headers
+                        customHeaders = headers,
+                        drmLicenseType = item.optString("drmLicenseType"),
+                        drmLicenseKey = item.optString("drmLicenseKey")
                     )
                 )
             }
