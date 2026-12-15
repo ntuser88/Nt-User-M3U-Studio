@@ -2,6 +2,7 @@ package com.ntuser.m3ustudio
 
 import android.content.Context
 import android.media.MediaDrm
+import android.net.Uri
 import android.util.Base64
 import android.widget.Toast
 import androidx.compose.runtime.mutableStateOf
@@ -114,6 +115,28 @@ object M3uPlayer {
         return json.toByteArray(Charsets.UTF_8)
     }
 
+    private fun splitPipeUrlAndHeaders(rawUrl: String): Pair<String, Map<String, String>> {
+        val pipeIndex = rawUrl.indexOf('|')
+        if (pipeIndex < 0) return rawUrl.trim() to emptyMap()
+
+        val cleanUrl = rawUrl.substring(0, pipeIndex).trim()
+        val rawParams = rawUrl.substring(pipeIndex + 1).trim()
+        if (rawParams.isEmpty()) return cleanUrl to emptyMap()
+
+        val parsed = linkedMapOf<String, String>()
+        rawParams.split("&").forEach { part ->
+            val eqIndex = part.indexOf('=')
+            if (eqIndex > 0) {
+                val key = Uri.decode(part.substring(0, eqIndex)).trim()
+                val value = Uri.decode(part.substring(eqIndex + 1)).trim()
+                if (key.isNotEmpty() && value.isNotEmpty()) {
+                    parsed[key] = value
+                }
+            }
+        }
+        return cleanUrl to parsed
+    }
+
     private fun buildDrmDiagnostic(channel: M3uChannel): String {
         if (
             channel.drmLicenseType.isBlank() &&
@@ -144,54 +167,36 @@ object M3uPlayer {
         }
     }
 
-    private fun buildMediaItem(
+    private fun buildMediaItemAndSessionManager(
         url: String,
         channel: M3uChannel,
-        headers: Map<String, String>,
-        customSessionManagerOut: (DrmSessionManager?) -> Unit
-    ): MediaItem {
-        customSessionManagerOut(null)
-
+        headers: Map<String, String>
+    ): Pair<MediaItem, DrmSessionManager?> {
         val keyValue = channel.drmLicenseKey.trim()
         val clearKeyPairs = if (keyValue.isNotBlank()) parseClearKeyPairs(keyValue) else emptyList()
         val uuid = resolveDrmUuid(channel.drmLicenseType)
             ?: if (clearKeyPairs.isNotEmpty()) C.CLEARKEY_UUID else null
 
         if (uuid == null && keyValue.isBlank()) {
-            return MediaItem.fromUri(url)
+            return MediaItem.fromUri(url) to null
         }
 
+        // Mod ClearKey tempatan (kid:key) menggunakan LocalMediaDrmCallback
         if (uuid == C.CLEARKEY_UUID && clearKeyPairs.isNotEmpty()) {
-            val supported = try {
-                MediaDrm.isCryptoSchemeSupported(C.CLEARKEY_UUID)
-            } catch (_: Exception) {
-                false
-            }
-
-            if (!supported) {
-                throw IllegalStateException("Peranti ini tidak menyokong ClearKey DRM (C.CLEARKEY_UUID).")
-            }
-
             val callback = LocalMediaDrmCallback(buildClearKeyJson(clearKeyPairs))
             val sessionManager = DefaultDrmSessionManager.Builder()
                 .setPlayClearSamplesWithoutKeys(true)
-                .setMultiSession(false)
+                .setMultiSession(true)
                 .setUuidAndExoMediaDrmProvider(C.CLEARKEY_UUID, FrameworkMediaDrm.DEFAULT_PROVIDER)
                 .build(callback)
-            customSessionManagerOut(sessionManager)
 
-            return MediaItem.Builder()
-                .setUri(url)
-                .setDrmConfiguration(
-                    MediaItem.DrmConfiguration.Builder(C.CLEARKEY_UUID)
-                        .setForceSessionsForAudioAndVideoTracks(true)
-                        .build()
-                )
-                .build()
+            // Jangan set DrmConfiguration licenseUri pada MediaItem supaya tidak menimpa LocalMediaDrmCallback
+            return MediaItem.fromUri(url) to sessionManager
         }
 
         val targetUuid = uuid ?: C.WIDEVINE_UUID
         val drmBuilder = MediaItem.DrmConfiguration.Builder(targetUuid)
+            .setMultiSession(true)
 
         if (
             keyValue.startsWith("http://", true) ||
@@ -203,10 +208,12 @@ object M3uPlayer {
             }
         }
 
-        return MediaItem.Builder()
+        val mediaItem = MediaItem.Builder()
             .setUri(url)
             .setDrmConfiguration(drmBuilder.build())
             .build()
+
+        return mediaItem to null
     }
 
     private fun formatTrackInfo(tracks: Tracks): String {
@@ -355,29 +362,40 @@ object M3uPlayer {
         }
     }
 
-    private fun buildHeaders(channel: M3uChannel): Map<String, String> {
+    private fun buildHeaders(channel: M3uChannel, pipeHeaders: Map<String, String>): Map<String, String> {
         val headers = mutableMapOf<String, String>()
 
-        if (channel.userAgent.isNotBlank()) {
-            headers["User-Agent"] = channel.userAgent.trim()
-        }
-        if (channel.referer.isNotBlank()) {
-            headers["Referer"] = channel.referer.trim()
+        pipeHeaders.forEach { (key, value) ->
+            if (key.isNotBlank() && value.isNotBlank()) {
+                headers[key.trim()] = value.trim()
+            }
         }
         channel.customHeaders.forEach { (key, value) ->
             if (key.isNotBlank() && value.isNotBlank()) {
                 headers[key.trim()] = value.trim()
             }
         }
+        if (channel.userAgent.isNotBlank()) {
+            headers["User-Agent"] = channel.userAgent.trim()
+        }
+        if (channel.referer.isNotBlank()) {
+            headers["Referer"] = channel.referer.trim()
+        }
         return headers
     }
 
     private fun createHttpFactory(headers: Map<String, String>): DefaultHttpDataSource.Factory {
-        return DefaultHttpDataSource.Factory()
+        val factory = DefaultHttpDataSource.Factory()
             .setConnectTimeoutMs(15000)
             .setReadTimeoutMs(20000)
             .setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(headers)
+
+        val ua = headers.entries.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
+        if (!ua.isNullOrBlank()) {
+            factory.setUserAgent(ua)
+        }
+        return factory
     }
 
     fun getPlayer(context: Context): ExoPlayer {
@@ -402,7 +420,7 @@ object M3uPlayer {
 
     fun play(context: Context, channel: M3uChannel) {
         try {
-            val url = channel.url.trim()
+            val (url, pipeHeaders) = splitPipeUrlAndHeaders(channel.url)
             if (
                 !url.startsWith("http://", true) &&
                 !url.startsWith("https://", true) &&
@@ -423,14 +441,15 @@ object M3uPlayer {
             refreshDiagnostics()
             playbackStatus.value = "Sedang menyediakan..."
 
-            activeHeaders = buildHeaders(channel)
+            activeHeaders = buildHeaders(channel, pipeHeaders)
             val factory = createHttpFactory(activeHeaders)
             httpFactory = factory
 
-            var customSessionManager: DrmSessionManager? = null
-            val mediaItem = buildMediaItem(url, channel, activeHeaders) { mgr ->
-                customSessionManager = mgr
-            }
+            val (mediaItem, customSessionManager) = buildMediaItemAndSessionManager(
+                url = url,
+                channel = channel,
+                headers = activeHeaders
+            )
 
             val exoPlayer = getPlayer(context)
             exoPlayer.stop()
@@ -443,7 +462,7 @@ object M3uPlayer {
 
             val mediaSource = if (customSessionManager != null) {
                 DefaultMediaSourceFactory(dataSourceFactory)
-                    .setDrmSessionManagerProvider { customSessionManager!! }
+                    .setDrmSessionManagerProvider { customSessionManager }
                     .createMediaSource(mediaItem)
             } else {
                 DefaultMediaSourceFactory(dataSourceFactory)
