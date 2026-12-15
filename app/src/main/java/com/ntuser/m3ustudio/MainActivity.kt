@@ -173,13 +173,15 @@ fun M3UStudioApp() {
                 val imported = M3uParser.parse(content)
                 val oldCount = channels.size
 
-                saveChannels(
-                    M3uMerger.merge(listOf(channels, imported))
+                val merged = M3uMerger.merge(
+                    listOf(channels, imported)
                 )
+
+                saveChannels(merged)
 
                 Toast.makeText(
                     context,
-                    "${channels.size - oldCount} saluran baharu digabungkan",
+                    "${merged.size - oldCount} saluran baharu digabungkan",
                     Toast.LENGTH_LONG
                 ).show()
 
@@ -521,6 +523,7 @@ fun M3UStudioApp() {
                                         }
 
                                         saveChannels(remaining)
+
                                         streamStatus = streamStatus.filterKeys {
                                             it !in selectedUrls
                                         }
@@ -713,8 +716,7 @@ fun M3UStudioApp() {
                                         style = MaterialTheme.typography.titleLarge
                                     )
 
-                                    // Bina semula PlayerView apabila URL berubah.
-                                    // ExoPlayer masih menggunakan instance yang sama.
+                                    // PlayerView dibina semula apabila URL berubah
                                     key(playingChannel!!.url) {
 
                                         AndroidView(
@@ -725,7 +727,7 @@ fun M3UStudioApp() {
                                                     )
 
                                                     useController = true
-                                                    keepContentOnPlayerReset = false
+
                                                     setShowBuffering(
                                                         PlayerView.SHOW_BUFFERING_ALWAYS
                                                     )
@@ -1303,13 +1305,9 @@ fun M3UStudioApp() {
                                         streamStatus =
                                             streamStatus - original.url
 
-                                        // Jika saluran sedang dimainkan,
-                                        // kemas kini maklumat saluran aktif.
                                         if (playingChannel?.url == original.url) {
                                             playingChannel = updatedChannel
 
-                                            // Mainkan semula jika URL atau
-                                            // tetapan HTTP telah berubah.
                                             if (
                                                 original.url != updatedChannel.url ||
                                                 original.userAgent != updatedChannel.userAgent ||
