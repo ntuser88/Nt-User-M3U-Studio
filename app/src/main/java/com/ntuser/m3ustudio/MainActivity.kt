@@ -7,18 +7,11 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-
-data class PlaylistChannel(
-    val name: String,
-    val url: String,
-    val category: String
-)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -29,157 +22,139 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun M3UStudioApp() {
+    val context = LocalContext.current
+
     var darkMode by remember { mutableStateOf(true) }
-    var search by remember { mutableStateOf("") }
     var showDialog by remember { mutableStateOf(false) }
 
     var channels by remember {
-        mutableStateOf(
-            listOf<PlaylistChannel>()
-        )
+        mutableStateOf(M3uStorage.load(context))
     }
 
     MaterialTheme(
-        colorScheme = if (darkMode)
+        colorScheme = if (darkMode) {
             darkColorScheme()
-        else lightColorScheme()
+        } else {
+            lightColorScheme()
+        }
     ) {
         Scaffold(
             topBar = {
                 TopAppBar(
                     title = {
-                        Column {
-                            Text("Nt-User M3U Studio")
-                            Text(
-                                "Playlist Manager",
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
+                        Text("Nt-User M3U Studio")
                     },
                     actions = {
                         TextButton(
-                            onClick = { darkMode = !darkMode }
+                            onClick = {
+                                darkMode = !darkMode
+                            }
                         ) {
-                            Text(if (darkMode) "☀️" else "🌙")
+                            Text(
+                                if (darkMode) "Light" else "Dark"
+                            )
                         }
                     }
                 )
-            },
-            floatingActionButton = {
-                FloatingActionButton(
-                    onClick = { showDialog = true }
-                ) {
-                    Text("+")
-                }
             }
         ) { padding ->
 
-            Column(
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .padding(16.dp)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
 
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp)
+                item {
+                    Text(
+                        "M3U Playlist Manager",
+                        style = MaterialTheme.typography.headlineSmall
+                    )
+
+                    Text("Jumlah saluran: ${channels.size}")
+                }
+
+                item {
+                    Button(
+                        onClick = { showDialog = true },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            "Selamat Datang!",
-                            style = MaterialTheme.typography.headlineSmall
-                        )
-                        Text("Pengurusan playlist M3U anda.")
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            "${channels.size} Saluran",
-                            style = MaterialTheme.typography.titleLarge
-                        )
+                        Text("Tambah Saluran")
                     }
                 }
 
-                Spacer(Modifier.height(16.dp))
-
-                Text(
-                    "MENU UTAMA",
-                    style = MaterialTheme.typography.titleMedium
-                )
-
-                Spacer(Modifier.height(10.dp))
+                item {
+                    Text(
+                        "Menu Pengurusan",
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                }
 
                 val menu = listOf(
-                    "📂 Import Playlist",
-                    "🔗 Merge Playlist",
-                    "⚙️ Auto Category",
-                    "📡 Stream Checker",
-                    "📺 EPG Manager",
-                    "▶️ Video Player",
-                    "💾 Backup & Restore",
-                    "📤 Export M3U"
+                    "Import M3U",
+                    "Merge Playlist",
+                    "Auto Category",
+                    "Stream Checker",
+                    "EPG Manager",
+                    "Video Player",
+                    "Backup & Restore",
+                    "Export M3U"
                 )
 
-                menu.chunked(2).forEach { pair ->
-                    Row(
-                        horizontalArrangement =
-                            Arrangement.spacedBy(8.dp)
+                items(menu) { name ->
+                    OutlinedButton(
+                        onClick = {
+                            // Fungsi akan disambungkan
+                            // secara berperingkat.
+                        },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        pair.forEach { item ->
-                            OutlinedCard(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(bottom = 8.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(75.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(item)
-                                }
-                            }
-                        }
-                        if (pair.size == 1) {
-                            Spacer(Modifier.weight(1f))
-                        }
+                        Text(name)
                     }
                 }
 
-                Spacer(Modifier.height(12.dp))
+                item {
+                    Text(
+                        "Senarai Saluran",
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                }
 
-                Text(
-                    "SENARAI SALURAN",
-                    style = MaterialTheme.typography.titleMedium
-                )
+                items(channels) { channel ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp)
+                        ) {
+                            Text(
+                                channel.name,
+                                style = MaterialTheme.typography.titleMedium
+                            )
 
-                OutlinedTextField(
-                    value = search,
-                    onValueChange = { search = it },
-                    label = { Text("Cari saluran...") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
+                            Text(channel.category)
 
-                LazyColumn {
-                    items(
-                        channels.filter {
-                            it.name.contains(search, true)
-                        }
-                    ) { channel ->
-                        ListItem(
-                            headlineContent = {
-                                Text(channel.name)
-                            },
-                            supportingContent = {
-                                Text(channel.category)
+                            Text(
+                                channel.url,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+
+                            TextButton(
+                                onClick = {
+                                    channels = channels.filter {
+                                        it.url != channel.url
+                                    }
+                                    M3uStorage.save(context, channels)
+                                }
+                            ) {
+                                Text("Padam")
                             }
-                        )
-                        HorizontalDivider()
+                        }
                     }
                 }
             }
@@ -188,29 +163,26 @@ fun M3UStudioApp() {
         if (showDialog) {
             var name by remember { mutableStateOf("") }
             var url by remember { mutableStateOf("") }
-            var category by remember {
-                mutableStateOf("Uncategorized")
-            }
 
             AlertDialog(
-                onDismissRequest = { showDialog = false },
-                title = { Text("Tambah Saluran") },
+                onDismissRequest = {
+                    showDialog = false
+                },
+                title = {
+                    Text("Tambah Saluran")
+                },
                 text = {
                     Column {
                         OutlinedTextField(
-                            name,
-                            { name = it },
-                            label = { Text("Nama saluran") }
+                            value = name,
+                            onValueChange = { name = it },
+                            label = { Text("Nama Saluran") }
                         )
+
                         OutlinedTextField(
-                            url,
-                            { url = it },
+                            value = url,
+                            onValueChange = { url = it },
                             label = { Text("URL Stream") }
-                        )
-                        OutlinedTextField(
-                            category,
-                            { category = it },
-                            label = { Text("Kategori") }
                         )
                     }
                 },
@@ -219,16 +191,22 @@ fun M3UStudioApp() {
                         onClick = {
                             if (
                                 name.isNotBlank() &&
-                                (
-                                    url.startsWith("https://") ||
-                                    url.startsWith("http://")
-                                )
+                                (url.startsWith("http://") ||
+                                 url.startsWith("https://"))
                             ) {
-                                channels = channels + PlaylistChannel(
-                                    name,
-                                    url,
-                                    category
+                                val newChannel = M3uChannel(
+                                    name = name.trim(),
+                                    url = url.trim(),
+                                    category = M3uCategory.detect(name)
                                 )
+
+                                channels = channels + newChannel
+
+                                M3uStorage.save(
+                                    context,
+                                    channels
+                                )
+
                                 showDialog = false
                             }
                         }
@@ -238,7 +216,9 @@ fun M3UStudioApp() {
                 },
                 dismissButton = {
                     TextButton(
-                        onClick = { showDialog = false }
+                        onClick = {
+                            showDialog = false
+                        }
                     ) {
                         Text("Batal")
                     }
