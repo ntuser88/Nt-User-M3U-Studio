@@ -12,6 +12,7 @@ data class M3uChannel(
     val userAgent: String = "",
     val referer: String = "",
     val customHeaders: Map<String, String> = emptyMap(),
+    val drmHeaders: Map<String, String> = emptyMap(),
     val drmLicenseType: String = "",
     val drmLicenseKey: String = ""
 ) {
@@ -31,6 +32,7 @@ object M3uParser {
         var userAgent: String = "",
         var referer: String = "",
         val customHeaders: MutableMap<String, String> = linkedMapOf(),
+        val drmHeaders: MutableMap<String, String> = linkedMapOf(),
         var drmLicenseType: String = "",
         var drmLicenseKey: String = ""
     ) {
@@ -48,6 +50,7 @@ object M3uParser {
                 userAgent = userAgent.trim(),
                 referer = referer.trim(),
                 customHeaders = customHeaders.toMap(),
+                drmHeaders = drmHeaders.toMap(),
                 drmLicenseType = drmLicenseType.trim(),
                 drmLicenseKey = drmLicenseKey.trim()
             )
@@ -135,6 +138,9 @@ object M3uParser {
                     when {
                         key.endsWith("license_type") -> channel.drmLicenseType = value
                         key.endsWith("license_key") -> channel.drmLicenseKey = value
+                        key.endsWith("drm_headers") || key.endsWith("license_headers") -> {
+                            channel.drmHeaders.putAll(parseHeaderString(value))
+                        }
                         key.endsWith("stream_headers") -> {
                             channel.customHeaders.putAll(parseHeaderString(value))
                         }
@@ -186,6 +192,15 @@ object M3uParser {
             if (channel.drmLicenseKey.isNotBlank()) {
                 result.appendLine("#KODIPROP:inputstream.adaptive.license_key=${channel.drmLicenseKey.trim()}")
             }
+            if (channel.drmHeaders.isNotEmpty()) {
+                val serializedDrmHeaders = channel.drmHeaders
+                    .filter { (k, v) -> k.isNotBlank() && v.isNotBlank() }
+                    .entries
+                    .joinToString("|") { (k, v) -> "${k.trim()}:${v.trim()}" }
+                if (serializedDrmHeaders.isNotBlank()) {
+                    result.appendLine("#KODIPROP:inputstream.adaptive.drm_headers=$serializedDrmHeaders")
+                }
+            }
 
             result.appendLine(channel.url.trim())
         }
@@ -205,3 +220,4 @@ object M3uParser {
         return value.replace("\"", "'")
     }
 }
+ 
