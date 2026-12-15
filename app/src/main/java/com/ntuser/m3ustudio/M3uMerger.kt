@@ -16,9 +16,14 @@ object M3uMerger {
             if (existing == null) {
                 mergedMap[key] = incoming
             } else {
-                val combinedHeaders = linkedMapOf<String, String>().apply {
+                val combinedCustomHeaders = linkedMapOf<String, String>().apply {
                     putAll(incoming.customHeaders)
                     putAll(existing.customHeaders)
+                }
+
+                val combinedDrmHeaders = linkedMapOf<String, String>().apply {
+                    putAll(incoming.drmHeaders)
+                    putAll(existing.drmHeaders)
                 }
 
                 mergedMap[key] = existing.copy(
@@ -38,7 +43,8 @@ object M3uMerger {
                     referer = existing.referer.ifBlank {
                         incoming.referer
                     },
-                    customHeaders = combinedHeaders
+                    customHeaders = combinedCustomHeaders,
+                    drmHeaders = combinedDrmHeaders
                 )
             }
         }
