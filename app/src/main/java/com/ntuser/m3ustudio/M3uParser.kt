@@ -1,4 +1,3 @@
-
 package com.ntuser.m3ustudio
 
 data class M3uChannel(
@@ -9,79 +8,147 @@ data class M3uChannel(
     val tvgId: String = "",
     val userAgent: String = "",
     val referer: String = "",
-    val customHeaders: Map<String, String> = emptyMap()
+    val customHeaders: Map<String, String> = emptyMap(),
+
+    // Maklumat DRM sahaja. Nilai kunci tidak disimpan.
+    val drmLicenseType: String = "",
+    val drmLicenseKeyPresent: Boolean = false
 )
 
 object M3uParser {
 
+    private data class ChannelBuilder(
+        var name: String = "",
+        var url: String = "",
+        var category: String = "Uncategorized",
+        var logo: String = "",
+        var tvgId: String = "",
+        var userAgent: String = "",
+        var referer: String = "",
+        var drmLicenseType: String = "",
+        var drmLicenseKeyPresent: Boolean = false
+    ) {
+        fun build(): M3uChannel? {
+            if (url.isBlank()) return null
+
+            return M3uChannel(
+                name = name.ifBlank { "Unknown Channel" },
+                url = url,
+                category = category,
+                logo = logo,
+                tvgId = tvgId,
+                userAgent = userAgent,
+                referer = referer,
+                drmLicenseType = drmLicenseType,
+                drmLicenseKeyPresent = drmLicenseKeyPresent
+            )
+        }
+    }
+
     fun parse(content: String): List<M3uChannel> {
 
         val channels = mutableListOf<M3uChannel>()
+        var current: ChannelBuilder? = null
 
-        var name = ""
-        var category = "Uncategorized"
-        var logo = ""
-        var tvgId = ""
-        var userAgent = ""
-        var referer = ""
+        fun saveCurrent() {
+            current?.build()?.let { channels.add(it) }
+        }
 
         content.lineSequence().forEach { raw ->
 
             val line = raw.trim()
 
-            if (line.startsWith("#EXTINF", true)) {
+            if (line.isBlank()) return@forEach
 
-                name = line.substringAfter(",", "").trim()
+            when {
+                line.startsWith("#EXTINF", true) -> {
 
-                category = Regex("""group-title="([^"]*)"""")
-                    .find(line)?.groupValues?.get(1)
-                    ?: "Uncategorized"
+                    saveCurrent()
 
-                logo = Regex("""tvg-logo="([^"]*)"""")
-                    .find(line)?.groupValues?.get(1) ?: ""
+                    val channel = ChannelBuilder()
 
-                tvgId = Regex("""tvg-id="([^"]*)"""")
-                    .find(line)?.groupValues?.get(1) ?: ""
+                    channel.name =
+                        line.substringAfter(",", "").trim()
 
-            } else if (line.startsWith("#EXTVLCOPT:", true)) {
+                    channel.category =
+                        Regex("""group-title="([^"]*)"""")
+                            .find(line)
+                            ?.groupValues
+                            ?.get(1)
+                            ?: "Uncategorized"
 
-                val option = line.substringAfter(":")
-                val key = option.substringBefore("=")
-                    .trim()
-                    .lowercase()
+                    channel.logo =
+                        Regex("""tvg-logo="([^"]*)"""")
+                            .find(line)
+                            ?.groupValues
+                            ?.get(1)
+                            ?: ""
 
-                val value = option.substringAfter("=", "").trim()
+                    channel.tvgId =
+                        Regex("""tvg-id="([^"]*)"""")
+                            .find(line)
+                            ?.groupValues
+                            ?.get(1)
+                            ?: ""
 
-                when (key) {
-                    "http-user-agent" -> userAgent = value
-                    "http-referrer", "http-referer" -> referer = value
+                    current = channel
                 }
 
-            } else if (
+                line.startsWith("#EXTVLCOPT:", true) -> {
+
+                    val channel = current ?: return@forEach
+                    val option = line.substringAfter(":")
+                    val key = option.substringBefore("=")
+                        .trim()
+                        .lowercase()
+
+                    val value = option.substringAfter("=", "").trim()
+
+                    when (key) {
+                        "http-user-agent" ->
+                            channel.userAgent = value
+
+                        "http-referrer",
+                        "http-referer" ->
+                            channel.referer = value
+                    }
+                }
+
+                line.startsWith("#KODIPROP:", true) -> {
+
+                    val channel = current ?: return@forEach
+                    val property = line.substringAfter(":").trim()
+
+                    val key = property.substringBefore("=")
+                        .trim()
+                        .lowercase()
+
+                    val value = property.substringAfter("=", "").trim()
+
+                    when {
+                        key.endsWith("license_type") -> {
+                            channel.drmLicenseType = value
+                        }
+
+                        key.endsWith("license_key") -> {
+                            // Hanya rekod kewujudan kunci.
+                            // Nilai kunci tidak disimpan.
+                            channel.drmLicenseKeyPresent =
+                                value.isNotBlank()
+                        }
+                    }
+                }
+
                 line.startsWith("http://", true) ||
-                line.startsWith("https://", true)
-            ) {
+                line.startsWith("https://", true) -> {
 
-                channels.add(
-                    M3uChannel(
-                        name = name.ifBlank { "Unknown Channel" },
-                        url = line,
-                        category = category,
-                        logo = logo,
-                        tvgId = tvgId,
-                        userAgent = userAgent,
-                        referer = referer
-                    )
-                )
-
-                name = ""
-                category = "Uncategorized"
-                logo = ""
-                tvgId = ""
-                userAgent = ""
-                referer = ""
+                    val channel = current ?: return@forEach
+                    channel.url = line
+                }
             }
         }
+
+        saveCurrent()
 
         return channels
     }
@@ -97,18 +164,22 @@ object M3uParser {
             result.append("#EXTINF:-1")
 
             if (channel.tvgId.isNotBlank()) {
-                result.append(""" tvg-id="${safe(channel.tvgId)}"""")
+                result.append(
+                    """ tvg-id="${safe(channel.tvgId)}""""
+                )
             }
 
             if (channel.logo.isNotBlank()) {
-                result.append(""" tvg-logo="${safe(channel.logo)}"""")
+                result.append(
+                    """ tvg-logo="${safe(channel.logo)}""""
+                )
             }
 
             result.append(
                 """ group-title="${safe(channel.category)}""""
             )
 
-            result.appendLine(",${channel.name}")
+            result.appendLine(",${safe(channel.name)}")
 
             if (channel.userAgent.isNotBlank()) {
                 result.appendLine(
@@ -123,6 +194,19 @@ object M3uParser {
             }
 
             result.appendLine(channel.url)
+
+            if (channel.drmLicenseType.isNotBlank()) {
+                result.appendLine(
+                    "#KODIPROP:inputstream.adaptive.license_type=" +
+                        channel.drmLicenseType
+                )
+            }
+
+            if (channel.drmLicenseKeyPresent) {
+                result.appendLine(
+                    "#NTUSER:DRM_LICENSE_KEY_NOT_EXPORTED=1"
+                )
+            }
         }
 
         return result.toString()
@@ -147,4 +231,4 @@ object M3uParser {
     private fun safe(value: String): String {
         return value.replace("\"", "'")
     }
-}
+                              }
