@@ -1,275 +1,1162 @@
+
 package com.ntuser.m3ustudio
 
+import android.content.Context
 import android.net.Uri
+import android.util.Base64
+import android.widget.Toast
+import androidx.compose.runtime.mutableStateOf
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.Tracks
+import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
+import androidx.media3.exoplayer.drm.DrmSessionManager
+import androidx.media3.exoplayer.drm.FrameworkMediaDrm
+import androidx.media3.exoplayer.drm.LocalMediaDrmCallback
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import org.json.JSONObject
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.UUID
+import javax.net.ssl.SSLException
 
-data class M3uChannel(
-    val id: String = UUID.randomUUID().toString(),
-    val name: String,
-    val url: String,
-    val category: String = "Uncategorized",
-    val logo: String = "",
-    val tvgId: String = "",
-    val userAgent: String = "",
-    val referer: String = "",
-    val customHeaders: Map<String, String> = emptyMap(),
-    val drmHeaders: Map<String, String> = emptyMap(),
-    val drmLicenseType: String = "",
-    val drmLicenseKey: String = ""
-) {
-    val drmLicenseKeyPresent: Boolean
-        get() = drmLicenseKey.isNotBlank()
-}
+@UnstableApi
+object M3uPlayer {
 
-object M3uParser {
+    private var player: ExoPlayer? = null
+    private var appContext: Context? = null
+    private var httpFactory: DefaultHttpDataSource.Factory? = null
+    private var activeDrmSessionManager: DrmSessionManager? = null
 
-    private data class ChannelBuilder(
-        var id: String = UUID.randomUUID().toString(),
-        var name: String = "",
-        var url: String = "",
-        var category: String = "Uncategorized",
-        var logo: String = "",
-        var tvgId: String = "",
-        var userAgent: String = "",
-        var referer: String = "",
-        val customHeaders: MutableMap<String, String> = linkedMapOf(),
-        val drmHeaders: MutableMap<String, String> = linkedMapOf(),
-        var drmLicenseType: String = "",
-        var drmLicenseKey: String = ""
-    ) {
-        fun build(): M3uChannel? {
-            val cleanUrl = url.trim()
-            if (cleanUrl.isBlank()) return null
+    private var activeHeaders: Map<String, String> = emptyMap()
+    private var activeDrmDiagnostic = ""
+    private var baseTrackDiagnostic = ""
+    private var videoMetaDiagnostic = ""
+    private var firstFrameRendered = false
+    private var errorDetailDiagnostic = ""
 
-            return M3uChannel(
-                id = id.ifBlank { UUID.randomUUID().toString() },
-                name = name.ifBlank { "Unknown Channel" },
-                url = cleanUrl,
-                category = category.ifBlank { "Uncategorized" },
-                logo = logo.trim(),
-                tvgId = tvgId.trim(),
-                userAgent = userAgent.trim(),
-                referer = referer.trim(),
-                customHeaders = customHeaders.toMap(),
-                drmHeaders = drmHeaders.toMap(),
-                drmLicenseType = drmLicenseType.trim(),
-                drmLicenseKey = drmLicenseKey.trim()
-            )
+    val playbackStatus = mutableStateOf("Pemain sedia")
+    val playbackError = mutableStateOf("")
+    val playbackDiagnostics = mutableStateOf("Belum ada maklumat trek.")
+
+    // ---------------------------------------------------------
+    // PENGURUSAN DRM
+    // ---------------------------------------------------------
+
+    private fun releaseCurrentDrmSessionManager() {
+        try {
+            activeDrmSessionManager?.release()
+        } catch (_: Exception) {
+        } finally {
+            activeDrmSessionManager = null
         }
     }
 
-    private fun parseHeaderString(rawHeaders: String): Map<String, String> {
-        val result = linkedMapOf<String, String>()
-        val entries = rawHeaders.split("|", "&", ";")
-        for (entry in entries) {
-            val trimmed = entry.trim()
-            if (trimmed.isEmpty()) continue
-            val sepIndex = when {
-                trimmed.contains(":") -> trimmed.indexOf(":")
-                trimmed.contains("=") -> trimmed.indexOf("=")
-                else -> -1
+    // ---------------------------------------------------------
+    // DIAGNOSTIK
+    // ---------------------------------------------------------
+
+    private fun refreshDiagnostics() {
+
+        val videoSection = buildString {
+
+            if (videoMetaDiagnostic.isNotBlank()) {
+                append(videoMetaDiagnostic)
             }
-            if (sepIndex > 0) {
-                val k = trimmed.substring(0, sepIndex).trim()
-                val v = trimmed.substring(sepIndex + 1).trim()
-                if (k.isNotEmpty() && v.isNotEmpty()) {
-                    result[k] = v
+
+            if (firstFrameRendered) {
+                if (isNotEmpty()) append("\n")
+                append("Frame video pertama berjaya dipaparkan.")
+            }
+        }
+
+        val parts = listOfNotNull(
+            baseTrackDiagnostic.takeIf { it.isNotBlank() },
+            videoSection.takeIf { it.isNotBlank() },
+            activeDrmDiagnostic.takeIf { it.isNotBlank() },
+            errorDetailDiagnostic.takeIf { it.isNotBlank() }
+        )
+
+        if (parts.isNotEmpty()) {
+            playbackDiagnostics.value = parts.joinToString("\n\n")
+        }
+    }
+
+    private fun httpStatusDescription(code: Int): String {
+
+        return when (code) {
+
+            400 ->
+                "Permintaan tidak sah. Pelayan tidak dapat memproses permintaan."
+
+            401 ->
+                "Pengesahan diperlukan. Akses tidak disahkan oleh pelayan."
+
+            402 ->
+                "Akses memerlukan kebenaran atau pembayaran tertentu."
+
+            403 ->
+                "Akses ditolak oleh pelayan. Sebab khusus perlu disahkan dengan penyedia kandungan."
+
+            404 ->
+                "Sumber tidak ditemui. Alamat atau kandungan mungkin tidak tersedia."
+
+            405 ->
+                "Kaedah permintaan tidak dibenarkan oleh pelayan."
+
+            406 ->
+                "Format kandungan yang diminta tidak diterima oleh pelayan."
+
+            408 ->
+                "Permintaan tamat masa ketika menunggu pelayan."
+
+            409 ->
+                "Permintaan bercanggah dengan keadaan semasa sumber."
+
+            410 ->
+                "Sumber telah dikeluarkan atau tidak lagi tersedia."
+
+            412 ->
+                "Syarat permintaan tidak dipenuhi oleh pelayan."
+
+            413 ->
+                "Permintaan terlalu besar untuk diproses."
+
+            414 ->
+                "Alamat permintaan terlalu panjang."
+
+            415 ->
+                "Format media atau permintaan tidak disokong oleh pelayan."
+
+            416 ->
+                "Julat data yang diminta tidak tersedia."
+
+            422 ->
+                "Pelayan tidak dapat memproses kandungan permintaan."
+
+            423 ->
+                "Sumber sedang dikunci."
+
+            429 ->
+                "Terlalu banyak permintaan. Cuba semula kemudian."
+
+            500 ->
+                "Ralat dalaman pelayan."
+
+            501 ->
+                "Fungsi yang diminta tidak disokong oleh pelayan."
+
+            502 ->
+                "Gateway menerima respons yang tidak sah daripada pelayan lain."
+
+            503 ->
+                "Perkhidmatan sementara tidak tersedia."
+
+            504 ->
+                "Gateway tamat masa ketika menunggu pelayan."
+
+            else -> when (code) {
+
+                in 400..499 ->
+                    "Ralat permintaan atau akses. Pelayan menolak permintaan."
+
+                in 500..599 ->
+                    "Ralat pada pelayan atau perkhidmatan berkaitan."
+
+                else ->
+                    "Pelayan memberikan kod respons HTTP $code."
+            }
+        }
+    }
+
+    // Mengenal pasti jenis sumber tanpa memaparkan alamat URL.
+    private fun identifyHttpResource(uri: Uri?): String {
+
+        val path = uri?.lastPathSegment
+            ?.lowercase()
+            .orEmpty()
+
+        return when {
+
+            "license" in path ->
+                "Pelayan lesen DRM"
+
+            path.endsWith(".mpd") ->
+                "Manifest DASH"
+
+            path.endsWith(".m3u8") ->
+                "Playlist HLS"
+
+            path.endsWith(".m4s") ||
+                path.endsWith(".mp4") ||
+                path.endsWith(".ts") ->
+                "Segmen media"
+
+            else ->
+                "Sumber media atau lesen (jenis tidak dapat dipastikan)"
+        }
+    }
+
+    // ---------------------------------------------------------
+    // DRM
+    // ---------------------------------------------------------
+
+    private fun resolveDrmUuid(licenseType: String): UUID? {
+
+        val normalized = licenseType.trim().lowercase()
+
+        return when {
+            normalized.isBlank() -> null
+            "widevine" in normalized -> C.WIDEVINE_UUID
+            "clearkey" in normalized || "clear_key" in normalized ->
+                C.CLEARKEY_UUID
+            "playready" in normalized -> C.PLAYREADY_UUID
+            else -> null
+        }
+    }
+
+    private fun isValidHex32(value: String): Boolean {
+
+        val clean = value.trim().replace("-", "")
+
+        return clean.length == 32 && clean.all {
+            it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F'
+        }
+    }
+
+    private fun hexToBytes(hex: String): ByteArray {
+
+        val clean = hex.trim().replace("-", "").lowercase()
+
+        return clean.chunked(2)
+            .map { it.toInt(16).toByte() }
+            .toByteArray()
+    }
+
+    private fun bytesToBase64Url(bytes: ByteArray): String {
+
+        return Base64.encodeToString(
+            bytes,
+            Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
+        )
+    }
+
+    private fun hexToBase64Url(hex: String): String {
+        return bytesToBase64Url(hexToBytes(hex))
+    }
+
+    private fun decodeBase64Any(input: String): ByteArray? {
+
+        val clean = input.trim()
+            .replace('-', '+')
+            .replace('_', '/')
+
+        val padded = when (clean.length % 4) {
+            2 -> "$clean=="
+            3 -> "$clean="
+            else -> clean
+        }
+
+        return try {
+            Base64.decode(padded, Base64.DEFAULT)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
+    private fun parseClearKeyPairsB64Url(
+        rawKey: String
+    ): List<Pair<String, String>> {
+
+        val trimmed = rawKey.trim()
+
+        if (trimmed.isEmpty()) return emptyList()
+
+        if (trimmed.startsWith("{")) {
+
+            try {
+                val obj = JSONObject(trimmed)
+                val keysArr = obj.optJSONArray("keys")
+
+                if (keysArr != null && keysArr.length() > 0) {
+
+                    val jsonPairs = mutableListOf<Pair<String, String>>()
+
+                    for (i in 0 until keysArr.length()) {
+
+                        val item = keysArr.optJSONObject(i) ?: continue
+
+                        val kidRaw = item.optString("kid", "").trim()
+                        val kRaw = item.optString("k", "").trim()
+
+                        if (kidRaw.isNotEmpty() && kRaw.isNotEmpty()) {
+
+                            val kidB64 = if (isValidHex32(kidRaw)) {
+                                hexToBase64Url(kidRaw)
+                            } else {
+                                decodeBase64Any(kidRaw)
+                                    ?.let(::bytesToBase64Url) ?: kidRaw
+                            }
+
+                            val keyB64 = if (isValidHex32(kRaw)) {
+                                hexToBase64Url(kRaw)
+                            } else {
+                                decodeBase64Any(kRaw)
+                                    ?.let(::bytesToBase64Url) ?: kRaw
+                            }
+
+                            jsonPairs.add(kidB64 to keyB64)
+                        }
+                    }
+
+                    if (jsonPairs.isNotEmpty()) return jsonPairs
+                }
+
+            } catch (_: Exception) {
+            }
+        }
+
+        return trimmed.split(",", ";", "\n", " ")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .mapNotNull { entry ->
+
+                val parts = entry.split(":")
+
+                if (parts.size != 2) return@mapNotNull null
+
+                val kidPart = parts[0].trim()
+                val keyPart = parts[1].trim()
+
+                val kidB64 = when {
+                    isValidHex32(kidPart) ->
+                        hexToBase64Url(kidPart)
+
+                    else ->
+                        decodeBase64Any(kidPart)
+                            ?.takeIf { it.isNotEmpty() }
+                            ?.let(::bytesToBase64Url)
+                }
+
+                val keyB64 = when {
+                    isValidHex32(keyPart) ->
+                        hexToBase64Url(keyPart)
+
+                    else ->
+                        decodeBase64Any(keyPart)
+                            ?.takeIf { it.isNotEmpty() }
+                            ?.let(::bytesToBase64Url)
+                }
+
+                if (kidB64 != null && keyB64 != null) {
+                    kidB64 to keyB64
+                } else {
+                    null
                 }
             }
-        }
-        return result
     }
 
-    private fun applyPipeHeadersToChannel(
-        rawLine: String,
-        channel: ChannelBuilder
-    ): String {
-        val pipeIndex = rawLine.indexOf('|')
-        if (pipeIndex < 0) {
-            return rawLine.trim()
+    private fun buildClearKeyJsonFromB64Pairs(
+        pairs: List<Pair<String, String>>
+    ): ByteArray {
+
+        val keysJson = pairs.joinToString(",") { (kidB64, keyB64) ->
+            """{"kty":"oct","k":"$keyB64","kid":"$kidB64"}"""
         }
 
-        val cleanUrl = rawLine.substring(0, pipeIndex).trim()
-        val rawParams = rawLine.substring(pipeIndex + 1).trim()
-        if (rawParams.isEmpty()) {
-            return cleanUrl
+        val json = """{"keys":[$keysJson],"type":"temporary"}"""
+
+        return json.toByteArray(Charsets.UTF_8)
+    }
+
+    // ---------------------------------------------------------
+    // URL DAN HEADER
+    // ---------------------------------------------------------
+
+    private fun splitPipeUrlAndHeaders(
+        rawUrl: String
+    ): Pair<String, Map<String, String>> {
+
+        val pipeIndex = rawUrl.indexOf('|')
+
+        if (pipeIndex < 0) {
+            return rawUrl.trim() to emptyMap()
         }
+
+        val cleanUrl = rawUrl.substring(0, pipeIndex).trim()
+        val rawParams = rawUrl.substring(pipeIndex + 1).trim()
+
+        if (rawParams.isEmpty()) {
+            return cleanUrl to emptyMap()
+        }
+
+        val parsed = linkedMapOf<String, String>()
 
         rawParams.split("&").forEach { part ->
-            val trimmedPart = part.trim()
-            if (trimmedPart.isEmpty()) return@forEach
 
-            val sepIndex = when {
-                trimmedPart.contains("=") -> trimmedPart.indexOf("=")
-                trimmedPart.contains(":") -> trimmedPart.indexOf(":")
-                else -> -1
-            }
+            val eqIndex = part.indexOf('=')
 
-            if (sepIndex > 0) {
-                val key = Uri.decode(trimmedPart.substring(0, sepIndex)).trim()
-                val value = Uri.decode(trimmedPart.substring(sepIndex + 1)).trim()
+            if (eqIndex > 0) {
+
+                val key = Uri.decode(
+                    part.substring(0, eqIndex)
+                ).trim()
+
+                val value = Uri.decode(
+                    part.substring(eqIndex + 1)
+                ).trim()
 
                 if (key.isNotEmpty() && value.isNotEmpty()) {
-                    when (key.lowercase()) {
-                        "user-agent", "useragent" -> {
-                            if (channel.userAgent.isBlank()) {
-                                channel.userAgent = value
-                            }
-                        }
-                        "referer", "referrer" -> {
-                            if (channel.referer.isBlank()) {
-                                channel.referer = value
-                            }
-                        }
-                        else -> {
-                            channel.customHeaders.putIfAbsent(key, value)
-                        }
+                    parsed[key] = value
+                }
+            }
+        }
+
+        return cleanUrl to parsed
+    }
+
+    private fun isLicenseServerUrl(value: String): Boolean {
+        return value.startsWith("http://", true) ||
+            value.startsWith("https://", true)
+    }
+
+    // ---------------------------------------------------------
+    // DIAGNOSTIK DRM
+    // ---------------------------------------------------------
+
+    private fun buildDrmDiagnostic(channel: M3uChannel): String {
+
+        if (
+            channel.drmLicenseType.isBlank() &&
+            !channel.drmLicenseKeyPresent
+        ) {
+            return "Maklumat DRM: Tiada arahan DRM dikesan."
+        }
+
+        val keyValue = channel.drmLicenseKey.trim()
+
+        val pairs = if (
+            keyValue.isNotBlank() && !isLicenseServerUrl(keyValue)
+        ) {
+            parseClearKeyPairsB64Url(keyValue)
+        } else {
+            emptyList()
+        }
+
+        val keyModeText = when {
+            keyValue.isBlank() ->
+                "Tiada nilai kunci"
+
+            isLicenseServerUrl(keyValue) ->
+                "URI pelayan lesen dikesan (alamat dirahsiakan)"
+
+            pairs.isNotEmpty() ->
+                "${pairs.size} pasangan ClearKey dalam format yang boleh dibaca"
+
+            else ->
+                "Format kunci tidak dapat dikenal pasti"
+        }
+
+        return buildString {
+
+            append("PENGESANAN DRM\n")
+
+            append("Jenis lesen: ")
+            append(channel.drmLicenseType.ifBlank { "Tidak dinyatakan" })
+
+            append("\nKehadiran maklumat kunci: ")
+            append(
+                if (channel.drmLicenseKeyPresent || keyValue.isNotBlank()) {
+                    "Dikesan"
+                } else {
+                    "Tidak dikesan"
+                }
+            )
+
+            append("\nMod kunci: ")
+            append(keyModeText)
+
+            append("\nNota: Pengesanan format tidak mengesahkan kesahihan lesen.")
+        }
+    }
+
+    // ---------------------------------------------------------
+    // MEDIA ITEM DAN DRM SESSION
+    // ---------------------------------------------------------
+
+    private fun buildMediaItemAndSessionManager(
+        url: String,
+        channel: M3uChannel,
+        headers: Map<String, String>
+    ): Pair<MediaItem, DrmSessionManager?> {
+
+        val keyValue = channel.drmLicenseKey.trim()
+
+        val clearKeyPairs = if (
+            keyValue.isNotBlank() && !isLicenseServerUrl(keyValue)
+        ) {
+            parseClearKeyPairsB64Url(keyValue)
+        } else {
+            emptyList()
+        }
+
+        val uuid = resolveDrmUuid(channel.drmLicenseType)
+            ?: if (clearKeyPairs.isNotEmpty()) C.CLEARKEY_UUID else null
+
+        if (uuid == null && keyValue.isBlank()) {
+            return MediaItem.fromUri(url) to null
+        }
+
+        if (uuid == C.CLEARKEY_UUID && clearKeyPairs.isNotEmpty()) {
+
+            val callback = LocalMediaDrmCallback(
+                buildClearKeyJsonFromB64Pairs(clearKeyPairs)
+            )
+
+            val sessionManager = DefaultDrmSessionManager.Builder()
+                .setPlayClearSamplesWithoutKeys(true)
+                .setMultiSession(true)
+                .setUuidAndExoMediaDrmProvider(
+                    C.CLEARKEY_UUID,
+                    FrameworkMediaDrm.DEFAULT_PROVIDER
+                )
+                .build(callback)
+
+            return MediaItem.fromUri(url) to sessionManager
+        }
+
+        val targetUuid = uuid ?: C.WIDEVINE_UUID
+
+        val drmBuilder = MediaItem.DrmConfiguration.Builder(targetUuid)
+            .setMultiSession(true)
+
+        if (isLicenseServerUrl(keyValue)) {
+
+            drmBuilder.setLicenseUri(keyValue)
+
+            if (headers.isNotEmpty()) {
+                drmBuilder.setLicenseRequestHeaders(headers)
+            }
+        }
+
+        val mediaItem = MediaItem.Builder()
+            .setUri(url)
+            .setDrmConfiguration(drmBuilder.build())
+            .build()
+
+        return mediaItem to null
+    }
+
+    // ---------------------------------------------------------
+    // PENGESANAN TREK
+    // ---------------------------------------------------------
+
+    private fun formatTrackInfo(tracks: Tracks): String {
+
+        var audioFound = false
+        var videoFound = false
+
+        val details = mutableListOf<String>()
+
+        for (group in tracks.groups) {
+
+            val typeName = when (group.type) {
+
+                C.TRACK_TYPE_AUDIO -> {
+                    audioFound = true
+                    "AUDIO"
+                }
+
+                C.TRACK_TYPE_VIDEO -> {
+                    videoFound = true
+                    "VIDEO"
+                }
+
+                C.TRACK_TYPE_TEXT -> "SARIKATA"
+
+                else -> "LAIN-LAIN"
+            }
+
+            for (i in 0 until group.length) {
+
+                val format = group.getTrackFormat(i)
+
+                val codec = format.codecs
+                    ?: format.sampleMimeType
+                    ?: "Tidak diketahui"
+
+                val selected = group.isTrackSelected(i)
+                val supported = group.isTrackSupported(i)
+
+                val info = buildString {
+
+                    append(typeName)
+                    append(": ")
+                    append(codec)
+                    append(" | ")
+                    append(if (selected) "DIPILIH" else "Tidak dipilih")
+                    append(" | ")
+                    append(if (supported) "DISOKONG" else "TIDAK DISOKONG")
+
+                    if (format.width > 0 && format.height > 0) {
+                        append(" | ")
+                        append(format.width)
+                        append("x")
+                        append(format.height)
+                    }
+
+                    if (format.channelCount > 0) {
+                        append(" | ")
+                        append(format.channelCount)
+                        append(" saluran audio")
                     }
                 }
+
+                details.add(info)
             }
         }
 
-        return cleanUrl
-    }
+        val summary = buildString {
 
-    fun parse(content: String): List<M3uChannel> {
-        val channels = mutableListOf<M3uChannel>()
-        var current: ChannelBuilder? = null
+            append("Pengesanan trek:\n")
 
-        fun saveCurrent() {
-            current?.build()?.let { channels.add(it) }
+            append("Video: ")
+            append(
+                if (videoFound) {
+                    "Dikesan"
+                } else {
+                    "Tiada trek video (Audio / MP3)"
+                }
+            )
+
+            append("\nAudio: ")
+            append(
+                if (audioFound) {
+                    "Dikesan"
+                } else {
+                    "TIADA TREK AUDIO"
+                }
+            )
         }
 
-        content.lineSequence().forEach { raw ->
-            val line = raw.trim()
-            if (line.isBlank()) return@forEach
+        return summary + "\n\n" +
+            if (details.isEmpty()) {
+                "Tiada maklumat trek diterima daripada sumber."
+            } else {
+                details.joinToString("\n")
+            }
+    }
 
-            when {
-                line.startsWith("#EXTINF", true) -> {
-                    saveCurrent()
+    // ---------------------------------------------------------
+    // PENGELASAN RALAT
+    // ---------------------------------------------------------
 
-                    val channel = ChannelBuilder()
-                    channel.name = line.substringAfter(",", "").trim()
-                    channel.category = Regex("""group-title="([^"]*)"""")
-                        .find(line)?.groupValues?.get(1)?.trim() ?: "Uncategorized"
-                    channel.logo = Regex("""tvg-logo="([^"]*)"""")
-                        .find(line)?.groupValues?.get(1)?.trim() ?: ""
-                    channel.tvgId = Regex("""tvg-id="([^"]*)"""")
-                        .find(line)?.groupValues?.get(1)?.trim() ?: ""
+    private fun classifyPlaybackError(
+        error: PlaybackException,
+        causes: List<String>
+    ): String {
 
-                    current = channel
-                }
+        val allText = (
+            error.errorCodeName + " " +
+                error.message.orEmpty() + " " +
+                causes.joinToString(" ")
+            ).uppercase()
 
-                line.startsWith("#EXTVLCOPT:", true) -> {
-                    val channel = current ?: return@forEach
-                    val option = line.substringAfter(":")
-                    val key = option.substringBefore("=").trim().lowercase()
-                    val value = option.substringAfter("=", "").trim()
+        return when {
 
-                    when (key) {
-                        "http-user-agent" -> channel.userAgent = value
-                        "http-referrer", "http-referer" -> channel.referer = value
-                        "http-header" -> {
-                            val sep = value.indexOf(":")
-                            if (sep > 0) {
-                                val hKey = value.substring(0, sep).trim()
-                                val hVal = value.substring(sep + 1).trim()
-                                if (hKey.isNotEmpty() && hVal.isNotEmpty()) {
-                                    channel.customHeaders[hKey] = hVal
-                                }
-                            }
-                        }
+            "NO_LICENSE" in allText ||
+                ("LICENSE" in allText && "DRM" in allText) -> {
+
+                "Ralat DRM: Lesen tidak diperoleh atau tidak diterima oleh sistem DRM. Semak konfigurasi lesen yang sah daripada penyedia kandungan."
+            }
+
+            "DRM" in allText -> {
+                "Ralat DRM: Sistem perlindungan kandungan gagal memproses strim."
+            }
+
+            "DECODER" in allText ||
+                "CODEC" in allText -> {
+
+                "Ralat codec: Peranti mungkin tidak menyokong format audio atau video ini."
+            }
+
+            causes.any {
+                it.contains("UnknownHostException") ||
+                    it.contains("ConnectException")
+            } -> {
+                "Ralat rangkaian: Pelayan tidak dapat dicapai. Semak sambungan internet atau alamat pelayan."
+            }
+
+            causes.any {
+                it.contains("SocketTimeoutException")
+            } -> {
+                "Ralat rangkaian: Sambungan mengambil masa terlalu lama dan tamat masa."
+            }
+
+            causes.any {
+                it.contains("SSLException")
+            } -> {
+                "Ralat keselamatan SSL/TLS: Sambungan selamat dengan pelayan gagal."
+            }
+
+            "TIMEOUT" in allText -> {
+                "Ralat rangkaian: Sambungan tamat masa."
+            }
+
+            "IO_" in allText || "NETWORK" in allText -> {
+                "Ralat I/O rangkaian: Data tidak dapat diterima daripada sumber."
+            }
+
+            else -> {
+                "Ralat ${error.errorCodeName}: Main balik gagal. Semak diagnostik."
+            }
+        }
+    }
+
+    // ---------------------------------------------------------
+    // PEMANTAU PEMAIN
+    // ---------------------------------------------------------
+
+    private val errorListener = object : Player.Listener {
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+
+            playbackStatus.value = when (playbackState) {
+
+                Player.STATE_IDLE -> "Pemain sedia"
+
+                Player.STATE_BUFFERING -> "Sedang memuatkan..."
+
+                Player.STATE_READY ->
+                    if (player?.isPlaying == true) {
+                        "Sedang dimainkan"
+                    } else {
+                        "Sedia dimainkan"
                     }
+
+                Player.STATE_ENDED -> "Main balik tamat"
+
+                else -> "Status tidak diketahui"
+            }
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+
+            if (isPlaying) {
+
+                playbackStatus.value = "Sedang dimainkan"
+                playbackError.value = ""
+
+            } else if (player?.playbackState == Player.STATE_READY) {
+
+                playbackStatus.value = "Dijeda"
+            }
+        }
+
+        override fun onTracksChanged(tracks: Tracks) {
+
+            baseTrackDiagnostic = formatTrackInfo(tracks)
+            refreshDiagnostics()
+        }
+
+        override fun onVideoSizeChanged(videoSize: VideoSize) {
+
+            if (videoSize.width > 0 && videoSize.height > 0) {
+
+                videoMetaDiagnostic =
+                    "Saiz video sebenar: ${videoSize.width} x ${videoSize.height}"
+
+                refreshDiagnostics()
+            }
+        }
+
+        override fun onRenderedFirstFrame() {
+
+            firstFrameRendered = true
+            refreshDiagnostics()
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+
+            var cause: Throwable? = error
+            var httpCode: Int? = null
+            var httpResource = ""
+
+            // Simpan nama kelas sahaja.
+            // Mesej asal tidak dipaparkan kerana mungkin mengandungi
+            // URL, token, cookie atau maklumat sensitif.
+            val causes = mutableListOf<String>()
+
+            while (cause != null) {
+
+                val causeName = cause.javaClass.simpleName
+
+                if (causeName.isNotBlank()) {
+                    causes.add(causeName)
                 }
 
-                line.startsWith("#KODIPROP:", true) -> {
-                    val channel = current ?: return@forEach
-                    val property = line.substringAfter(":").trim()
-                    val key = property.substringBefore("=").trim().lowercase()
-                    val value = property.substringAfter("=", "").trim()
+                if (cause is HttpDataSource.InvalidResponseCodeException) {
 
-                    when {
-                        key.endsWith("license_type") -> channel.drmLicenseType = value
-                        key.endsWith("license_key") -> channel.drmLicenseKey = value
-                        key.endsWith("drm_headers") || key.endsWith("license_headers") -> {
-                            channel.drmHeaders.putAll(parseHeaderString(value))
+                    httpCode = cause.responseCode
+
+                    httpResource = identifyHttpResource(
+                        cause.dataSpec.uri
+                    )
+                }
+
+                cause = cause.cause
+            }
+
+            val message = if (httpCode != null) {
+
+                "HTTP $httpCode: ${httpStatusDescription(httpCode)}"
+
+            } else {
+
+                classifyPlaybackError(error, causes)
+            }
+
+            playbackStatus.value = "Gagal memainkan"
+            playbackError.value = message
+
+            errorDetailDiagnostic = buildString {
+
+                append("DIAGNOSTIK RALAT\n")
+
+                append("Kod ralat pemain: ")
+                append(error.errorCodeName)
+
+                append("\n")
+                append(message)
+
+                if (httpCode != null) {
+
+                    append("\n\nMAKLUMAT HTTP")
+
+                    append("\nKod HTTP: ")
+                    append(httpCode)
+
+                    append("\nPeringkat sumber: ")
+                    append(httpResource)
+
+                    append("\nKategori: ")
+                    append(
+                        when (httpCode) {
+                            in 400..499 -> "Ralat permintaan atau akses"
+                            in 500..599 -> "Ralat pelayan"
+                            else -> "Respons HTTP lain"
                         }
-                        key.endsWith("stream_headers") -> {
-                            channel.customHeaders.putAll(parseHeaderString(value))
-                        }
+                    )
+                }
+
+                if (causes.isNotEmpty()) {
+
+                    append("\n\nKelas ralat teknikal:\n")
+                    append(causes.distinct().joinToString("\n"))
+                }
+
+                append("\n\nNota keselamatan: URL penuh, token, cookie dan nilai header tidak dipaparkan.")
+            }
+
+            refreshDiagnostics()
+
+            appContext?.let {
+
+                Toast.makeText(
+                    it,
+                    message,
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    // ---------------------------------------------------------
+    // HEADER
+    // ---------------------------------------------------------
+
+    private fun buildHeaders(
+        channel: M3uChannel,
+        pipeHeaders: Map<String, String>
+    ): Map<String, String> {
+
+        val headers = mutableMapOf<String, String>()
+
+        pipeHeaders.forEach { (key, value) ->
+
+            if (key.isNotBlank() && value.isNotBlank()) {
+                headers[key.trim()] = value.trim()
+            }
+        }
+
+        channel.customHeaders.forEach { (key, value) ->
+
+            if (key.isNotBlank() && value.isNotBlank()) {
+                headers[key.trim()] = value.trim()
+            }
+        }
+
+        if (channel.userAgent.isNotBlank()) {
+            headers["User-Agent"] = channel.userAgent.trim()
+        }
+
+        if (channel.referer.isNotBlank()) {
+            headers["Referer"] = channel.referer.trim()
+        }
+
+        return headers
+    }
+
+    private fun createHttpFactory(
+        headers: Map<String, String>
+    ): DefaultHttpDataSource.Factory {
+
+        val factory = DefaultHttpDataSource.Factory()
+            .setConnectTimeoutMs(15000)
+            .setReadTimeoutMs(20000)
+            .setAllowCrossProtocolRedirects(true)
+            .setDefaultRequestProperties(headers)
+
+        val ua = headers.entries.firstOrNull {
+            it.key.equals("User-Agent", ignoreCase = true)
+        }?.value
+
+        if (!ua.isNullOrBlank()) {
+            factory.setUserAgent(ua)
+        }
+
+        return factory
+    }
+
+    // ---------------------------------------------------------
+    // PEMAIN EXOPLAYER
+    // ---------------------------------------------------------
+
+    fun getPlayer(context: Context): ExoPlayer {
+
+        if (player == null) {
+
+            appContext = context.applicationContext
+
+            val factory = createHttpFactory(activeHeaders)
+            httpFactory = factory
+
+            val dataSourceFactory = DefaultDataSource.Factory(
+                appContext!!,
+                factory
+            )
+
+            val mediaSourceFactory = DefaultMediaSourceFactory(
+                dataSourceFactory
+            )
+
+            player = ExoPlayer.Builder(appContext!!)
+                .setMediaSourceFactory(mediaSourceFactory)
+                .build()
+                .apply {
+
+                    repeatMode = Player.REPEAT_MODE_OFF
+                    addListener(errorListener)
+                }
+        }
+
+        return player!!
+    }
+
+    // ---------------------------------------------------------
+    // MAIN SALURAN
+    // ---------------------------------------------------------
+
+    fun play(
+        context: Context,
+        channel: M3uChannel
+    ) {
+
+        try {
+
+            val (url, pipeHeaders) =
+                splitPipeUrlAndHeaders(channel.url)
+
+            if (
+                !url.startsWith("http://", true) &&
+                !url.startsWith("https://", true) &&
+                !url.startsWith("file://", true) &&
+                !url.startsWith("content://", true)
+            ) {
+
+                playbackStatus.value = "URI tidak sah"
+
+                playbackError.value =
+                    "URI mesti bermula dengan http://, https://, file:// atau content://"
+
+                return
+            }
+
+            playbackError.value = ""
+
+            videoMetaDiagnostic = ""
+            firstFrameRendered = false
+            errorDetailDiagnostic = ""
+
+            baseTrackDiagnostic =
+                "Sedang mengesan format audio/stream..."
+
+            activeDrmDiagnostic = buildDrmDiagnostic(channel)
+
+            refreshDiagnostics()
+
+            playbackStatus.value = "Sedang menyediakan..."
+
+            // Hentikan media terdahulu sebelum melepaskan sesi DRM.
+            try {
+                player?.stop()
+                player?.clearMediaItems()
+            } catch (_: Exception) {
+            }
+
+            releaseCurrentDrmSessionManager()
+
+            activeHeaders = buildHeaders(channel, pipeHeaders)
+
+            val factory = createHttpFactory(activeHeaders)
+            httpFactory = factory
+
+            val (mediaItem, customSessionManager) =
+                buildMediaItemAndSessionManager(
+                    url = url,
+                    channel = channel,
+                    headers = activeHeaders
+                )
+
+            activeDrmSessionManager = customSessionManager
+
+            val exoPlayer = getPlayer(context)
+
+            exoPlayer.stop()
+            exoPlayer.clearMediaItems()
+
+            val dataSourceFactory = DefaultDataSource.Factory(
+                context.applicationContext,
+                factory
+            )
+
+            val mediaSource = if (customSessionManager != null) {
+
+                DefaultMediaSourceFactory(dataSourceFactory)
+                    .setDrmSessionManagerProvider {
+                        customSessionManager
                     }
-                }
+                    .createMediaSource(mediaItem)
 
-                line.startsWith("http://", true) ||
-                line.startsWith("https://", true) -> {
-                    val channel = current ?: return@forEach
-                    channel.url = applyPipeHeadersToChannel(line, channel)
-                }
+            } else {
+
+                DefaultMediaSourceFactory(dataSourceFactory)
+                    .createMediaSource(mediaItem)
             }
+
+            exoPlayer.setMediaSource(mediaSource)
+            exoPlayer.prepare()
+            exoPlayer.play()
+
+        } catch (_: Exception) {
+
+            try {
+                player?.stop()
+                player?.clearMediaItems()
+            } catch (_: Exception) {
+            }
+
+            releaseCurrentDrmSessionManager()
+
+            val message =
+                "Pemain gagal menyediakan saluran. Semak URL, rangkaian dan konfigurasi akses yang dibenarkan."
+
+            playbackStatus.value = "Gagal memainkan"
+            playbackError.value = message
+
+            errorDetailDiagnostic = buildString {
+
+                append("DIAGNOSTIK RALAT\n")
+                append("Jenis ralat: Persediaan pemain gagal")
+
+                append("\n")
+                append("Mesej: Maklumat teknikal terperinci dirahsiakan untuk keselamatan.")
+            }
+
+            refreshDiagnostics()
+
+            Toast.makeText(
+                context,
+                message,
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    // ---------------------------------------------------------
+    // KAWALAN PEMAIN
+    // ---------------------------------------------------------
+
+    fun pause() {
+        player?.pause()
+    }
+
+    fun stop() {
+
+        try {
+            player?.stop()
+            player?.clearMediaItems()
+        } catch (_: Exception) {
         }
 
-        saveCurrent()
-        return channels
+        releaseCurrentDrmSessionManager()
+
+        activeDrmDiagnostic = ""
+        baseTrackDiagnostic = ""
+        videoMetaDiagnostic = ""
+        firstFrameRendered = false
+        errorDetailDiagnostic = ""
+
+        playbackStatus.value = "Pemain dihentikan"
+        playbackError.value = ""
+        playbackDiagnostics.value = "Pemain dihentikan."
     }
 
-    fun generate(channels: List<M3uChannel>): String {
-        val result = StringBuilder()
-        result.appendLine("#EXTM3U")
+    fun release() {
 
-        channels.forEach { channel ->
-            result.append("#EXTINF:-1")
-
-            if (channel.tvgId.isNotBlank()) {
-                result.append(""" tvg-id="${safe(channel.tvgId)}"""")
-            }
-            if (channel.logo.isNotBlank()) {
-                result.append(""" tvg-logo="${safe(channel.logo)}"""")
-            }
-            result.append(""" group-title="${safe(channel.category)}"""")
-            result.appendLine(",${safe(channel.name)}")
-
-            if (channel.userAgent.isNotBlank()) {
-                result.appendLine("#EXTVLCOPT:http-user-agent=${channel.userAgent.trim()}")
-            }
-            if (channel.referer.isNotBlank()) {
-                result.appendLine("#EXTVLCOPT:http-referrer=${channel.referer.trim()}")
-            }
-            channel.customHeaders.forEach { (k, v) ->
-                if (k.isNotBlank() && v.isNotBlank()) {
-                    result.appendLine("#EXTVLCOPT:http-header=${k.trim()}: ${v.trim()}")
-                }
-            }
-            if (channel.drmLicenseType.isNotBlank()) {
-                result.appendLine("#KODIPROP:inputstream.adaptive.license_type=${channel.drmLicenseType.trim()}")
-            }
-            if (channel.drmLicenseKey.isNotBlank()) {
-                result.appendLine("#KODIPROP:inputstream.adaptive.license_key=${channel.drmLicenseKey.trim()}")
-            }
-            if (channel.drmHeaders.isNotEmpty()) {
-                val serializedDrmHeaders = channel.drmHeaders
-                    .filter { (k, v) -> k.isNotBlank() && v.isNotBlank() }
-                    .entries
-                    .joinToString("|") { (k, v) -> "${k.trim()}:${v.trim()}" }
-                if (serializedDrmHeaders.isNotBlank()) {
-                    result.appendLine("#KODIPROP:inputstream.adaptive.drm_headers=$serializedDrmHeaders")
-                }
-            }
-
-            result.appendLine(channel.url.trim())
+        try {
+            player?.stop()
+            player?.clearMediaItems()
+            player?.removeListener(errorListener)
+            player?.release()
+        } catch (_: Exception) {
         }
 
-        return result.toString()
-    }
+        player = null
 
-    fun merge(playlists: List<List<M3uChannel>>): List<M3uChannel> {
-        return M3uMerger.merge(playlists)
-    }
+        releaseCurrentDrmSessionManager()
 
-    fun removeDuplicates(channels: List<M3uChannel>): List<M3uChannel> {
-        return channels.distinctBy { it.url.trim() }
-    }
+        httpFactory = null
+        appContext = null
+        activeHeaders = emptyMap()
 
-    private fun safe(value: String): String {
-        return value.replace("\"", "'")
+        activeDrmDiagnostic = ""
+        baseTrackDiagnostic = ""
+        videoMetaDiagnostic = ""
+        firstFrameRendered = false
+        errorDetailDiagnostic = ""
+
+        playbackStatus.value = "Pemain sedia"
+        playbackError.value = ""
+        playbackDiagnostics.value = "Belum ada maklumat trek."
     }
 }
