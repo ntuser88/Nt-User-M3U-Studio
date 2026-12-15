@@ -23,7 +23,11 @@ import androidx.media3.exoplayer.drm.FrameworkMediaDrm
 import androidx.media3.exoplayer.drm.LocalMediaDrmCallback
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import org.json.JSONObject
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.UUID
+import javax.net.ssl.SSLException
 
 @UnstableApi
 object M3uPlayer {
@@ -44,7 +48,10 @@ object M3uPlayer {
     val playbackError = mutableStateOf("")
     val playbackDiagnostics = mutableStateOf("Belum ada maklumat trek.")
 
-    // Membersihkan sesi DRM selepas media lama dihentikan.
+    // ---------------------------------------------------------
+    // PENGURUSAN DRM
+    // ---------------------------------------------------------
+
     private fun releaseCurrentDrmSessionManager() {
         try {
             activeDrmSessionManager?.release()
@@ -53,6 +60,10 @@ object M3uPlayer {
             activeDrmSessionManager = null
         }
     }
+
+    // ---------------------------------------------------------
+    // DIAGNOSTIK
+    // ---------------------------------------------------------
 
     private fun refreshDiagnostics() {
 
@@ -79,6 +90,125 @@ object M3uPlayer {
             playbackDiagnostics.value = parts.joinToString("\n\n")
         }
     }
+
+    private fun httpStatusDescription(code: Int): String {
+
+        return when (code) {
+
+            400 ->
+                "Permintaan tidak sah. Pelayan tidak dapat memproses permintaan."
+
+            401 ->
+                "Pengesahan diperlukan. Akses tidak disahkan oleh pelayan."
+
+            402 ->
+                "Akses memerlukan kebenaran atau pembayaran tertentu."
+
+            403 ->
+                "Akses ditolak oleh pelayan. Sebab khusus perlu disahkan dengan penyedia kandungan."
+
+            404 ->
+                "Sumber tidak ditemui. Alamat atau kandungan mungkin tidak tersedia."
+
+            405 ->
+                "Kaedah permintaan tidak dibenarkan oleh pelayan."
+
+            406 ->
+                "Format kandungan yang diminta tidak diterima oleh pelayan."
+
+            408 ->
+                "Permintaan tamat masa ketika menunggu pelayan."
+
+            409 ->
+                "Permintaan bercanggah dengan keadaan semasa sumber."
+
+            410 ->
+                "Sumber telah dikeluarkan atau tidak lagi tersedia."
+
+            412 ->
+                "Syarat permintaan tidak dipenuhi oleh pelayan."
+
+            413 ->
+                "Permintaan terlalu besar untuk diproses."
+
+            414 ->
+                "Alamat permintaan terlalu panjang."
+
+            415 ->
+                "Format media atau permintaan tidak disokong oleh pelayan."
+
+            416 ->
+                "Julat data yang diminta tidak tersedia."
+
+            422 ->
+                "Pelayan tidak dapat memproses kandungan permintaan."
+
+            423 ->
+                "Sumber sedang dikunci."
+
+            429 ->
+                "Terlalu banyak permintaan. Cuba semula kemudian."
+
+            500 ->
+                "Ralat dalaman pelayan."
+
+            501 ->
+                "Fungsi yang diminta tidak disokong oleh pelayan."
+
+            502 ->
+                "Gateway menerima respons yang tidak sah daripada pelayan lain."
+
+            503 ->
+                "Perkhidmatan sementara tidak tersedia."
+
+            504 ->
+                "Gateway tamat masa ketika menunggu pelayan."
+
+            else -> when (code) {
+
+                in 400..499 ->
+                    "Ralat permintaan atau akses. Pelayan menolak permintaan."
+
+                in 500..599 ->
+                    "Ralat pada pelayan atau perkhidmatan berkaitan."
+
+                else ->
+                    "Pelayan memberikan kod respons HTTP $code."
+            }
+        }
+    }
+
+    // Mengenal pasti jenis sumber tanpa memaparkan alamat URL.
+    private fun identifyHttpResource(uri: Uri?): String {
+
+        val path = uri?.lastPathSegment
+            ?.lowercase()
+            .orEmpty()
+
+        return when {
+
+            "license" in path ->
+                "Pelayan lesen DRM"
+
+            path.endsWith(".mpd") ->
+                "Manifest DASH"
+
+            path.endsWith(".m3u8") ->
+                "Playlist HLS"
+
+            path.endsWith(".m4s") ||
+                path.endsWith(".mp4") ||
+                path.endsWith(".ts") ->
+                "Segmen media"
+
+            else ->
+                "Sumber media atau lesen (jenis tidak dapat dipastikan)"
+        }
+    }
+
+    // ---------------------------------------------------------
+    // DRM
+    // ---------------------------------------------------------
 
     private fun resolveDrmUuid(licenseType: String): UUID? {
 
@@ -248,6 +378,10 @@ object M3uPlayer {
         return json.toByteArray(Charsets.UTF_8)
     }
 
+    // ---------------------------------------------------------
+    // URL DAN HEADER
+    // ---------------------------------------------------------
+
     private fun splitPipeUrlAndHeaders(
         rawUrl: String
     ): Pair<String, Map<String, String>> {
@@ -294,6 +428,10 @@ object M3uPlayer {
         return value.startsWith("http://", true) ||
             value.startsWith("https://", true)
     }
+
+    // ---------------------------------------------------------
+    // DIAGNOSTIK DRM
+    // ---------------------------------------------------------
 
     private fun buildDrmDiagnostic(channel: M3uChannel): String {
 
@@ -351,6 +489,10 @@ object M3uPlayer {
         }
     }
 
+    // ---------------------------------------------------------
+    // MEDIA ITEM DAN DRM SESSION
+    // ---------------------------------------------------------
+
     private fun buildMediaItemAndSessionManager(
         url: String,
         channel: M3uChannel,
@@ -374,8 +516,6 @@ object M3uPlayer {
             return MediaItem.fromUri(url) to null
         }
 
-        // Hanya gunakan ClearKey setempat jika maklumat lesen
-        // dibekalkan secara sah oleh penyedia kandungan.
         if (uuid == C.CLEARKEY_UUID && clearKeyPairs.isNotEmpty()) {
 
             val callback = LocalMediaDrmCallback(
@@ -415,6 +555,10 @@ object M3uPlayer {
 
         return mediaItem to null
     }
+
+    // ---------------------------------------------------------
+    // PENGESANAN TREK
+    // ---------------------------------------------------------
 
     private fun formatTrackInfo(tracks: Tracks): String {
 
@@ -512,6 +656,10 @@ object M3uPlayer {
             }
     }
 
+    // ---------------------------------------------------------
+    // PENGELASAN RALAT
+    // ---------------------------------------------------------
+
     private fun classifyPlaybackError(
         error: PlaybackException,
         causes: List<String>
@@ -541,8 +689,31 @@ object M3uPlayer {
                 "Ralat codec: Peranti mungkin tidak menyokong format audio atau video ini."
             }
 
-            "HTTP" in allText -> {
-                "Ralat rangkaian HTTP: Pelayan gagal memberikan kandungan."
+            causes.any {
+                it.contains("UnknownHostException") ||
+                    it.contains("ConnectException")
+            } -> {
+                "Ralat rangkaian: Pelayan tidak dapat dicapai. Semak sambungan internet atau alamat pelayan."
+            }
+
+            causes.any {
+                it.contains("SocketTimeoutException")
+            } -> {
+                "Ralat rangkaian: Sambungan mengambil masa terlalu lama dan tamat masa."
+            }
+
+            causes.any {
+                it.contains("SSLException")
+            } -> {
+                "Ralat keselamatan SSL/TLS: Sambungan selamat dengan pelayan gagal."
+            }
+
+            "TIMEOUT" in allText -> {
+                "Ralat rangkaian: Sambungan tamat masa."
+            }
+
+            "IO_" in allText || "NETWORK" in allText -> {
+                "Ralat I/O rangkaian: Data tidak dapat diterima daripada sumber."
             }
 
             else -> {
@@ -550,6 +721,10 @@ object M3uPlayer {
             }
         }
     }
+
+    // ---------------------------------------------------------
+    // PEMANTAU PEMAIN
+    // ---------------------------------------------------------
 
     private val errorListener = object : Player.Listener {
 
@@ -614,32 +789,28 @@ object M3uPlayer {
 
             var cause: Throwable? = error
             var httpCode: Int? = null
+            var httpResource = ""
 
+            // Simpan nama kelas sahaja.
+            // Mesej asal tidak dipaparkan kerana mungkin mengandungi
+            // URL, token, cookie atau maklumat sensitif.
             val causes = mutableListOf<String>()
 
             while (cause != null) {
 
                 val causeName = cause.javaClass.simpleName
-                val causeMessage = cause.message.orEmpty()
-
-                val safeMessage = causeMessage.replace(
-                    Regex("""https?://[^\s"'<>]+"""),
-                    "[URL dirahsiakan]"
-                )
 
                 if (causeName.isNotBlank()) {
-
-                    causes.add(
-                        if (safeMessage.isNotBlank()) {
-                            "$causeName: $safeMessage"
-                        } else {
-                            causeName
-                        }
-                    )
+                    causes.add(causeName)
                 }
 
                 if (cause is HttpDataSource.InvalidResponseCodeException) {
+
                     httpCode = cause.responseCode
+
+                    httpResource = identifyHttpResource(
+                        cause.dataSpec.uri
+                    )
                 }
 
                 cause = cause.cause
@@ -647,7 +818,7 @@ object M3uPlayer {
 
             val message = if (httpCode != null) {
 
-                "HTTP $httpCode: Pelayan menolak permintaan."
+                "HTTP $httpCode: ${httpStatusDescription(httpCode)}"
 
             } else {
 
@@ -661,17 +832,39 @@ object M3uPlayer {
 
                 append("DIAGNOSTIK RALAT\n")
 
-                append("Kod ralat: ")
+                append("Kod ralat pemain: ")
                 append(error.errorCodeName)
 
                 append("\n")
                 append(message)
 
+                if (httpCode != null) {
+
+                    append("\n\nMAKLUMAT HTTP")
+
+                    append("\nKod HTTP: ")
+                    append(httpCode)
+
+                    append("\nPeringkat sumber: ")
+                    append(httpResource)
+
+                    append("\nKategori: ")
+                    append(
+                        when (httpCode) {
+                            in 400..499 -> "Ralat permintaan atau akses"
+                            in 500..599 -> "Ralat pelayan"
+                            else -> "Respons HTTP lain"
+                        }
+                    )
+                }
+
                 if (causes.isNotEmpty()) {
 
-                    append("\n\nButiran teknikal:\n")
+                    append("\n\nKelas ralat teknikal:\n")
                     append(causes.distinct().joinToString("\n"))
                 }
+
+                append("\n\nNota keselamatan: URL penuh, token, cookie dan nilai header tidak dipaparkan.")
             }
 
             refreshDiagnostics()
@@ -686,6 +879,10 @@ object M3uPlayer {
             }
         }
     }
+
+    // ---------------------------------------------------------
+    // HEADER
+    // ---------------------------------------------------------
 
     private fun buildHeaders(
         channel: M3uChannel,
@@ -740,6 +937,10 @@ object M3uPlayer {
         return factory
     }
 
+    // ---------------------------------------------------------
+    // PEMAIN EXOPLAYER
+    // ---------------------------------------------------------
+
     fun getPlayer(context: Context): ExoPlayer {
 
         if (player == null) {
@@ -770,6 +971,10 @@ object M3uPlayer {
 
         return player!!
     }
+
+    // ---------------------------------------------------------
+    // MAIN SALURAN
+    // ---------------------------------------------------------
 
     fun play(
         context: Context,
@@ -862,7 +1067,7 @@ object M3uPlayer {
             exoPlayer.prepare()
             exoPlayer.play()
 
-        } catch (e: Exception) {
+        } catch (_: Exception) {
 
             try {
                 player?.stop()
@@ -881,8 +1086,7 @@ object M3uPlayer {
             errorDetailDiagnostic = buildString {
 
                 append("DIAGNOSTIK RALAT\n")
-                append("Jenis ralat: ")
-                append(e.javaClass.simpleName)
+                append("Jenis ralat: Persediaan pemain gagal")
 
                 append("\n")
                 append("Mesej: Maklumat teknikal terperinci dirahsiakan untuk keselamatan.")
@@ -897,6 +1101,10 @@ object M3uPlayer {
             ).show()
         }
     }
+
+    // ---------------------------------------------------------
+    // KAWALAN PEMAIN
+    // ---------------------------------------------------------
 
     fun pause() {
         player?.pause()
