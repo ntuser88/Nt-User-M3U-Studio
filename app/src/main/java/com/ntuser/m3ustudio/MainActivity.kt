@@ -1,3 +1,4 @@
+
 package com.ntuser.m3ustudio
 
 import android.os.Bundle
@@ -77,8 +78,9 @@ fun M3UStudioApp() {
         mutableStateOf<String?>(null)
     }
 
+    // PEMBETULAN STREAM STATUS
     var streamStatus by remember {
-        mutableStateOf>(emptyMap())
+        mutableStateOf<Map<String, String>>(emptyMap())
     }
 
     var checkingId by remember {
