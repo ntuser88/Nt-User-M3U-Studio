@@ -16,7 +16,16 @@ object M3uMerger {
             if (existing == null) {
                 mergedMap[key] = incoming
             } else {
+                val combinedHeaders = linkedMapOf<String, String>().apply {
+                    putAll(incoming.customHeaders)
+                    putAll(existing.customHeaders)
+                }
+
                 mergedMap[key] = existing.copy(
+                    name = existing.name.ifBlank { incoming.name },
+                    category = existing.category.ifBlank { incoming.category },
+                    logo = existing.logo.ifBlank { incoming.logo },
+                    tvgId = existing.tvgId.ifBlank { incoming.tvgId },
                     drmLicenseType = existing.drmLicenseType.ifBlank {
                         incoming.drmLicenseType
                     },
@@ -29,11 +38,7 @@ object M3uMerger {
                     referer = existing.referer.ifBlank {
                         incoming.referer
                     },
-                    customHeaders = if (existing.customHeaders.isEmpty()) {
-                        incoming.customHeaders
-                    } else {
-                        existing.customHeaders
-                    }
+                    customHeaders = combinedHeaders
                 )
             }
         }
@@ -44,18 +49,14 @@ object M3uMerger {
     fun mergeAndOrganize(
         playlists: List<List<M3uChannel>>
     ): List<M3uChannel> {
-
         val merged = merge(playlists)
-
         return M3uCategory.organize(merged)
     }
 
     fun countDuplicates(
         playlists: List<List<M3uChannel>>
     ): Int {
-
         val allChannels = playlists.flatten().filter { it.url.isNotBlank() }
-
         return allChannels.size -
             allChannels.distinctBy { it.url.trim() }.size
     }
