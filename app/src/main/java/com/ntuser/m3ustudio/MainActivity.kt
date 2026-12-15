@@ -8,7 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
@@ -552,10 +552,10 @@ ${M3uPlayer.playbackDiagnostics.value}
                             }
                         }
 
-                        items(
+                        itemsIndexed(
                             items = searchedChannels,
-                            key = { it.url }
-                        ) { channel ->
+                            key = { index, channel -> "${index}_${channel.url}_${channel.name}" }
+                        ) { _, channel ->
 
                             Card(
                                 modifier = Modifier.fillMaxWidth()
@@ -851,7 +851,10 @@ ${M3uPlayer.playbackDiagnostics.value}
                             }
                         }
 
-                        items(sortedChannels) { channel ->
+                        itemsIndexed(
+                            items = sortedChannels,
+                            key = { index, channel -> "${index}_${channel.url}_${channel.name}" }
+                        ) { _, channel ->
 
                             Card(
                                 modifier = Modifier.fillMaxWidth()
@@ -980,7 +983,10 @@ ${M3uPlayer.playbackDiagnostics.value}
                             }
                         }
 
-                        items(categories.keys.sorted()) { category ->
+                        itemsIndexed(
+                            items = categories.keys.sorted(),
+                            key = { index, category -> "${index}_$category" }
+                        ) { _, category ->
 
                             Card(
                                 modifier = Modifier.fillMaxWidth()
@@ -1116,6 +1122,8 @@ ${M3uPlayer.playbackDiagnostics.value}
             var name by remember { mutableStateOf("") }
             var url by remember { mutableStateOf("") }
             var category by remember { mutableStateOf("") }
+            var drmLicenseType by remember { mutableStateOf("") }
+            var drmLicenseKey by remember { mutableStateOf("") }
 
             AlertDialog(
                 onDismissRequest = {
@@ -1128,12 +1136,17 @@ ${M3uPlayer.playbackDiagnostics.value}
 
                 text = {
                     Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 450.dp)
+                            .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         OutlinedTextField(
                             value = name,
                             onValueChange = { name = it },
-                            label = { Text("Nama Saluran") }
+                            label = { Text("Nama Saluran") },
+                            modifier = Modifier.fillMaxWidth()
                         )
 
                         OutlinedTextField(
@@ -1142,13 +1155,37 @@ ${M3uPlayer.playbackDiagnostics.value}
                             label = { Text("URL Stream") },
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Uri
-                            )
+                            ),
+                            modifier = Modifier.fillMaxWidth()
                         )
 
                         OutlinedTextField(
                             value = category,
                             onValueChange = { category = it },
-                            label = { Text("Kategori") }
+                            label = { Text("Kategori") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        HorizontalDivider()
+
+                        Text(
+                            "Tetapan DRM (Pilihan)",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+
+                        OutlinedTextField(
+                            value = drmLicenseType,
+                            onValueChange = { drmLicenseType = it },
+                            label = { Text("Jenis Lesen DRM (cth: org.w3.clearkey)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        OutlinedTextField(
+                            value = drmLicenseKey,
+                            onValueChange = { drmLicenseKey = it },
+                            label = { Text("Kunci / URL Lesen DRM (kid:key atau URL)") },
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 },
@@ -1168,7 +1205,9 @@ ${M3uPlayer.playbackDiagnostics.value}
                                     url = url.trim(),
                                     category = category.trim().ifBlank {
                                         M3uCategory.detect(name)
-                                    }
+                                    },
+                                    drmLicenseType = drmLicenseType.trim(),
+                                    drmLicenseKey = drmLicenseKey.trim()
                                 )
 
                                 saveChannels(
