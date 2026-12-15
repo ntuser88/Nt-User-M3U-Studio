@@ -6,7 +6,10 @@ data class M3uChannel(
     val url: String,
     val category: String = "Uncategorized",
     val logo: String = "",
-    val tvgId: String = ""
+    val tvgId: String = "",
+    val userAgent: String = "",
+    val referer: String = "",
+    val customHeaders: Map<String, String> = emptyMap()
 )
 
 object M3uParser {
@@ -19,6 +22,8 @@ object M3uParser {
         var category = "Uncategorized"
         var logo = ""
         var tvgId = ""
+        var userAgent = ""
+        var referer = ""
 
         content.lineSequence().forEach { raw ->
 
@@ -26,7 +31,7 @@ object M3uParser {
 
             if (line.startsWith("#EXTINF", true)) {
 
-                name = line.substringAfterLast(",").trim()
+                name = line.substringAfter(",", "").trim()
 
                 category = Regex("""group-title="([^"]*)"""")
                     .find(line)?.groupValues?.get(1)
@@ -37,6 +42,20 @@ object M3uParser {
 
                 tvgId = Regex("""tvg-id="([^"]*)"""")
                     .find(line)?.groupValues?.get(1) ?: ""
+
+            } else if (line.startsWith("#EXTVLCOPT:", true)) {
+
+                val option = line.substringAfter(":")
+                val key = option.substringBefore("=")
+                    .trim()
+                    .lowercase()
+
+                val value = option.substringAfter("=", "").trim()
+
+                when (key) {
+                    "http-user-agent" -> userAgent = value
+                    "http-referrer", "http-referer" -> referer = value
+                }
 
             } else if (
                 line.startsWith("http://", true) ||
@@ -49,7 +68,9 @@ object M3uParser {
                         url = line,
                         category = category,
                         logo = logo,
-                        tvgId = tvgId
+                        tvgId = tvgId,
+                        userAgent = userAgent,
+                        referer = referer
                     )
                 )
 
@@ -57,6 +78,8 @@ object M3uParser {
                 category = "Uncategorized"
                 logo = ""
                 tvgId = ""
+                userAgent = ""
+                referer = ""
             }
         }
 
@@ -86,6 +109,18 @@ object M3uParser {
             )
 
             result.appendLine(",${channel.name}")
+
+            if (channel.userAgent.isNotBlank()) {
+                result.appendLine(
+                    "#EXTVLCOPT:http-user-agent=${channel.userAgent}"
+                )
+            }
+
+            if (channel.referer.isNotBlank()) {
+                result.appendLine(
+                    "#EXTVLCOPT:http-referrer=${channel.referer}"
+                )
+            }
 
             result.appendLine(channel.url)
         }
