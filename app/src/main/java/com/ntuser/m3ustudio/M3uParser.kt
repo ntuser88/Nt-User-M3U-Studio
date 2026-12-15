@@ -26,24 +26,50 @@ object M3uParser {
         var tvgId: String = "",
         var userAgent: String = "",
         var referer: String = "",
+        val customHeaders: MutableMap<String, String> = linkedMapOf(),
         var drmLicenseType: String = "",
         var drmLicenseKey: String = ""
     ) {
         fun build(): M3uChannel? {
-            if (url.isBlank()) return null
+            val cleanUrl = url.trim()
+            if (cleanUrl.isBlank()) return null
 
             return M3uChannel(
                 name = name.ifBlank { "Unknown Channel" },
-                url = url,
-                category = category,
-                logo = logo,
-                tvgId = tvgId,
-                userAgent = userAgent,
-                referer = referer,
-                drmLicenseType = drmLicenseType,
-                drmLicenseKey = drmLicenseKey
+                url = cleanUrl,
+                category = category.ifBlank { "Uncategorized" },
+                logo = logo.trim(),
+                tvgId = tvgId.trim(),
+                userAgent = userAgent.trim(),
+                referer = referer.trim(),
+                customHeaders = customHeaders.toMap(),
+                drmLicenseType = drmLicenseType.trim(),
+                drmLicenseKey = drmLicenseKey.trim()
             )
         }
+    }
+
+    private fun parseHeaderString(rawHeaders: String): Map<String, String> {
+        val result = linkedMapOf<String, String>()
+        // Menyokong format seperti "Key1=Val1&Key2=Val2" atau "Key1: Val1|Key2: Val2"
+        val entries = rawHeaders.split("|", "&", ";")
+        for (entry in entries) {
+            val trimmed = entry.trim()
+            if (trimmed.isEmpty()) continue
+            val sepIndex = when {
+                trimmed.contains(":") -> trimmed.indexOf(":")
+                trimmed.contains("=") -> trimmed.indexOf("=")
+                else -> -1
+            }
+            if (sepIndex > 0) {
+                val k = trimmed.substring(0, sepIndex).trim()
+                val v = trimmed.substring(sepIndex + 1).trim()
+                if (k.isNotEmpty() && v.isNotEmpty()) {
+                    result[k] = v
+                }
+            }
+        }
+        return result
     }
 
     fun parse(content: String): List<M3uChannel> {
@@ -65,11 +91,11 @@ object M3uParser {
                     val channel = ChannelBuilder()
                     channel.name = line.substringAfter(",", "").trim()
                     channel.category = Regex("""group-title="([^"]*)"""")
-                        .find(line)?.groupValues?.get(1) ?: "Uncategorized"
+                        .find(line)?.groupValues?.get(1)?.trim() ?: "Uncategorized"
                     channel.logo = Regex("""tvg-logo="([^"]*)"""")
-                        .find(line)?.groupValues?.get(1) ?: ""
+                        .find(line)?.groupValues?.get(1)?.trim() ?: ""
                     channel.tvgId = Regex("""tvg-id="([^"]*)"""")
-                        .find(line)?.groupValues?.get(1) ?: ""
+                        .find(line)?.groupValues?.get(1)?.trim() ?: ""
 
                     current = channel
                 }
@@ -83,6 +109,16 @@ object M3uParser {
                     when (key) {
                         "http-user-agent" -> channel.userAgent = value
                         "http-referrer", "http-referer" -> channel.referer = value
+                        "http-header" -> {
+                            val sep = value.indexOf(":")
+                            if (sep > 0) {
+                                val hKey = value.substring(0, sep).trim()
+                                val hVal = value.substring(sep + 1).trim()
+                                if (hKey.isNotEmpty() && hVal.isNotEmpty()) {
+                                    channel.customHeaders[hKey] = hVal
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -95,6 +131,9 @@ object M3uParser {
                     when {
                         key.endsWith("license_type") -> channel.drmLicenseType = value
                         key.endsWith("license_key") -> channel.drmLicenseKey = value
+                        key.endsWith("stream_headers") -> {
+                            channel.customHeaders.putAll(parseHeaderString(value))
+                        }
                     }
                 }
 
@@ -127,30 +166,35 @@ object M3uParser {
             result.appendLine(",${safe(channel.name)}")
 
             if (channel.userAgent.isNotBlank()) {
-                result.appendLine("#EXTVLCOPT:http-user-agent=${channel.userAgent}")
+                result.appendLine("#EXTVLCOPT:http-user-agent=${channel.userAgent.trim()}")
             }
             if (channel.referer.isNotBlank()) {
-                result.appendLine("#EXTVLCOPT:http-referrer=${channel.referer}")
+                result.appendLine("#EXTVLCOPT:http-referrer=${channel.referer.trim()}")
+            }
+            channel.customHeaders.forEach { (k, v) ->
+                if (k.isNotBlank() && v.isNotBlank()) {
+                    result.appendLine("#EXTVLCOPT:http-header=${k.trim()}: ${v.trim()}")
+                }
             }
             if (channel.drmLicenseType.isNotBlank()) {
-                result.appendLine("#KODIPROP:inputstream.adaptive.license_type=${channel.drmLicenseType}")
+                result.appendLine("#KODIPROP:inputstream.adaptive.license_type=${channel.drmLicenseType.trim()}")
             }
             if (channel.drmLicenseKey.isNotBlank()) {
-                result.appendLine("#KODIPROP:inputstream.adaptive.license_key=${channel.drmLicenseKey}")
+                result.appendLine("#KODIPROP:inputstream.adaptive.license_key=${channel.drmLicenseKey.trim()}")
             }
 
-            result.appendLine(channel.url)
+            result.appendLine(channel.url.trim())
         }
 
         return result.toString()
     }
 
     fun merge(playlists: List<List<M3uChannel>>): List<M3uChannel> {
-        return playlists.flatten().distinctBy { it.url }
+        return playlists.flatten().distinctBy { it.url.trim() }
     }
 
     fun removeDuplicates(channels: List<M3uChannel>): List<M3uChannel> {
-        return channels.distinctBy { it.url }
+        return channels.distinctBy { it.url.trim() }
     }
 
     private fun safe(value: String): String {
