@@ -6,12 +6,12 @@ import org.json.JSONObject
 object M3uParser {
 
     private val attributeRegexes = mapOf(
-        "tvg-id" to Regex("""(?:^|\\s)tvg-id\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s]+))""", RegexOption.IGNORE_CASE),
-        "tvg-logo" to Regex("""(?:^|\\s)tvg-logo\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s]+))""", RegexOption.IGNORE_CASE),
-        "group-title" to Regex("""(?:^|\\s)group-title\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s]+))""", RegexOption.IGNORE_CASE)
+        "tvg-id" to Regex("""(?:^|\s)tvg-id\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s]+))""", RegexOption.IGNORE_CASE),
+        "tvg-logo" to Regex("""(?:^|\s)tvg-logo\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s]+))""", RegexOption.IGNORE_CASE),
+        "group-title" to Regex("""(?:^|\s)group-title\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s]+))""", RegexOption.IGNORE_CASE)
     )
 
-    private val extHttpHeaderRegex = Regex("\\\"([^\\\"]+)\\\"\\s*:\\s*\\\"([^\\\"]*)\\\"")
+    private val extHttpHeaderRegex = Regex("\\\"([^\\\"]+)\\\"\s*:\s*\\\"([^\\\"]*)\\\"")
 
     fun parse(content: String): List<M3uChannel> {
         val channels = mutableListOf<M3uChannel>()
