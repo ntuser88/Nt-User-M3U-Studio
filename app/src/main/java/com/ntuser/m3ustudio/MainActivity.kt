@@ -1,11 +1,16 @@
 
 package com.ntuser.m3ustudio
 
-import android.os.Bundle
+import android.app.Activity
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import android.net.Uri
+import android.os.Bundle
 import android.provider.OpenableColumns
+import android.view.View
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -69,13 +74,12 @@ private val studioThemes = listOf(
 
 private fun studioColorScheme(theme: String): ColorScheme {
     return when (theme) {
-
         "Emerald Green" -> lightColorScheme(
             primary = Color(0xFF087F5B),
             onPrimary = Color.White,
             secondary = Color(0xFF20A779),
             background = Color(0xFFF1F8F4),
-            surface = Color(0xFFFFFFFF),
+            surface = Color.White,
             surfaceVariant = Color(0xFFE1F1E8),
             onBackground = Color(0xFF14251D),
             onSurface = Color(0xFF14251D),
@@ -245,10 +249,6 @@ private fun themePreviewColor(theme: String): Color {
     }
 }
 
-// =========================================================
-// SAMARKAN URL UNTUK LAPORAN DIAGNOSTIK
-// =========================================================
-
 private fun redactStreamUrl(rawUrl: String?): String {
     if (rawUrl.isNullOrBlank()) return "-"
 
@@ -273,10 +273,6 @@ private fun redactStreamUrl(rawUrl: String?): String {
     }
 }
 
-// =========================================================
-// PARSE HTTP HEADERS
-// =========================================================
-
 private fun parseHeaderText(text: String): Map<String, String> {
     return text.lines().mapNotNull { line ->
         val separator = line.indexOf(":")
@@ -291,13 +287,22 @@ private fun parseHeaderText(text: String): Map<String, String> {
     }.toMap()
 }
 
+private fun findActivity(context: android.content.Context): Activity? {
+    var current = context
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return current as? Activity
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun M3UStudioApp() {
-
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
+    val activity = remember(context) { findActivity(context) }
 
     val themePrefs = remember {
         context.getSharedPreferences(
@@ -313,13 +318,51 @@ fun M3UStudioApp() {
         )
     }
 
-    var selectedTab by rememberSaveable { mutableIntStateOf(1) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var isFullscreen by rememberSaveable { mutableStateOf(false) }
+    var previousOrientation by rememberSaveable {
+        mutableIntStateOf(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)
+    }
+    var previousSystemUi by rememberSaveable {
+        mutableIntStateOf(0)
+    }
 
     LaunchedEffect(selectedTheme) {
         themePrefs.edit()
             .putString("selected_theme", selectedTheme)
             .apply()
+    }
+
+    // Urus orientasi dan paparan immersive.
+    LaunchedEffect(isFullscreen) {
+        val window = activity?.window
+        val decor = window?.decorView
+
+        if (isFullscreen) {
+            previousOrientation = activity?.requestedOrientation
+                ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+
+            previousSystemUi = decor?.systemUiVisibility ?: 0
+
+            activity?.requestedOrientation =
+                ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+
+            decor?.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                )
+        } else {
+            activity?.requestedOrientation = previousOrientation
+            decor?.systemUiVisibility = previousSystemUi
+        }
+    }
+
+    BackHandler(enabled = isFullscreen) {
+        isFullscreen = false
     }
 
     var showAddDialog by remember { mutableStateOf(false) }
@@ -337,21 +380,28 @@ fun M3UStudioApp() {
         mutableStateOf(M3uStorage.loadPlaylists(context))
     }
 
+    var selectedPlaylistId by rememberSaveable {
+        mutableStateOf<String?>(null)
+    }
+
     var playlistToDelete by remember {
         mutableStateOf<M3uImportedPlaylist?>(null)
     }
 
+    var playlistToRename by remember {
+        mutableStateOf<M3uImportedPlaylist?>(null)
+    }
+
+    var playlistRenameName by remember { mutableStateOf("") }
+
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategoryFilter by remember { mutableStateOf("Semua") }
     var channelSearch by remember { mutableStateOf("") }
-    var categorySearch by remember { mutableStateOf("") }
-
     var sortMode by remember { mutableStateOf("A-Z") }
     var showSortMenu by remember { mutableStateOf(false) }
+
     var selectionMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
-
-    var expandedCategory by remember { mutableStateOf<String?>(null) }
 
     var streamStatus by remember {
         mutableStateOf<Map<String, String>>(emptyMap())
@@ -389,9 +439,7 @@ fun M3UStudioApp() {
             null
         )?.use { cursor ->
             if (cursor.moveToFirst()) {
-                val index = cursor.getColumnIndex(
-                    OpenableColumns.DISPLAY_NAME
-                )
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                 if (index >= 0) {
                     fileName = cursor.getString(index).orEmpty()
                 }
@@ -407,60 +455,70 @@ fun M3UStudioApp() {
         }.distinct().sortedBy { it.lowercase() }
     }
 
-    val filteredChannels = channels.filter { channel ->
+    val selectedPlaylist = importedPlaylists.firstOrNull {
+        it.id == selectedPlaylistId
+    }
+
+    val playlistBaseChannels = remember(channels, importedPlaylists, selectedPlaylistId) {
+        if (selectedPlaylistId == null) {
+            channels
+        } else {
+            val ids = selectedPlaylist?.channelIds.orEmpty()
+            channels.filter { it.id in ids }
+        }
+    }
+
+    val playlistCategoryNames = remember(playlistBaseChannels) {
+        listOf("Semua") + playlistBaseChannels.map {
+            it.category.ifBlank { "Uncategorized" }
+        }.distinct().sortedBy { it.lowercase() }
+    }
+
+    val playlistFilteredChannels = playlistBaseChannels.filter { channel ->
         val catName = channel.category.ifBlank { "Uncategorized" }
 
-        val matchCat =
-            selectedCategoryFilter == "Semua" ||
-                catName.equals(selectedCategoryFilter, ignoreCase = true)
+        val matchCat = selectedCategoryFilter == "Semua" ||
+            catName.equals(selectedCategoryFilter, ignoreCase = true)
 
-        val matchQuery =
-            searchQuery.isBlank() ||
-                channel.name.contains(searchQuery, ignoreCase = true) ||
-                catName.contains(searchQuery, ignoreCase = true) ||
-                channel.url.contains(searchQuery, ignoreCase = true)
+        val matchQuery = searchQuery.isBlank() ||
+            channel.name.contains(searchQuery, ignoreCase = true) ||
+            catName.contains(searchQuery, ignoreCase = true) ||
+            channel.url.contains(searchQuery, ignoreCase = true)
 
         matchCat && matchQuery
     }
 
     val sortedChannels = when (sortMode) {
-        "Z-A" -> filteredChannels.sortedByDescending { it.name.lowercase() }
+        "Z-A" -> playlistFilteredChannels.sortedByDescending {
+            it.name.lowercase()
+        }
 
-        "Kategori" -> filteredChannels.sortedWith(
+        "Kategori" -> playlistFilteredChannels.sortedWith(
             compareBy<M3uChannel> {
                 it.category.ifBlank { "Uncategorized" }.lowercase()
             }.thenBy { it.name.lowercase() }
         )
 
-        else -> filteredChannels.sortedBy { it.name.lowercase() }
+        else -> playlistFilteredChannels.sortedBy { it.name.lowercase() }
     }
+
+    val playerChannels = channels.filter { channel ->
+        val category = channel.category.ifBlank { "Uncategorized" }
+
+        val matchesCategory = selectedCategoryFilter == "Semua" ||
+            category.equals(selectedCategoryFilter, ignoreCase = true)
+
+        val matchesSearch = channelSearch.isBlank() ||
+            channel.name.contains(channelSearch, ignoreCase = true) ||
+            category.contains(channelSearch, ignoreCase = true) ||
+            channel.url.contains(channelSearch, ignoreCase = true)
+
+        matchesCategory && matchesSearch
+    }.sortedBy { it.name.lowercase() }
 
     val categoriesMap = channels.groupBy {
         it.category.ifBlank { "Uncategorized" }
     }
-
-    val filteredCategoryKeys = categoriesMap.keys
-        .filter {
-            categorySearch.isBlank() ||
-                it.contains(categorySearch, ignoreCase = true)
-        }
-        .sortedBy { it.lowercase() }
-
-    val searchedPlayChannels = channels.filter { channel ->
-        val category = channel.category.ifBlank { "Uncategorized" }
-
-        val matchesCategory =
-            selectedCategoryFilter == "Semua" ||
-                category.equals(selectedCategoryFilter, ignoreCase = true)
-
-        val matchesSearch =
-            channelSearch.isBlank() ||
-                channel.name.contains(channelSearch, ignoreCase = true) ||
-                category.contains(channelSearch, ignoreCase = true) ||
-                channel.url.contains(channelSearch, ignoreCase = true)
-
-        matchesCategory && matchesSearch
-    }.sortedBy { it.name.lowercase() }
 
     // =====================================================
     // IMPORT M3U
@@ -475,9 +533,7 @@ fun M3UStudioApp() {
                 val content = M3uFileManager.readFromUri(context, uri)
                 val imported = M3uParser.parse(content)
 
-                val merged = M3uMerger.merge(
-                    listOf(channels, imported)
-                )
+                val merged = M3uMerger.merge(listOf(channels, imported))
 
                 M3uStorage.registerImportedPlaylist(
                     context = context,
@@ -487,6 +543,8 @@ fun M3UStudioApp() {
                 )
 
                 importedPlaylists = M3uStorage.loadPlaylists(context)
+                selectedPlaylistId = importedPlaylists.lastOrNull()?.id
+                selectedCategoryFilter = "Semua"
                 saveChannels(merged)
 
                 Toast.makeText(
@@ -518,9 +576,7 @@ fun M3UStudioApp() {
                 val imported = M3uParser.parse(content)
                 val oldCount = channels.size
 
-                val merged = M3uMerger.merge(
-                    listOf(channels, imported)
-                )
+                val merged = M3uMerger.merge(listOf(channels, imported))
 
                 M3uStorage.registerImportedPlaylist(
                     context = context,
@@ -530,6 +586,8 @@ fun M3UStudioApp() {
                 )
 
                 importedPlaylists = M3uStorage.loadPlaylists(context)
+                selectedPlaylistId = importedPlaylists.lastOrNull()?.id
+                selectedCategoryFilter = "Semua"
                 saveChannels(merged)
 
                 Toast.makeText(
@@ -601,11 +659,7 @@ fun M3UStudioApp() {
     }
 
     fun checkAllStreams() {
-        if (
-            checkingId != null ||
-            isCheckingAll ||
-            channels.isEmpty()
-        ) return
+        if (checkingId != null || isCheckingAll || channels.isEmpty()) return
 
         scope.launch {
             isCheckingAll = true
@@ -679,198 +733,201 @@ fun M3UStudioApp() {
         }
     }
 
-    MaterialTheme(
-        colorScheme = studioColorScheme(selectedTheme)
-    ) {
+    MaterialTheme(colorScheme = studioColorScheme(selectedTheme)) {
         Scaffold(
             topBar = {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text(
-                                "M3U Studio",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                "${channels.size} saluran • ${categoriesMap.size} kategori",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    },
-                    actions = {
-                        if (selectedTab == 0) {
-                            IconButton(
-                                onClick = { showAddDialog = true }
-                            ) {
+                if (!isFullscreen) {
+                    TopAppBar(
+                        title = {
+                            Column {
                                 Text(
-                                    "+",
-                                    style = MaterialTheme.typography.headlineSmall
+                                    "M3U Studio",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    "${channels.size} saluran • ${categoriesMap.size} kategori",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
-                    }
-                )
+                    )
+                }
             },
-
             bottomBar = {
-                NavigationBar(tonalElevation = 0.dp) {
-                    NavigationBarItem(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        icon = { Text("≡") },
-                        label = { Text("Playlist") }
-                    )
+                if (!isFullscreen) {
+                    NavigationBar(tonalElevation = 0.dp) {
+                        NavigationBarItem(
+                            selected = selectedTab == 0,
+                            onClick = { selectedTab = 0 },
+                            icon = { Text("▶") },
+                            label = { Text("Player") }
+                        )
 
-                    NavigationBarItem(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        icon = { Text("▶") },
-                        label = { Text("Pemain") }
-                    )
+                        NavigationBarItem(
+                            selected = selectedTab == 1,
+                            onClick = { selectedTab = 1 },
+                            icon = { Text("≡") },
+                            label = { Text("Playlist") }
+                        )
 
-                    NavigationBarItem(
-                        selected = selectedTab == 2,
-                        onClick = { selectedTab = 2 },
-                        icon = { Text("◫") },
-                        label = { Text("Kategori") }
-                    )
-
-                    NavigationBarItem(
-                        selected = selectedTab == 3,
-                        onClick = { selectedTab = 3 },
-                        icon = { Text("⚙") },
-                        label = { Text("Tetapan") }
-                    )
+                        NavigationBarItem(
+                            selected = selectedTab == 2,
+                            onClick = { selectedTab = 2 },
+                            icon = { Text("⚙") },
+                            label = { Text("Settings") }
+                        )
+                    }
                 }
             }
         ) { padding ->
 
             // =================================================
-            // TAB PEMAIN
+            // TAB 1: PLAYER
             // =================================================
 
-            if (selectedTab == 1) {
+            if (selectedTab == 0) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(padding)
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(
-                            1.dp,
-                            MaterialTheme.colorScheme.outline
+                        .then(
+                            if (isFullscreen) Modifier
+                            else Modifier.padding(padding)
+                        )
+                        .padding(
+                            horizontal = if (isFullscreen) 0.dp else 12.dp,
+                            vertical = if (isFullscreen) 0.dp else 6.dp
                         ),
-                        modifier = Modifier.fillMaxWidth()
+                    verticalArrangement = Arrangement.spacedBy(
+                        if (isFullscreen) 0.dp else 8.dp
+                    )
+                ) {
+                    // SATU PlayerView untuk kedua-dua mod.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (isFullscreen) {
+                                    Modifier.weight(1f)
+                                } else {
+                                    Modifier.height(205.dp)
+                                }
+                            )
                     ) {
-                        Column(
-                            modifier = Modifier.padding(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
+                        AndroidView(
+                            factory = { playerContext ->
+                                PlayerView(playerContext).apply {
+                                    player = M3uPlayer.getPlayer(playerContext)
+                                    useController = true
+                                    setShowBuffering(
+                                        PlayerView.SHOW_BUFFERING_ALWAYS
+                                    )
+                                }
+                            },
+                            update = { playerView ->
+                                val currentPlayer = M3uPlayer.getPlayer(context)
+                                if (playerView.player !== currentPlayer) {
+                                    playerView.player = currentPlayer
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        )
 
-                            if (!isFullscreen) {
-                                AndroidView(
-                                    factory = { playerContext ->
-                                        PlayerView(playerContext).apply {
-                                            player = M3uPlayer.getPlayer(playerContext)
-                                            useController = true
-                                            setShowBuffering(
-                                                PlayerView.SHOW_BUFFERING_ALWAYS
+                        if (isFullscreen) {
+                            FilledTonalButton(
+                                onClick = { isFullscreen = false },
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(16.dp)
+                            ) {
+                                Text("✕ Tutup")
+                            }
+                        }
+                    }
+
+                    if (!isFullscreen) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.outline
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        playingChannel?.name
+                                            ?: "Tiada saluran dipilih",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+
+                                    Text(
+                                        M3uPlayer.playbackStatus.value,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    IconButton(onClick = { isFullscreen = true }) {
+                                        Text(
+                                            "⛶",
+                                            style = MaterialTheme.typography.headlineSmall,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+
+                                    IconButton(
+                                        onClick = {
+                                            showTrackDialog(
+                                                C.TRACK_TYPE_TEXT,
+                                                "Pilih Subtitle"
                                             )
                                         }
-                                    },
-                                    update = { playerView ->
-                                        val currentPlayer =
-                                            M3uPlayer.getPlayer(context)
+                                    ) {
+                                        Text(
+                                            "CC",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.secondary
+                                        )
+                                    }
 
-                                        if (playerView.player !== currentPlayer) {
-                                            playerView.player = currentPlayer
+                                    IconButton(
+                                        onClick = {
+                                            showTrackDialog(
+                                                C.TRACK_TYPE_AUDIO,
+                                                "Pilih Audio"
+                                            )
                                         }
-                                    },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(205.dp)
-                                )
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    playingChannel?.name
-                                        ?: "Tiada saluran dipilih",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-
-                                Text(
-                                    M3uPlayer.playbackStatus.value,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            // KAWALAN PLAYER - IKON SAHAJA
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                IconButton(
-                                    onClick = { isFullscreen = true }
-                                ) {
-                                    Text(
-                                        "⛶",
-                                        style = MaterialTheme.typography.headlineSmall,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-
-                                IconButton(
-                                    onClick = {
-                                        showTrackDialog(
-                                            C.TRACK_TYPE_TEXT,
-                                            "Pilih Subtitle"
+                                    ) {
+                                        Text(
+                                            "♫",
+                                            style = MaterialTheme.typography.headlineSmall,
+                                            color = MaterialTheme.colorScheme.primary
                                         )
                                     }
-                                ) {
-                                    Text(
-                                        "CC",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.secondary
-                                    )
                                 }
 
-                                IconButton(
-                                    onClick = {
-                                        showTrackDialog(
-                                            C.TRACK_TYPE_AUDIO,
-                                            "Pilih Audio"
-                                        )
-                                    }
-                                ) {
-                                    Text(
-                                        "♫",
-                                        style = MaterialTheme.typography.headlineSmall,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            }
-
-                            if (M3uPlayer.playbackError.value.isNotBlank()) {
-                                Column {
+                                if (M3uPlayer.playbackError.value.isNotBlank()) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -879,16 +936,11 @@ fun M3UStudioApp() {
                                         TextButton(
                                             onClick = {
                                                 showPlaybackError = !showPlaybackError
-                                            },
-                                            contentPadding = PaddingValues(
-                                                horizontal = 4.dp,
-                                                vertical = 0.dp
-                                            )
+                                            }
                                         ) {
                                             Text(
                                                 if (showPlaybackError) "Tutup Ralat"
-                                                else "Lihat Ralat",
-                                                style = MaterialTheme.typography.labelSmall
+                                                else "Lihat Ralat"
                                             )
                                         }
 
@@ -913,16 +965,9 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                         "Laporan disalin",
                                                         Toast.LENGTH_SHORT
                                                     ).show()
-                                                },
-                                                contentPadding = PaddingValues(
-                                                    horizontal = 4.dp,
-                                                    vertical = 0.dp
-                                                )
+                                                }
                                             ) {
-                                                Text(
-                                                    "Salin Log",
-                                                    style = MaterialTheme.typography.labelSmall
-                                                )
+                                                Text("Salin Log")
                                             }
                                         }
                                     }
@@ -948,226 +993,171 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 }
                             }
                         }
-                    }
 
-                    // KATEGORI PEMAIN
+                        Text(
+                            "Kategori Saluran",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
 
-                    Text(
-                        "Kategori Saluran",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        allCategoryNames.forEach { category ->
-                            FilterChip(
-                                selected = selectedCategoryFilter == category,
-                                onClick = {
-                                    selectedCategoryFilter = category
-                                },
-                                label = {
-                                    Text(
-                                        category,
-                                        maxLines = 1
-                                    )
-                                }
-                            )
-                        }
-                    }
-
-                    OutlinedTextField(
-                        value = channelSearch,
-                        onValueChange = { channelSearch = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        placeholder = {
-                            Text("Cari saluran untuk dimainkan...")
-                        },
-                        singleLine = true
-                    )
-
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        if (searchedPlayChannels.isEmpty()) {
-                            item {
-                                MinimalEmptyState(
-                                    if (channels.isEmpty()) {
-                                        "Belum ada saluran. Pergi ke tab Playlist untuk import M3U."
-                                    } else {
-                                        "Tiada saluran sepadan dengan carian atau kategori."
-                                    }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            allCategoryNames.forEach { category ->
+                                FilterChip(
+                                    selected = selectedCategoryFilter == category,
+                                    onClick = {
+                                        selectedCategoryFilter = category
+                                    },
+                                    label = { Text(category, maxLines = 1) }
                                 )
                             }
                         }
 
-                        items(
-                            items = searchedPlayChannels,
-                            key = { it.id }
-                        ) { channel ->
+                        OutlinedTextField(
+                            value = channelSearch,
+                            onValueChange = { channelSearch = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            placeholder = {
+                                Text("Cari saluran untuk dimainkan...")
+                            },
+                            singleLine = true
+                        )
 
-                            val isCurrent =
-                                playingChannel?.id == channel.id
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (playerChannels.isEmpty()) {
+                                item {
+                                    MinimalEmptyState(
+                                        if (channels.isEmpty()) {
+                                            "Belum ada saluran. Pergi ke tab Playlist untuk import M3U."
+                                        } else {
+                                            "Tiada saluran sepadan dengan carian atau kategori."
+                                        }
+                                    )
+                                }
+                            }
 
-                            val status = streamStatus[channel.id]
+                            items(playerChannels, key = { it.id }) { channel ->
+                                val isCurrent = playingChannel?.id == channel.id
+                                val status = streamStatus[channel.id]
 
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (isCurrent) {
-                                    MaterialTheme.colorScheme.surfaceVariant
-                                } else {
-                                    MaterialTheme.colorScheme.surface
-                                },
-                                border = BorderStroke(
-                                    if (isCurrent) 1.5.dp else 1.dp,
-                                    if (isCurrent) {
-                                        MaterialTheme.colorScheme.primary
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (isCurrent) {
+                                        MaterialTheme.colorScheme.surfaceVariant
                                     } else {
-                                        MaterialTheme.colorScheme.outline
-                                    }
-                                ),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(
-                                            horizontal = 8.dp,
-                                            vertical = 4.dp
-                                        ),
-                                    verticalAlignment = Alignment.CenterVertically
+                                        MaterialTheme.colorScheme.surface
+                                    },
+                                    border = BorderStroke(
+                                        if (isCurrent) 1.5.dp else 1.dp,
+                                        if (isCurrent) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.outline
+                                        }
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-
-                                    // TEKAN NAMA UNTUK MAIN
-
-                                    Column(
+                                    Row(
                                         modifier = Modifier
-                                            .weight(1f)
-                                            .clickable {
-                                                showPlaybackError = false
-                                                playingChannel = channel
-                                                M3uPlayer.play(context, channel)
-                                            }
-                                            .padding(
-                                                horizontal = 4.dp,
-                                                vertical = 6.dp
-                                            ),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            channel.name,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = if (isCurrent) {
-                                                FontWeight.Bold
-                                            } else {
-                                                FontWeight.Medium
-                                            },
-                                            color = if (isCurrent) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurface
-                                            },
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clickable {
+                                                    showPlaybackError = false
+                                                    playingChannel = channel
+                                                    M3uPlayer.play(context, channel)
+                                                }
+                                                .padding(
+                                                    horizontal = 4.dp,
+                                                    vertical = 6.dp
+                                                )
                                         ) {
                                             Text(
-                                                channel.category.ifBlank {
-                                                    "Uncategorized"
+                                                channel.name,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = if (isCurrent) {
+                                                    FontWeight.Bold
+                                                } else {
+                                                    FontWeight.Medium
                                                 },
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                color = if (isCurrent) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                },
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
 
-                                            if (status != null) {
-                                                StatusPill(status)
-                                            }
-
-                                            if (isCurrent) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
                                                 Text(
-                                                    "● MAIN",
+                                                    channel.category.ifBlank {
+                                                        "Uncategorized"
+                                                    },
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    fontWeight = FontWeight.Bold
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
+
+                                                if (status != null) StatusPill(status)
+
+                                                if (isCurrent) {
+                                                    Text(
+                                                        "● MAIN",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                }
                                             }
                                         }
-                                    }
 
-                                    // IKON SEMAK
+                                        IconButton(
+                                            onClick = { checkSingleStream(channel) },
+                                            enabled = checkingId == null && !isCheckingAll,
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            Text("✓", color = MaterialTheme.colorScheme.secondary)
+                                        }
 
-                                    IconButton(
-                                        onClick = {
-                                            checkSingleStream(channel)
-                                        },
-                                        enabled = checkingId == null && !isCheckingAll,
-                                        modifier = Modifier.size(36.dp)
-                                    ) {
-                                        Text(
-                                            if (checkingId == channel.id) "…" else "✓",
-                                            color = MaterialTheme.colorScheme.secondary,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
+                                        IconButton(
+                                            onClick = { editingChannel = channel },
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            Text("✎", color = MaterialTheme.colorScheme.primary)
+                                        }
 
-                                    // IKON EDIT
+                                        IconButton(
+                                            onClick = {
+                                                saveChannels(
+                                                    channels.filter { it.id != channel.id }
+                                                )
 
-                                    IconButton(
-                                        onClick = {
-                                            editingChannel = channel
-                                        },
-                                        modifier = Modifier.size(36.dp)
-                                    ) {
-                                        Text(
-                                            "✎",
-                                            color = MaterialTheme.colorScheme.primary,
-                                            style = MaterialTheme.typography.titleMedium
-                                        )
-                                    }
-
-                                    // IKON PADAM
-
-                                    IconButton(
-                                        onClick = {
-                                            saveChannels(
-                                                channels.filter {
-                                                    it.id != channel.id
+                                                if (playingChannel?.id == channel.id) {
+                                                    playingChannel = null
+                                                    M3uPlayer.stop()
                                                 }
-                                            )
-
-                                            if (playingChannel?.id == channel.id) {
-                                                playingChannel = null
-                                                M3uPlayer.stop()
-                                            }
-
-                                            Toast.makeText(
-                                                context,
-                                                "Saluran dipadam",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        },
-                                        modifier = Modifier.size(36.dp)
-                                    ) {
-                                        Text(
-                                            "⌫",
-                                            color = MaterialTheme.colorScheme.error,
-                                            style = MaterialTheme.typography.titleMedium
-                                        )
+                                            },
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            Text("⌫", color = MaterialTheme.colorScheme.error)
+                                        }
                                     }
                                 }
                             }
@@ -1177,17 +1167,83 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
             }
 
             // =================================================
-            // TAB PLAYLIST
+            // TAB 2: PLAYLIST + KATEGORI
             // =================================================
 
-            else if (selectedTab == 0) {
+            else if (selectedTab == 1) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding)
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    // BARIS 1: BUTANG UTAMA
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilledTonalButton(
+                            onClick = { showAddDialog = true }
+                        ) {
+                            Text("+ Tambah")
+                        }
+
+                        OutlinedButton(
+                            onClick = { importLauncher.launch(arrayOf("*/*")) }
+                        ) {
+                            Text("Import")
+                        }
+
+                        OutlinedButton(
+                            onClick = { mergeLauncher.launch(arrayOf("*/*")) }
+                        ) {
+                            Text("Merge")
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                exportLauncher.launch("Nt-User-Playlist.m3u")
+                            }
+                        ) {
+                            Text("Export")
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                saveChannels(M3uCategory.organize(channels))
+                                Toast.makeText(
+                                    context,
+                                    "Kategori dikemas kini",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        ) {
+                            Text("Auto Category")
+                        }
+
+                        OutlinedButton(
+                            onClick = { checkAllStreams() },
+                            enabled = !isCheckingAll &&
+                                checkingId == null &&
+                                channels.isNotEmpty()
+                        ) {
+                            Text(if (isCheckingAll) "Menyemak..." else "Check All")
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                selectionMode = !selectionMode
+                                selectedIds = emptySet()
+                            }
+                        ) {
+                            Text(if (selectionMode) "Batal" else "Select")
+                        }
+                    }
+
+                    // CARIAN DAN SUSUNAN
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1199,7 +1255,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp),
                             placeholder = {
-                                Text("Cari nama, kategori, URL...")
+                                Text("Cari nama atau URL...")
                             },
                             singleLine = true
                         )
@@ -1207,13 +1263,9 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                         Box {
                             OutlinedButton(
                                 onClick = { showSortMenu = true },
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(
-                                    horizontal = 12.dp,
-                                    vertical = 14.dp
-                                )
+                                contentPadding = PaddingValues(horizontal = 10.dp)
                             ) {
-                                Text(sortMode, maxLines = 1)
+                                Text(sortMode)
                             }
 
                             DropdownMenu(
@@ -1233,173 +1285,136 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                         }
                     }
 
+                    // BARIS 2: PILIH PLAYLIST
+                    Text(
+                        "Playlist (${importedPlaylists.size})",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        FilledTonalButton(
-                            onClick = { showAddDialog = true }
-                        ) { Text("+ Tambah") }
-
-                        OutlinedButton(
+                        FilterChip(
+                            selected = selectedPlaylistId == null,
                             onClick = {
-                                importLauncher.launch(arrayOf("*/*"))
-                            }
-                        ) { Text("Import") }
+                                selectedPlaylistId = null
+                                selectedCategoryFilter = "Semua"
+                            },
+                            label = { Text("Semua Playlist") }
+                        )
 
-                        OutlinedButton(
-                            onClick = {
-                                mergeLauncher.launch(arrayOf("*/*"))
-                            }
-                        ) { Text("Merge") }
-
-                        OutlinedButton(
-                            onClick = {
-                                exportLauncher.launch("Nt-User-Playlist.m3u")
-                            }
-                        ) { Text("Export") }
-
-                        OutlinedButton(
-                            onClick = {
-                                saveChannels(M3uCategory.organize(channels))
-                                Toast.makeText(
-                                    context,
-                                    "Kategori dikemas kini",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        ) { Text("Auto Kategori") }
-
-                        OutlinedButton(
-                            onClick = { checkAllStreams() },
-                            enabled = !isCheckingAll &&
-                                checkingId == null &&
-                                channels.isNotEmpty()
-                        ) {
-                            Text(
-                                if (isCheckingAll) "Menyemak..."
-                                else "Semak Semua"
+                        importedPlaylists.forEach { playlist ->
+                            FilterChip(
+                                selected = selectedPlaylistId == playlist.id,
+                                onClick = {
+                                    selectedPlaylistId = playlist.id
+                                    selectedCategoryFilter = "Semua"
+                                },
+                                label = {
+                                    Text(
+                                        "${playlist.name} (${playlist.channelCount})",
+                                        maxLines = 1
+                                    )
+                                }
                             )
                         }
-
-                        OutlinedButton(
-                            onClick = {
-                                selectionMode = !selectionMode
-                                selectedIds = emptySet()
-                            }
-                        ) {
-                            Text(if (selectionMode) "Batal" else "Pilih")
-                        }
                     }
 
-                    if (importedPlaylists.isNotEmpty()) {
+                    // TINDAKAN PLAYLIST TERPILIH
+                    if (selectedPlaylist != null) {
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(
-                                1.dp,
-                                MaterialTheme.colorScheme.outline
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    "Playlist Diimport (${importedPlaylists.size})",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-
-                                importedPlaylists.forEach { playlist ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .padding(end = 8.dp)
-                                        ) {
-                                            Text(
-                                                playlist.name,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = FontWeight.Medium,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-
-                                            Text(
-                                                "${playlist.channelCount} saluran",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-
-                                        TextButton(
-                                            onClick = {
-                                                playlistToDelete = playlist
-                                            }
-                                        ) {
-                                            Text(
-                                                "Padam",
-                                                color = MaterialTheme.colorScheme.error
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    if (allCategoryNames.size > 1) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            allCategoryNames.forEach { cat ->
-                                FilterChip(
-                                    selected = selectedCategoryFilter == cat,
-                                    onClick = {
-                                        selectedCategoryFilter = cat
-                                    },
-                                    label = { Text(cat, maxLines = 1) }
-                                )
-                            }
-                        }
-                    }
-
-                    if (selectionMode) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(10.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    selectedPlaylist.name,
+                                    modifier = Modifier.weight(1f),
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+
+                                TextButton(
+                                    onClick = {
+                                        playlistRenameName = selectedPlaylist.name
+                                        playlistToRename = selectedPlaylist
+                                    }
+                                ) {
+                                    Text("Edit Nama")
+                                }
+
+                                TextButton(
+                                    onClick = {
+                                        playlistToDelete = selectedPlaylist
+                                    }
+                                ) {
+                                    Text(
+                                        "Padam",
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // BARIS 3: KATEGORI
+                    if (playlistCategoryNames.size > 1) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            playlistCategoryNames.forEach { category ->
+                                FilterChip(
+                                    selected = selectedCategoryFilter == category,
+                                    onClick = {
+                                        selectedCategoryFilter = category
+                                    },
+                                    label = { Text(category, maxLines = 1) }
+                                )
+                            }
+                        }
+                    }
+
+                    // PILIHAN BERKUMPULAN
+                    if (selectionMode) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     "${selectedIds.size} dipilih",
-                                    style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Medium
                                 )
 
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
+                                Row {
                                     TextButton(
                                         onClick = {
                                             selectedIds =
-                                                if (selectedIds.size == sortedChannels.size) {
+                                                if (
+                                                    selectedIds.size == sortedChannels.size &&
+                                                    sortedChannels.isNotEmpty()
+                                                ) {
                                                     emptySet()
                                                 } else {
                                                     sortedChannels.map { it.id }.toSet()
@@ -1407,15 +1422,14 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         }
                                     ) {
                                         Text(
-                                            if (selectedIds.size == sortedChannels.size) {
-                                                "Nyahpilih"
-                                            } else {
-                                                "Semua"
-                                            }
+                                            if (
+                                                selectedIds.size == sortedChannels.size &&
+                                                sortedChannels.isNotEmpty()
+                                            ) "Nyahpilih" else "Pilih Semua"
                                         )
                                     }
 
-                                    Button(
+                                    TextButton(
                                         onClick = {
                                             if (selectedIds.isNotEmpty()) {
                                                 saveChannels(
@@ -1433,12 +1447,12 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                 ).show()
                                             }
                                         },
-                                        enabled = selectedIds.isNotEmpty(),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = MaterialTheme.colorScheme.error
-                                        )
+                                        enabled = selectedIds.isNotEmpty()
                                     ) {
-                                        Text("Padam")
+                                        Text(
+                                            "Padam",
+                                            color = MaterialTheme.colorScheme.error
+                                        )
                                     }
                                 }
                             }
@@ -1451,17 +1465,18 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
+                    // SENARAI SALURAN
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         if (sortedChannels.isEmpty()) {
                             item {
                                 MinimalEmptyState(
                                     if (channels.isEmpty()) {
-                                        "Belum ada saluran. Tekan Import atau + Tambah."
+                                        "Belum ada saluran. Tekan Import atau Tambah."
                                     } else {
                                         "Tiada saluran ditemui."
                                     }
@@ -1469,17 +1484,9 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                             }
                         }
 
-                        items(
-                            items = sortedChannels,
-                            key = { it.id }
-                        ) { channel ->
-                            val status = streamStatus[channel.id]
-                            val catDisplay = channel.category.ifBlank {
-                                "Uncategorized"
-                            }
-
+                        items(sortedChannels, key = { it.id }) { channel ->
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(9.dp),
                                 color = MaterialTheme.colorScheme.surface,
                                 border = BorderStroke(
                                     1.dp,
@@ -1487,282 +1494,105 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 ),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        if (selectionMode) {
-                                            Checkbox(
-                                                checked = channel.id in selectedIds,
-                                                onCheckedChange = { checked ->
-                                                    selectedIds =
-                                                        if (checked) {
-                                                            selectedIds + channel.id
-                                                        } else {
-                                                            selectedIds - channel.id
-                                                        }
-                                                },
-                                                modifier = Modifier
-                                                    .size(32.dp)
-                                                    .padding(end = 6.dp)
-                                            )
-                                        }
-
-                                        Text(
-                                            channel.name,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
-                                        )
-
-                                        if (status != null) {
-                                            StatusPill(status = status)
-                                        }
-                                    }
-
-                                    Text(
-                                        catDisplay,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-
-                                    Text(
-                                        channel.url,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.End,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        TextButton(
-                                            onClick = {
-                                                playingChannel = channel
-                                                M3uPlayer.play(context, channel)
-                                                selectedTab = 1
-                                            },
-                                            contentPadding = PaddingValues(
-                                                horizontal = 8.dp,
-                                                vertical = 2.dp
-                                            )
-                                        ) { Text("Play") }
-
-                                        TextButton(
-                                            onClick = {
-                                                checkSingleStream(channel)
-                                            },
-                                            enabled = checkingId == null &&
-                                                !isCheckingAll,
-                                            contentPadding = PaddingValues(
-                                                horizontal = 8.dp,
-                                                vertical = 2.dp
-                                            )
-                                        ) {
-                                            Text(
-                                                if (checkingId == channel.id) "..."
-                                                else "Semak"
-                                            )
-                                        }
-
-                                        TextButton(
-                                            onClick = {
-                                                editingChannel = channel
-                                            },
-                                            contentPadding = PaddingValues(
-                                                horizontal = 8.dp,
-                                                vertical = 2.dp
-                                            )
-                                        ) { Text("Edit") }
-
-                                        TextButton(
-                                            onClick = {
-                                                saveChannels(
-                                                    channels.filter {
-                                                        it.id != channel.id
+                                    if (selectionMode) {
+                                        Checkbox(
+                                            checked = channel.id in selectedIds,
+                                            onCheckedChange = { checked ->
+                                                selectedIds =
+                                                    if (checked) {
+                                                        selectedIds + channel.id
+                                                    } else {
+                                                        selectedIds - channel.id
                                                     }
-                                                )
-
-                                                if (playingChannel?.id == channel.id) {
-                                                    playingChannel = null
-                                                    M3uPlayer.stop()
-                                                }
-                                            },
-                                            contentPadding = PaddingValues(
-                                                horizontal = 8.dp,
-                                                vertical = 2.dp
-                                            )
-                                        ) {
-                                            Text(
-                                                "Padam",
-                                                color = MaterialTheme.colorScheme.error
-                                            )
-                                        }
+                                            }
+                                        )
                                     }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
 
-            // =================================================
-            // TAB KATEGORI
-            // =================================================
-
-            else if (selectedTab == 2) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(padding)
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            "${categoriesMap.size} Kategori",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-
-                        OutlinedButton(
-                            onClick = {
-                                saveChannels(M3uCategory.organize(channels))
-                                Toast.makeText(
-                                    context,
-                                    "Kategori dikemas kini",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        ) { Text("Auto Susun") }
-                    }
-
-                    OutlinedTextField(
-                        value = categorySearch,
-                        onValueChange = { categorySearch = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        placeholder = { Text("Cari kategori...") },
-                        singleLine = true
-                    )
-
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (filteredCategoryKeys.isEmpty()) {
-                            item {
-                                MinimalEmptyState("Tiada kategori ditemui.")
-                            }
-                        }
-
-                        items(filteredCategoryKeys) { category ->
-                            val itemsInCat = categoriesMap[category].orEmpty()
-                            val isExpanded = expandedCategory == category
-
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.outline
-                                ),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column {
-                                    Row(
+                                    Text(
+                                        channel.name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier
-                                            .fillMaxWidth()
+                                            .weight(1f)
                                             .clickable {
-                                                expandedCategory =
-                                                    if (isExpanded) null else category
+                                                playingChannel = channel
+                                                showPlaybackError = false
+                                                M3uPlayer.play(context, channel)
+                                                selectedTab = 0
                                             }
                                             .padding(
-                                                horizontal = 14.dp,
-                                                vertical = 12.dp
-                                            ),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                                horizontal = 4.dp,
+                                                vertical = 10.dp
+                                            )
+                                    )
+
+                                    IconButton(
+                                        onClick = {
+                                            playingChannel = channel
+                                            showPlaybackError = false
+                                            M3uPlayer.play(context, channel)
+                                            selectedTab = 0
+                                        },
+                                        modifier = Modifier.size(36.dp)
                                     ) {
                                         Text(
-                                            category,
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
-                                        )
-
-                                        Text(
-                                            "${itemsInCat.size}  ${if (isExpanded) "▲" else "▼"}",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            "▶",
+                                            color = MaterialTheme.colorScheme.primary
                                         )
                                     }
 
-                                    if (isExpanded) {
-                                        HorizontalDivider(
-                                            color = MaterialTheme.colorScheme.outline
+                                    IconButton(
+                                        onClick = { checkSingleStream(channel) },
+                                        enabled = checkingId == null && !isCheckingAll,
+                                        modifier = Modifier.size(36.dp)
+                                    ) {
+                                        Text(
+                                            if (checkingId == channel.id) "…" else "✓",
+                                            color = MaterialTheme.colorScheme.secondary
                                         )
+                                    }
 
-                                        itemsInCat.forEach { channel ->
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(
-                                                        horizontal = 14.dp,
-                                                        vertical = 8.dp
-                                                    ),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Column(
-                                                    modifier = Modifier
-                                                        .weight(1f)
-                                                        .padding(end = 8.dp)
-                                                ) {
-                                                    Text(
-                                                        channel.name,
-                                                        style = MaterialTheme.typography.bodyMedium,
-                                                        fontWeight = FontWeight.Medium,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
+                                    IconButton(
+                                        onClick = { editingChannel = channel },
+                                        modifier = Modifier.size(36.dp)
+                                    ) {
+                                        Text(
+                                            "✎",
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
 
-                                                    Text(
-                                                        channel.url,
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
+                                    IconButton(
+                                        onClick = {
+                                            saveChannels(
+                                                channels.filter { it.id != channel.id }
+                                            )
 
-                                                TextButton(
-                                                    onClick = {
-                                                        editingChannel = channel
-                                                    }
-                                                ) { Text("Edit") }
+                                            if (playingChannel?.id == channel.id) {
+                                                playingChannel = null
+                                                M3uPlayer.stop()
                                             }
-                                        }
+
+                                            Toast.makeText(
+                                                context,
+                                                "Saluran dipadam",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        },
+                                        modifier = Modifier.size(36.dp)
+                                    ) {
+                                        Text(
+                                            "⌫",
+                                            color = MaterialTheme.colorScheme.error
+                                        )
                                     }
                                 }
                             }
@@ -1772,7 +1602,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
             }
 
             // =================================================
-            // TAB TETAPAN
+            // TAB 3: SETTINGS
             // =================================================
 
             else {
@@ -1815,9 +1645,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    selectedTheme = theme
-                                }
+                                .clickable { selectedTheme = theme }
                         ) {
                             Row(
                                 modifier = Modifier
@@ -1832,9 +1660,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     modifier = Modifier.size(42.dp)
                                 ) {}
 
-                                Column(
-                                    modifier = Modifier.weight(1f)
-                                ) {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         theme,
                                         style = MaterialTheme.typography.titleMedium,
@@ -1905,56 +1731,59 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
         }
 
         // =====================================================
-        // DIALOG FULL SCREEN
+        // DIALOG RENAME PLAYLIST
         // =====================================================
 
-        if (isFullscreen) {
-            Dialog(
-                onDismissRequest = {
-                    isFullscreen = false
-                },
-                properties = DialogProperties(
-                    usePlatformDefaultWidth = false
-                )
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(0.dp)
-                ) {
-                    AndroidView(
-                        factory = { playerContext ->
-                            PlayerView(playerContext).apply {
-                                player = M3uPlayer.getPlayer(playerContext)
-                                useController = true
-                                setShowBuffering(
-                                    PlayerView.SHOW_BUFFERING_ALWAYS
-                                )
-                            }
-                        },
-                        update = { playerView ->
-                            val currentPlayer =
-                                M3uPlayer.getPlayer(context)
-
-                            if (playerView.player !== currentPlayer) {
-                                playerView.player = currentPlayer
-                            }
-                        },
-                        modifier = Modifier.fillMaxSize()
+        playlistToRename?.let { playlist ->
+            AlertDialog(
+                onDismissRequest = { playlistToRename = null },
+                title = { Text("Edit Nama Playlist") },
+                text = {
+                    OutlinedTextField(
+                        value = playlistRenameName,
+                        onValueChange = { playlistRenameName = it },
+                        label = { Text("Nama Playlist") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
-
-                    FilledTonalButton(
+                },
+                confirmButton = {
+                    TextButton(
                         onClick = {
-                            isFullscreen = false
-                        },
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(16.dp)
+                            val success = M3uStorage.renamePlaylist(
+                                context = context,
+                                playlistId = playlist.id,
+                                newName = playlistRenameName
+                            )
+
+                            if (success) {
+                                importedPlaylists = M3uStorage.loadPlaylists(context)
+                                Toast.makeText(
+                                    context,
+                                    "Nama playlist berjaya dikemas kini",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                playlistToRename = null
+                            } else {
+                                Toast.makeText(
+                                    context,
+                                    "Nama playlist tidak sah",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
                     ) {
-                        Text("✕ Tutup")
+                        Text("Simpan")
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { playlistToRename = null }
+                    ) {
+                        Text("Batal")
                     }
                 }
-            }
+            )
         }
 
         // =====================================================
@@ -1963,9 +1792,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
 
         playlistToDelete?.let { playlist ->
             AlertDialog(
-                onDismissRequest = {
-                    playlistToDelete = null
-                },
+                onDismissRequest = { playlistToDelete = null },
                 title = { Text("Padam Playlist?") },
                 text = {
                     Text(
@@ -1985,6 +1812,12 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
 
                             saveChannels(updatedChannels)
                             importedPlaylists = M3uStorage.loadPlaylists(context)
+
+                            if (selectedPlaylistId == playlist.id) {
+                                selectedPlaylistId = null
+                                selectedCategoryFilter = "Semua"
+                            }
+
                             playlistToDelete = null
 
                             Toast.makeText(
@@ -2003,7 +1836,9 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                 dismissButton = {
                     TextButton(
                         onClick = { playlistToDelete = null }
-                    ) { Text("Batal") }
+                    ) {
+                        Text("Batal")
+                    }
                 }
             )
         }
@@ -2018,9 +1853,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
             var category by remember { mutableStateOf("") }
 
             AlertDialog(
-                onDismissRequest = {
-                    showAddDialog = false
-                },
+                onDismissRequest = { showAddDialog = false },
                 title = { Text("Tambah Saluran") },
                 text = {
                     Column(
@@ -2097,12 +1930,14 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 ).show()
                             }
                         }
-                    ) { Text("Simpan") }
+                    ) {
+                        Text("Simpan")
+                    }
                 },
                 dismissButton = {
-                    TextButton(
-                        onClick = { showAddDialog = false }
-                    ) { Text("Batal") }
+                    TextButton(onClick = { showAddDialog = false }) {
+                        Text("Batal")
+                    }
                 }
             )
         }
@@ -2144,9 +1979,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                 }
 
                 AlertDialog(
-                    onDismissRequest = {
-                        editingChannel = null
-                    },
+                    onDismissRequest = { editingChannel = null },
                     title = { Text("Edit Saluran") },
                     text = {
                         Column(
@@ -2342,12 +2175,14 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     ).show()
                                 }
                             }
-                        ) { Text("Simpan") }
+                        ) {
+                            Text("Simpan")
+                        }
                     },
                     dismissButton = {
-                        TextButton(
-                            onClick = { editingChannel = null }
-                        ) { Text("Batal") }
+                        TextButton(onClick = { editingChannel = null }) {
+                            Text("Batal")
+                        }
                     }
                 )
             }
