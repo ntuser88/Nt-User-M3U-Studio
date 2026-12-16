@@ -2045,7 +2045,8 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     if (showDeadList) {
                                         DeadChannelsPanel(
                                             channels = deadChannels,
-                                            onDelete = { channel -> deleteChannelsKeepingNavigation(setOf(channel.id)) }
+                                            onDelete = { channel -> deleteChannelsKeepingNavigation(setOf(channel.id)) },
+                                            onDeleteAll = { deleteChannelsKeepingNavigation(deadChannels.map { it.id }.toSet()) }
                                         )
                                     }
 
@@ -2405,7 +2406,8 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                             if (showDeadList) {
                                 DeadChannelsPanel(
                                     channels = deadChannels,
-                                    onDelete = { channel -> deleteChannelsKeepingNavigation(setOf(channel.id)) }
+                                    onDelete = { channel -> deleteChannelsKeepingNavigation(setOf(channel.id)) },
+                                    onDeleteAll = { deleteChannelsKeepingNavigation(deadChannels.map { it.id }.toSet()) }
                                 )
                             }
                             Text(
@@ -3310,8 +3312,32 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
 @Composable
 private fun DeadChannelsPanel(
     channels: List<M3uChannel>,
-    onDelete: (M3uChannel) -> Unit
+    onDelete: (M3uChannel) -> Unit,
+    onDeleteAll: () -> Unit
 ) {
+    var showDeleteAllConfirmation by remember { mutableStateOf(false) }
+
+    if (showDeleteAllConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDeleteAllConfirmation = false },
+            title = { Text("Padam semua saluran DEAD?") },
+            text = { Text("Sebanyak ${channels.size} saluran DEAD akan dipadam daripada playlist. Tindakan ini tidak boleh dibatalkan.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteAllConfirmation = false
+                    onDeleteAll()
+                }) {
+                    Text("Padam Semua", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteAllConfirmation = false }) {
+                    Text("Batal")
+                }
+            }
+        )
+    }
+
     Surface(
         shape = RoundedCornerShape(9.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -3319,12 +3345,26 @@ private fun DeadChannelsPanel(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(6.dp)) {
-            Text(
-                "Saluran tidak aktif (${channels.size})",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.error
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Saluran tidak aktif (${channels.size})",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.error
+                )
+                if (channels.isNotEmpty()) {
+                    TextButton(
+                        onClick = { showDeleteAllConfirmation = true },
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text("Padam Semua", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
             if (channels.isEmpty()) {
                 Text(
                     "Tiada saluran DEAD.",
