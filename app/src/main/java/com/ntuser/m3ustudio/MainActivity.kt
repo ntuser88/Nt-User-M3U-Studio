@@ -2049,6 +2049,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     if (showDeadList) {
                                         DeadChannelsPanel(
                                             channels = deadChannels,
+                                            onMarkLive = { channel -> updateStreamStatus(channel.id, "LIVE") },
                                             onDelete = { channel -> deleteChannelsKeepingNavigation(setOf(channel.id)) },
                                             onDeleteAll = { deleteChannelsKeepingNavigation(deadChannels.map { it.id }.toSet()) }
                                         )
@@ -2410,6 +2411,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                             if (showDeadList) {
                                 DeadChannelsPanel(
                                     channels = deadChannels,
+                                    onMarkLive = { channel -> updateStreamStatus(channel.id, "LIVE") },
                                     onDelete = { channel -> deleteChannelsKeepingNavigation(setOf(channel.id)) },
                                     onDeleteAll = { deleteChannelsKeepingNavigation(deadChannels.map { it.id }.toSet()) }
                                 )
@@ -3316,6 +3318,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
 @Composable
 private fun DeadChannelsPanel(
     channels: List<M3uChannel>,
+    onMarkLive: (M3uChannel) -> Unit,
     onDelete: (M3uChannel) -> Unit,
     onDeleteAll: () -> Unit
 ) {
@@ -3394,6 +3397,13 @@ private fun DeadChannelsPanel(
                                 overflow = TextOverflow.Ellipsis
                             )
                             StatusPill("DEAD")
+                            TextButton(
+                                onClick = { onMarkLive(channel) },
+                                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
+                            ) {
+                                Text("LIVE", color = MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.labelSmall)
+                            }
                             IconButton(
                                 onClick = { onDelete(channel) },
                                 modifier = Modifier.size(34.dp)
