@@ -28,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -1068,21 +1069,49 @@ fun M3UStudioApp() {
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FilledTonalButton(
-                        onClick = {
-                            playerControlsActivity++
-                            showTrackDialog(C.TRACK_TYPE_TEXT, "Pilih Subtitle")
-                        },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                    ) { Text("CC") }
+                    Box {
+                        FilledTonalButton(
+                            onClick = {
+                                playerControlsActivity++
+                                showTrackDialog(C.TRACK_TYPE_TEXT, "CC")
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) { Text("CC") }
 
-                    FilledTonalButton(
-                        onClick = {
-                            playerControlsActivity++
-                            showTrackDialog(C.TRACK_TYPE_AUDIO, "Pilih Audio")
-                        },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                    ) { Text("🔊") }
+                        DropdownMenu(
+                            expanded = showTrackDialog && trackDialogType == C.TRACK_TYPE_TEXT,
+                            onDismissRequest = { showTrackDialog = false },
+                            modifier = Modifier.widthIn(min = 110.dp, max = 190.dp)
+                        ) {
+                            TrackSelectionOverlayContent(
+                                trackType = C.TRACK_TYPE_TEXT,
+                                title = "Subtitle",
+                                onDismiss = { showTrackDialog = false }
+                            )
+                        }
+                    }
+
+                    Box {
+                        FilledTonalButton(
+                            onClick = {
+                                playerControlsActivity++
+                                showTrackDialog(C.TRACK_TYPE_AUDIO, "Audio")
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) { Text("🔊") }
+
+                        DropdownMenu(
+                            expanded = showTrackDialog && trackDialogType == C.TRACK_TYPE_AUDIO,
+                            onDismissRequest = { showTrackDialog = false },
+                            modifier = Modifier.widthIn(min = 110.dp, max = 190.dp)
+                        ) {
+                            TrackSelectionOverlayContent(
+                                trackType = C.TRACK_TYPE_AUDIO,
+                                title = "Audio",
+                                onDismiss = { showTrackDialog = false }
+                            )
+                        }
+                    }
 
                     FilledTonalButton(
                         onClick = {
@@ -1597,7 +1626,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                             ) {
                                 Column(
                                     modifier = Modifier.padding(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -1606,7 +1635,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     ) {
                                         Text(
                                             playingChannel?.name ?: "Tiada saluran dipilih",
-                                            style = MaterialTheme.typography.titleSmall,
+                                            style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.Medium,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
@@ -3144,13 +3173,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
         )
     }
 
-    if (showTrackDialog) {
-        TrackSelectionOverlayDialog(
-            trackType = trackDialogType,
-            title = trackDialogTitle,
-            onDismiss = { showTrackDialog = false }
-        )
-    }
     }
 
 }
@@ -3420,7 +3442,7 @@ private fun CategoryOrderDialog(
 }
 
 @Composable
-private fun TrackSelectionOverlayDialog(
+private fun TrackSelectionOverlayContent(
     trackType: Int,
     title: String,
     onDismiss: () -> Unit
@@ -3431,26 +3453,18 @@ private fun TrackSelectionOverlayDialog(
         it.type == trackType && it.isSupported
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            dismissOnBackPress = true,
-            dismissOnClickOutside = true,
-            usePlatformDefaultWidth = false
-        )
-    ) {
         Surface(
-            modifier = Modifier.widthIn(min = 150.dp, max = 300.dp)
-                .heightIn(max = 360.dp),
-            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.widthIn(min = 110.dp, max = 190.dp)
+                .heightIn(max = 260.dp),
+            shape = RoundedCornerShape(10.dp),
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.68f),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
             tonalElevation = 0.dp,
             shadowElevation = 8.dp
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
                     title,
@@ -3479,7 +3493,7 @@ private fun TrackSelectionOverlayDialog(
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text("Subtitle dimatikan", modifier = Modifier.weight(1f),
@@ -3516,13 +3530,14 @@ private fun TrackSelectionOverlayDialog(
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
                                         label,
                                         modifier = Modifier.weight(1f),
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        style = MaterialTheme.typography.bodySmall
                                     )
                                     if (selected) {
                                         Text("✓", color = MaterialTheme.colorScheme.primary,
@@ -3533,11 +3548,6 @@ private fun TrackSelectionOverlayDialog(
                         }
                     }
                 }
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.align(Alignment.End)
-                ) { Text("Tutup") }
             }
         }
-    }
 }
