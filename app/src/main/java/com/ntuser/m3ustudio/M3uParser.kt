@@ -11,7 +11,7 @@ object M3uParser {
         "group-title" to Regex("""(?:^|\s)group-title\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s]+))""", RegexOption.IGNORE_CASE)
     )
 
-    private val extHttpHeaderRegex = Regex(""" "([^"]+)\s*:\s*"([^"]*)" """.trim())
+    private val extHttpHeaderRegex = Regex(""" "([^"]+)"\s*:\s*"([^"]*)" """.trim())
 
     fun parse(content: String): List<M3uChannel> {
         val channels = mutableListOf<M3uChannel>()
