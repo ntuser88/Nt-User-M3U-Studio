@@ -855,7 +855,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 .padding(horizontal = 10.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            // PANEL KIRI: KATEGORI + CARIAN + SENARAI BERKAD (GAYA POTRET)
+                            // PANEL KIRI: KATEGORI + CARIAN + SENARAI BERKAD
                             Column(
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
                                 verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -1011,7 +1011,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 }
                             }
 
-                            // PANEL KANAN: VIDEO 50% + KAD INFO SALURAN BERGAYA POTRET
+                            // PANEL KANAN: VIDEO 50% + KAD INFO SALURAN
                             Column(
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -1523,7 +1523,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 }
                             }
 
-                            // SENARAI SALURAN PLAYLIST BERKAD (SAMA DENGAN POTRET)
+                            // SENARAI SALURAN PLAYLIST BERKAD
                             Column(
                                 modifier = Modifier.weight(1.15f).fillMaxHeight(),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -2042,13 +2042,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         playlistCount = importedPlaylists.size
                                     )
                                 }
-                                item {
-                                    Text(
-                                        "Ciri tambahan seperti Cloud Backup dan EPG akan dibangunkan dalam kemas kini seterusnya.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
                             }
                         }
                     }
@@ -2084,13 +2077,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                             AppInfoCard(
                                 channelCount = channels.size,
                                 playlistCount = importedPlaylists.size
-                            )
-                        }
-                        item {
-                            Text(
-                                "Ciri tambahan seperti Cloud Backup dan EPG akan dibangunkan dalam kemas kini seterusnya.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
