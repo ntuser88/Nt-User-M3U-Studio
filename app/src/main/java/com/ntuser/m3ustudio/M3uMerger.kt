@@ -14,12 +14,12 @@ object M3uMerger {
         val mergedMap = linkedMapOf<String, M3uChannel>()
 
         playlists.forEach { playlist ->
-            playlist.forEach { incoming ->
+            playlist.forEach channelLoop@ { incoming ->
 
             val key = incoming.url.trim()
 
             // Abaikan URL kosong
-            if (key.isEmpty()) return@forEach
+            if (key.isEmpty()) return@channelLoop
 
             val existing = mergedMap[key]
 
