@@ -272,6 +272,18 @@ fun M3UStudioApp() {
         )
     }
 
+    val categoryPrefs = remember {
+        context.getSharedPreferences("m3u_studio_category_order", Context.MODE_PRIVATE)
+    }
+    var categoryOrderMode by remember {
+        mutableStateOf(categoryPrefs.getString("order_mode", "A-Z") ?: "A-Z")
+    }
+    var manualCategoryOrder by remember {
+        mutableStateOf(categoryPrefs.getString("manual_order", "").orEmpty()
+            .split("\n").filter { it.isNotBlank() })
+    }
+    var showCategoryOrderDialog by remember { mutableStateOf(false) }
+
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var isFullscreen by rememberSaveable { mutableStateOf(false) }
     var previousOrientation by rememberSaveable {
@@ -595,11 +607,18 @@ fun M3UStudioApp() {
         }
     }
 
-    val allCategoryNames = remember(channels) {
-        listOf("Semua") + channels.map {
-            it.category.ifBlank { "Uncategorized" }
-        }.distinct().sortedBy { it.lowercase() }
+    val availableCategoryNames = remember(channels) {
+        channels.map { it.category.ifBlank { "Uncategorized" } }
+            .distinct().sortedBy { it.lowercase() }
     }
+    val orderedCategoryNames = remember(
+        availableCategoryNames, categoryOrderMode, manualCategoryOrder
+    ) {
+        if (categoryOrderMode == "A-Z") availableCategoryNames
+        else manualCategoryOrder.filter { it in availableCategoryNames } +
+            availableCategoryNames.filter { it !in manualCategoryOrder }
+    }
+    val allCategoryNames = listOf("Semua") + orderedCategoryNames
 
     val selectedPlaylist = importedPlaylists.firstOrNull {
         it.id == selectedPlaylistId
@@ -615,11 +634,11 @@ fun M3UStudioApp() {
         }
     }
 
-    val playlistCategoryNames = remember(playlistBaseChannels) {
-        listOf("Semua") + playlistBaseChannels.map {
-            it.category.ifBlank { "Uncategorized" }
-        }.distinct().sortedBy { it.lowercase() }
+    val playlistCategorySet = remember(playlistBaseChannels) {
+        playlistBaseChannels.map { it.category.ifBlank { "Uncategorized" } }.toSet()
     }
+    val playlistCategoryNames = listOf("Semua") +
+        orderedCategoryNames.filter { it in playlistCategorySet }
 
     // =====================================================
     // PENAPISAN DAN SUSUNAN SALURAN - DIKIRA SEMULA APABILA PERLU
@@ -1057,6 +1076,10 @@ fun M3UStudioApp() {
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1
                                     )
+                                    TextButton(
+                                        onClick = { showCategoryOrderDialog = true },
+                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                                    ) { Text("Susun") }
 
                                     if (showChannelSearch) {
                                         OutlinedTextField(
@@ -1775,11 +1798,20 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     }
 
                                     HorizontalDivider()
-                                    Text(
-                                        "Kategori",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            "Kategori",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        TextButton(onClick = { showCategoryOrderDialog = true }) {
+                                            Text("Susun")
+                                        }
+                                    }
 
                                     playlistCategoryNames.forEach { category ->
                                         FilterChip(
@@ -2115,6 +2147,20 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                             }
 
                             if (playlistCategoryNames.size > 1) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        "Kategori",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(onClick = { showCategoryOrderDialog = true }) {
+                                        Text("Susun")
+                                    }
+                                }
                                 Row(
                                     modifier = Modifier.fillMaxWidth()
                                         .horizontalScroll(rememberScrollState()),
@@ -2777,6 +2823,30 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
             }
         }
     }
+    if (showCategoryOrderDialog) {
+        CategoryOrderDialog(
+            categories = orderedCategoryNames,
+            orderMode = categoryOrderMode,
+            onModeChange = { mode ->
+                categoryOrderMode = mode
+                categoryPrefs.edit().putString("order_mode", mode).apply()
+            },
+            onMove = { from, to ->
+                val current = orderedCategoryNames.toMutableList()
+                if (from in current.indices && to in current.indices) {
+                    val item = current.removeAt(from)
+                    current.add(to, item)
+                    manualCategoryOrder = current
+                    categoryPrefs.edit()
+                        .putString("manual_order", current.joinToString("\n"))
+                        .putString("order_mode", "Manual").apply()
+                    categoryOrderMode = "Manual"
+                }
+            },
+            onDismiss = { showCategoryOrderDialog = false }
+        )
+    }
+
     if (showImportSourceDialog) {
         AlertDialog(
             onDismissRequest = { showImportSourceDialog = false },
@@ -3078,4 +3148,60 @@ private fun MinimalEmptyState(message: String) {
             modifier = Modifier.padding(16.dp)
         )
     }
+}
+
+
+// =====================================================
+// DIALOG SUSUNAN KATEGORI
+// =====================================================
+
+@Composable
+private fun CategoryOrderDialog(
+    categories: List<String>,
+    orderMode: String,
+    onModeChange: (String) -> Unit,
+    onMove: (Int, Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Susun Kategori") },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Pilih susunan kategori:", style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = orderMode == "A-Z",
+                        onClick = { onModeChange("A-Z") }, label = { Text("Abjad A-Z") })
+                    FilterChip(selected = orderMode == "Manual",
+                        onClick = { onModeChange("Manual") }, label = { Text("Manual") })
+                }
+                HorizontalDivider()
+                Text(
+                    if (orderMode == "Manual") "Gunakan anak panah untuk mengubah kedudukan."
+                    else "Pilih Manual untuk mengubah turutan kategori.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                categories.forEachIndexed { index, category ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("${index + 1}. $category", modifier = Modifier.weight(1f))
+                        TextButton(enabled = orderMode == "Manual" && index > 0,
+                            onClick = { onMove(index, index - 1) },
+                            contentPadding = PaddingValues(horizontal = 8.dp)) { Text("▲") }
+                        TextButton(enabled = orderMode == "Manual" && index < categories.lastIndex,
+                            onClick = { onMove(index, index + 1) },
+                            contentPadding = PaddingValues(horizontal = 8.dp)) { Text("▼") }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Selesai") } }
+    )
 }
