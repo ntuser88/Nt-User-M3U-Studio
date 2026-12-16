@@ -26,6 +26,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.round
+import kotlin.math.roundToInt
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -1696,32 +1701,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                     )
                                                 }
 
-                                                IconButton(
-                                                    onClick = {
-                                                        saveChannels(
-                                                            channels.filter {
-                                                                it.id != channel.id
-                                                            }
-                                                        )
-                                                        if (playingChannel?.id == channel.id) {
-                                                            playingChannel = null
-                                                            showPlayerStatusPopup = false
-                                                            M3uPlayer.stop()
-                                                        }
-                                                        Toast.makeText(
-                                                            context,
-                                                            "Saluran dipadam",
-                                                            Toast.LENGTH_SHORT
-                                                        ).show()
-                                                    },
-                                                    modifier = Modifier.size(29.dp)
-                                                ) {
-                                                    Text(
-                                                        "⌫",
-                                                        color = MaterialTheme.colorScheme.error,
-                                                        style = MaterialTheme.typography.labelMedium
-                                                    )
-                                                }
+
                                             }
                                         }
                                     }
@@ -1956,16 +1936,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             IconButton(onClick = { editingChannel = channel }) {
                                                 Text("✎", color = MaterialTheme.colorScheme.primary)
                                             }
-                                            IconButton(onClick = {
-                                                saveChannels(channels.filter { it.id != channel.id })
-                                                if (playingChannel?.id == channel.id) {
-                                                    playingChannel = null
-                                                    showPlayerStatusPopup = false
-                                                    M3uPlayer.stop()
-                                                }
-                                            }) {
-                                                Text("⌫", color = MaterialTheme.colorScheme.error)
-                                            }
+
                                         }
                                     }
                                 }
@@ -3456,6 +3427,72 @@ private fun DeadChannelsPanel(
 }
 
 // =====================================================
+// SWIPE KE KIRI UNTUK PAPAR BUTANG PADAM
+// =====================================================
+
+@Composable
+private fun SwipeToRevealDelete(
+    onDelete: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val deleteWidth = 76.dp
+    val deleteWidthPx = with(density) { deleteWidth.toPx() }
+    var offsetX by remember { mutableFloatStateOf(0f) }
+
+    Box(
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(9.dp))
+    ) {
+        Surface(
+            modifier = Modifier.matchParentSize(),
+            color = MaterialTheme.colorScheme.error,
+            shape = RoundedCornerShape(9.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxSize().padding(end = 6.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = {
+                        offsetX = 0f
+                        onDelete()
+                    },
+                    contentPadding = PaddingValues(horizontal = 8.dp)
+                ) {
+                    Text("Padam", color = MaterialTheme.colorScheme.onError)
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier.fillMaxWidth()
+                .offset { IntOffset(offsetX.roundToInt(), 0) }
+                .pointerInput(deleteWidthPx) {
+                    detectHorizontalDragGestures(
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            offsetX = (offsetX + dragAmount)
+                                .coerceIn(-deleteWidthPx, 0f)
+                        },
+                        onDragEnd = {
+                            offsetX = if (offsetX <= -deleteWidthPx * 0.35f)
+                                -deleteWidthPx else 0f
+                        },
+                        onDragCancel = {
+                            offsetX = if (offsetX <= -deleteWidthPx * 0.35f)
+                                -deleteWidthPx else 0f
+                        }
+                    )
+                }
+        ) {
+            content()
+        }
+    }
+}
+
+// =====================================================
 // ROW SALURAN PLAYLIST
 // =====================================================
 
@@ -3473,6 +3510,7 @@ private fun PlaylistChannelRow(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    SwipeToRevealDelete(onDelete = onDelete) {
     Surface(
         shape = RoundedCornerShape(9.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -3530,10 +3568,9 @@ private fun PlaylistChannelRow(
             IconButton(onClick = onEdit, modifier = Modifier.size(44.dp)) {
                 Text("✎", color = MaterialTheme.colorScheme.primary)
             }
-            IconButton(onClick = onDelete, modifier = Modifier.size(44.dp)) {
-                Text("⌫", color = MaterialTheme.colorScheme.error)
-            }
+
         }
+    }
     }
 }
 
