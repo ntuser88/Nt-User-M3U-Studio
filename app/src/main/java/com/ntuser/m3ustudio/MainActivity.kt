@@ -273,7 +273,7 @@ fun M3UStudioApp() {
     }
 
     val categoryPrefs = remember {
-        context.getSharedPreferences("m3u_studio_category_order", Context.MODE_PRIVATE)
+        context.getSharedPreferences("m3u_studio_category_order", android.content.Context.MODE_PRIVATE)
     }
     var categoryOrderMode by remember {
         mutableStateOf(categoryPrefs.getString("order_mode", "A-Z") ?: "A-Z")
