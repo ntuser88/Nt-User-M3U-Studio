@@ -294,6 +294,7 @@ fun M3UStudioApp() {
     var showCategoryOrderDialog by remember { mutableStateOf(false) }
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var showLandscapeMenu by rememberSaveable { mutableStateOf(true) }
     var showExitConfirmation by remember { mutableStateOf(false) }
     var showTrackDialog by remember { mutableStateOf(false) }
     var trackDialogType by remember { mutableIntStateOf(C.TRACK_TYPE_TEXT) }
@@ -358,8 +359,16 @@ fun M3UStudioApp() {
 
     BackHandler(enabled = true) {
         when {
-            isFullscreen -> showExitConfirmation = true
-            isLandscape && selectedTab != 0 -> selectedTab = 0
+            isFullscreen -> {
+                isFullscreen = false
+                showLandscapeMenu = true
+                selectedTab = 0
+            }
+            isLandscape && showLandscapeMenu -> {
+                showLandscapeMenu = false
+                selectedTab = 0
+            }
+            isLandscape && !showLandscapeMenu -> showExitConfirmation = true
             else -> showExitConfirmation = true
         }
     }
@@ -1260,7 +1269,17 @@ fun M3UStudioApp() {
                                 fullscreen = true
                             )
                         }
-                    } else if (isLandscape) {
+                    } else if (isLandscape && !showLandscapeMenu) {
+                        Box(
+                            modifier = Modifier.fillMaxSize()
+                                .padding(padding).background(Color.Black)
+                        ) {
+                            VideoPlayerPanel(
+                                modifier = Modifier.fillMaxSize(),
+                                fullscreen = false
+                            )
+                        }
+                    } else if (isLandscape && showLandscapeMenu) {
                         Row(
                             modifier = Modifier.fillMaxSize()
                                 .padding(padding).padding(4.dp),
