@@ -334,6 +334,7 @@ fun M3UStudioApp() {
     }
     var channels by remember { mutableStateOf(initialChannels) }
     var isProcessingPlaylist by remember { mutableStateOf(false) }
+    var playlistProcessingMessage by remember { mutableStateOf("") }
 
     var importedPlaylists by remember {
         mutableStateOf(M3uStorage.loadPlaylists(context))
@@ -420,33 +421,52 @@ fun M3UStudioApp() {
 
         scope.launch {
             isProcessingPlaylist = true
+            playlistProcessingMessage = if (mergeMode) {
+                "Menyediakan proses gabungan..."
+            } else {
+                "Menyediakan proses import..."
+            }
+
             try {
                 val existingChannels = channels.toList()
                 val oldCount = existingChannels.size
 
-                val result = withContext(Dispatchers.IO) {
+                playlistProcessingMessage = "Membaca fail playlist..."
+                val fileDetails = withContext(Dispatchers.IO) {
                     val fileName = getPlaylistFileName(uri)
                     val content = M3uFileManager.readFromUri(context, uri)
-                    val imported = withContext(Dispatchers.Default) {
-                        M3uParser.parse(content)
-                    }
-                    val merged = withContext(Dispatchers.Default) {
-                        M3uMerger.mergeAndOrganize(
-                            listOf(existingChannels, imported)
-                        )
-                    }
-
-                    M3uStorage.registerImportedPlaylist(
-                        context, fileName, imported, merged
-                    )
-                    M3uStorage.save(context, merged)
-                    val playlists = M3uStorage.loadPlaylists(context)
-                    Triple(imported, merged, playlists)
+                    fileName to content
                 }
 
-                val imported = result.first
-                val merged = result.second
-                val playlists = result.third
+                playlistProcessingMessage = "Menganalisis saluran dalam playlist..."
+                val imported = withContext(Dispatchers.Default) {
+                    M3uParser.parse(fileDetails.second)
+                }
+
+                if (imported.isEmpty()) {
+                    Toast.makeText(
+                        context,
+                        "Tiada saluran sah ditemui dalam fail M3U",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    return@launch
+                }
+
+                playlistProcessingMessage = "Menyusun dan menggabungkan saluran..."
+                val merged = withContext(Dispatchers.Default) {
+                    M3uMerger.mergeAndOrganize(
+                        listOf(existingChannels, imported)
+                    )
+                }
+
+                playlistProcessingMessage = "Menyimpan playlist..."
+                val playlists = withContext(Dispatchers.IO) {
+                    M3uStorage.registerImportedPlaylist(
+                        context, fileDetails.first, imported, merged
+                    )
+                    M3uStorage.save(context, merged)
+                    M3uStorage.loadPlaylists(context)
+                }
 
                 updateChannelsState(merged)
                 importedPlaylists = playlists
@@ -456,7 +476,7 @@ fun M3UStudioApp() {
                 selectionMode = false
 
                 val message = if (mergeMode) {
-                    "${merged.size - oldCount} saluran baharu digabungkan"
+                    "${merged.size - oldCount} saluran baharu berjaya digabungkan"
                 } else {
                     "${imported.size} saluran berjaya diimport"
                 }
@@ -472,6 +492,7 @@ fun M3UStudioApp() {
                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             } finally {
                 isProcessingPlaylist = false
+                playlistProcessingMessage = ""
             }
         }
     }
@@ -2256,6 +2277,39 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                         }
                     }
                 }
+            }
+
+            // =====================================================
+            // STATUS IMPORT / MERGE PLAYLIST
+            // =====================================================
+
+            if (isProcessingPlaylist) {
+                AlertDialog(
+                    onDismissRequest = {},
+                    title = {
+                        Text(
+                            if (playlistProcessingMessage.contains("gabungan") ||
+                                playlistProcessingMessage.contains("menggabungkan")
+                            ) "Sedang Merge Playlist" else "Sedang Import Playlist"
+                        )
+                    },
+                    text = {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            CircularProgressIndicator()
+                            Text(
+                                playlistProcessingMessage.ifBlank {
+                                    "Sila tunggu sebentar..."
+                                },
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    },
+                    confirmButton = {}
+                )
             }
 
             // =====================================================
