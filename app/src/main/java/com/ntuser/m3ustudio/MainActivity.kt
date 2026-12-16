@@ -23,6 +23,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -410,6 +411,15 @@ fun M3UStudioApp() {
     }
     var checkingId by remember { mutableStateOf<String?>(null) }
     var isCheckingAll by remember { mutableStateOf(false) }
+    val lastPlayedPrefs = remember {
+        context.getSharedPreferences("m3u_studio_playback", android.content.Context.MODE_PRIVATE)
+    }
+    var navigationChannelId by remember {
+        mutableStateOf(lastPlayedPrefs.getString("last_channel_id", null))
+    }
+    val playerListState = rememberLazyListState()
+    val playlistListState = rememberLazyListState()
+    var hasRestoredLastChannel by remember { mutableStateOf(false) }
     var playingChannel by remember { mutableStateOf<M3uChannel?>(null) }
     var showPlaybackError by remember { mutableStateOf(false) }
     var showPlayerStatusPopup by remember { mutableStateOf(false) }
@@ -464,9 +474,25 @@ fun M3UStudioApp() {
         showPlaybackError = false
         showPlayerStatusPopup = true
         playingChannel = channel
+        navigationChannelId = channel.id
+        lastPlayedPrefs.edit().putString("last_channel_id", channel.id).apply()
         M3uPlayer.play(context, channel)
         showPlayerControls = true
         playerControlsActivity++
+    }
+
+    LaunchedEffect(channels) {
+        if (!hasRestoredLastChannel && channels.isNotEmpty()) {
+            hasRestoredLastChannel = true
+            val lastId = navigationChannelId
+            val lastChannel = channels.firstOrNull { it.id == lastId }
+            if (lastChannel != null) {
+                playChannel(lastChannel)
+            } else if (lastId != null) {
+                navigationChannelId = null
+                lastPlayedPrefs.edit().remove("last_channel_id").apply()
+            }
+        }
     }
 
     LaunchedEffect(remoteDigits, remoteInputVersion) {
@@ -806,6 +832,39 @@ fun M3UStudioApp() {
             )
             else -> filtered.sortedBy {
                 it.name.lowercase()
+            }
+        }
+    }
+
+    LaunchedEffect(navigationChannelId, playerChannels) {
+        val targetIndex = playerChannels.indexOfFirst { it.id == navigationChannelId }
+        if (targetIndex >= 0) playerListState.scrollToItem(targetIndex)
+    }
+
+    LaunchedEffect(navigationChannelId, sortedChannels) {
+        val targetIndex = sortedChannels.indexOfFirst { it.id == navigationChannelId }
+        if (targetIndex >= 0) playlistListState.scrollToItem(targetIndex)
+    }
+
+    fun deleteChannelsKeepingNavigation(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        val removesNavigation = navigationChannelId in ids
+        val currentIndex = sortedChannels.indexOfFirst { it.id == navigationChannelId }
+        val previousChannel = if (removesNavigation) {
+            sortedChannels.take(if (currentIndex >= 0) currentIndex else sortedChannels.size)
+                .lastOrNull { it.id !in ids }
+                ?: sortedChannels.firstOrNull { it.id !in ids }
+        } else null
+        saveChannels(channels.filter { it.id !in ids })
+        if (removesNavigation) {
+            if (previousChannel != null) {
+                playChannel(previousChannel)
+            } else {
+                navigationChannelId = null
+                lastPlayedPrefs.edit().remove("last_channel_id").apply()
+                playingChannel = null
+                showPlayerStatusPopup = false
+                M3uPlayer.stop()
             }
         }
     }
@@ -1362,6 +1421,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 )
 
                                 LazyColumn(
+                                    state = playerListState,
                                     modifier = Modifier.fillMaxWidth().weight(1f),
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
@@ -2064,6 +2124,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     )
 
                                     LazyColumn(
+                                        state = playlistListState,
                                         modifier = Modifier.fillMaxWidth().weight(1f),
                                         verticalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
@@ -2089,26 +2150,23 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                         else selectedIds - channel.id
                                                 },
                                                 onPlay = {
-                                                    playingChannel = channel
-                                                    showPlaybackError = false
-                                                    M3uPlayer.play(context, channel)
+                                                    playChannel(channel)
                                                     selectedTab = 0
                                                 },
                                                 onCheck = { checkSingleStream(channel) },
                                                 onEdit = { editingChannel = channel },
                                                 onDelete = {
-                                                    saveChannels(
-                                                        channels.filter { it.id != channel.id }
-                                                    )
-                                                    if (playingChannel?.id == channel.id) {
-                                                        playingChannel = null
-                                                        showPlayerStatusPopup = false
-                                                        M3uPlayer.stop()
-                                                    }
+
+                                                    deleteChannelsKeepingNavigation(setOf(channel.id))
+
                                                     Toast.makeText(
+
                                                         context, "Saluran dipadam",
+
                                                         Toast.LENGTH_SHORT
+
                                                     ).show()
+
                                                 }
                                             )
                                         }
@@ -2342,11 +2400,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             TextButton(
                                                 onClick = {
                                                     if (selectedIds.isNotEmpty()) {
-                                                        saveChannels(
-                                                            channels.filter {
-                                                                it.id !in selectedIds
-                                                            }
-                                                        )
+                                                        deleteChannelsKeepingNavigation(selectedIds)
                                                         selectedIds = emptySet()
                                                         selectionMode = false
                                                         Toast.makeText(
@@ -2374,6 +2428,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                             )
 
                             LazyColumn(
+                                state = playlistListState,
                                 modifier = Modifier.fillMaxWidth().weight(1f),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
@@ -2406,18 +2461,17 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         onCheck = { checkSingleStream(channel) },
                                         onEdit = { editingChannel = channel },
                                         onDelete = {
-                                            saveChannels(
-                                                channels.filter { it.id != channel.id }
-                                            )
-                                            if (playingChannel?.id == channel.id) {
-                                                playingChannel = null
-                                                showPlayerStatusPopup = false
-                                                M3uPlayer.stop()
-                                            }
+
+                                            deleteChannelsKeepingNavigation(setOf(channel.id))
+
                                             Toast.makeText(
+
                                                 context, "Saluran dipadam",
+
                                                 Toast.LENGTH_SHORT
+
                                             ).show()
+
                                         }
                                     )
                                 }
