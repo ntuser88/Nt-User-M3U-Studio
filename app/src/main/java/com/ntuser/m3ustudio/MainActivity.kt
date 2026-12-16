@@ -298,6 +298,7 @@ fun M3UStudioApp() {
         mutableIntStateOf(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)
     }
     var previousSystemUi by rememberSaveable { mutableIntStateOf(0) }
+    var previousStatusBarColor by rememberSaveable { mutableIntStateOf(android.graphics.Color.BLACK) }
 
     LaunchedEffect(selectedTheme) {
         themePrefs.edit().putString("selected_theme", selectedTheme).apply()
@@ -310,6 +311,9 @@ fun M3UStudioApp() {
             previousOrientation = activity?.requestedOrientation
                 ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             previousSystemUi = decor?.systemUiVisibility ?: 0
+            previousStatusBarColor = window?.statusBarColor
+                ?: android.graphics.Color.BLACK
+            window?.statusBarColor = android.graphics.Color.BLACK
             activity?.requestedOrientation =
                 ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             decor?.systemUiVisibility = (
@@ -322,6 +326,7 @@ fun M3UStudioApp() {
                 )
         } else {
             activity?.requestedOrientation = previousOrientation
+            window?.statusBarColor = previousStatusBarColor
             decor?.systemUiVisibility = previousSystemUi
         }
     }
