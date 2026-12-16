@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.view.View
+import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -61,6 +62,13 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 class MainActivity : ComponentActivity() {
+    var remoteKeyHandler: ((KeyEvent) -> Boolean)? = null
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (remoteKeyHandler?.invoke(event) == true) return true
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { M3UStudioApp() }
@@ -347,7 +355,14 @@ fun M3UStudioApp() {
             M3uStorage.initializeTracking(context, it)
         }
     }
-    var channels by remember { mutableStateOf(initialChannels) }
+    var channels by remember {
+        mutableStateOf(initialChannels.mapIndexed { index, channel ->
+            if (channel.channelNumber > 0) channel else channel.copy(channelNumber = index + 1)
+        })
+    }
+    LaunchedEffect(Unit) {
+        if (initialChannels.any { it.channelNumber <= 0 }) M3uStorage.save(context, channels)
+    }
     var isProcessingPlaylist by remember { mutableStateOf(false) }
     var playlistProcessingMessage by remember { mutableStateOf("") }
     var playlistProcessingTitle by remember { mutableStateOf("Sedang Memproses") }
@@ -391,6 +406,10 @@ fun M3UStudioApp() {
     var playingChannel by remember { mutableStateOf<M3uChannel?>(null) }
     var showPlaybackError by remember { mutableStateOf(false) }
     var showPlayerStatusPopup by remember { mutableStateOf(false) }
+    var showPlayerControls by remember { mutableStateOf(true) }
+    var playerControlsActivity by remember { mutableIntStateOf(0) }
+    var remoteDigits by remember { mutableStateOf("") }
+    var remoteInputVersion by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(playingChannel?.id) {
         if (playingChannel != null) {
@@ -415,15 +434,23 @@ fun M3UStudioApp() {
     }
 
     fun updateChannelsState(updated: List<M3uChannel>) {
-        channels = updated
-        val validIds = updated.map { it.id }.toSet()
+        val usedNumbers = updated.mapNotNull { it.channelNumber.takeIf { n -> n > 0 } }.toMutableSet()
+        var nextNumber = 1
+        val numbered = updated.map { channel ->
+            if (channel.channelNumber > 0) channel else {
+                while (nextNumber in usedNumbers) nextNumber++
+                channel.copy(channelNumber = nextNumber).also { usedNumbers.add(nextNumber); nextNumber++ }
+            }
+        }
+        channels = numbered
+        val validIds = numbered.map { it.id }.toSet()
         selectedIds = selectedIds.intersect(validIds)
         streamStatus = streamStatus.filterKeys { it in validIds }
+        M3uStorage.save(context, numbered)
     }
 
     fun saveChannels(updated: List<M3uChannel>) {
         updateChannelsState(updated)
-        M3uStorage.save(context, updated)
     }
 
     fun getPlaylistFileName(uri: Uri): String {
