@@ -1580,7 +1580,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 LazyColumn(
                                     state = playerListState,
                                     modifier = Modifier.fillMaxWidth().weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    verticalArrangement = Arrangement.spacedBy(1.dp)
                                 ) {
                                     if (playerChannels.isEmpty()) {
                                         item {
@@ -1618,8 +1618,8 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             Row(
                                                 modifier = Modifier.fillMaxWidth()
                                                     .padding(
-                                                        horizontal = 5.dp,
-                                                        vertical = 3.dp
+                                                        horizontal = 3.dp,
+                                                        vertical = 1.dp
                                                     ),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
@@ -1630,8 +1630,8 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                         }
                                                         .focusable()
                                                         .padding(
-                                                            horizontal = 3.dp,
-                                                            vertical = 3.dp
+                                                            horizontal = 2.dp,
+                                                            vertical = 1.dp
                                                         )
                                                 ) {
                                                     Row(
@@ -1646,7 +1646,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                         Text(
                                                             channel.name,
                                                             modifier = Modifier.weight(1f),
-                                                            style = MaterialTheme.typography.bodyMedium,
+                                                            style = MaterialTheme.typography.bodySmall,
                                                             fontWeight = if (isCurrent)
                                                                 FontWeight.Bold
                                                             else FontWeight.Medium,
@@ -1687,7 +1687,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                     onClick = { checkSingleStream(channel) },
                                                     enabled = checkingId == null &&
                                                         !isCheckingAll,
-                                                    modifier = Modifier.size(29.dp)
+                                                    modifier = Modifier.size(26.dp)
                                                 ) {
                                                     Text(
                                                         if (checkingId == channel.id) "…" else "✓",
@@ -1698,7 +1698,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
 
                                                 IconButton(
                                                     onClick = { editingChannel = channel },
-                                                    modifier = Modifier.size(29.dp)
+                                                    modifier = Modifier.size(26.dp)
                                                 ) {
                                                     Text(
                                                         "✎",
@@ -1851,7 +1851,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                             )
                             LazyColumn(
                                 modifier = Modifier.fillMaxWidth().weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 if (playerChannels.isEmpty()) {
                                     item {
@@ -1886,7 +1886,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     ) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth()
-                                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                                .padding(horizontal = 5.dp, vertical = 1.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Column(
@@ -1894,7 +1894,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                     .clickable {
                                                         playChannel(channel)
                                                     }.focusable()
-                                                    .padding(horizontal = 4.dp, vertical = 6.dp)
+                                                    .padding(horizontal = 3.dp, vertical = 2.dp)
                                             ) {
                                                 Text(
                                                     "${channel.channelNumber}",
@@ -1903,7 +1903,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                 )
                                                 Text(
                                                     channel.name,
-                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    style = MaterialTheme.typography.bodySmall,
                                                     fontWeight = if (isCurrent)
                                                         FontWeight.Bold
                                                     else FontWeight.Medium,
@@ -1942,11 +1942,12 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             }
                                             IconButton(
                                                 onClick = { checkSingleStream(channel) },
-                                                enabled = checkingId == null && !isCheckingAll
+                                                enabled = checkingId == null && !isCheckingAll,
+                                                modifier = Modifier.size(34.dp)
                                             ) {
                                                 Text("✓", color = MaterialTheme.colorScheme.secondary)
                                             }
-                                            IconButton(onClick = { editingChannel = channel }) {
+                                            IconButton(onClick = { editingChannel = channel }, modifier = Modifier.size(34.dp)) {
                                                 Text("✎", color = MaterialTheme.colorScheme.primary)
                                             }
 
