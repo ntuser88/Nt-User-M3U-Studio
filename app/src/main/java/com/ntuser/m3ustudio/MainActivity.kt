@@ -2742,6 +2742,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                     var name by remember { mutableStateOf(original.name) }
                     var url by remember { mutableStateOf(original.url) }
                     var category by remember { mutableStateOf(original.category) }
+                    var channelNumberText by remember { mutableStateOf(original.channelNumber.toString()) }
                     var userAgent by remember { mutableStateOf(original.userAgent) }
                     var referer by remember { mutableStateOf(original.referer) }
                     var customHeadersText by remember {
@@ -2788,6 +2789,15 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     keyboardOptions = KeyboardOptions(
                                         keyboardType = KeyboardType.Uri
                                     ),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                OutlinedTextField(
+                                    value = channelNumberText,
+                                    onValueChange = { channelNumberText = it.filter { ch -> ch.isDigit() }.take(6) },
+                                    label = { Text("Nombor Saluran") },
+                                    supportingText = { Text("Digunakan untuk pilih saluran melalui nombor remote TV.") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    singleLine = true,
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 OutlinedTextField(
@@ -2871,8 +2881,11 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                         confirmButton = {
                             TextButton(onClick = {
                                 val newUrl = url.trim()
+                                val newChannelNumber = channelNumberText.toIntOrNull()
+                                val numberInUse = channels.any { it.id != original.id && it.channelNumber == newChannelNumber }
                                 if (
                                     name.isNotBlank() &&
+                                    newChannelNumber != null && newChannelNumber > 0 && !numberInUse &&
                                     (newUrl.startsWith("http://") ||
                                         newUrl.startsWith("https://"))
                                 ) {
@@ -2881,6 +2894,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     val updatedChannel = original.copy(
                                         name = name.trim(),
                                         url = newUrl,
+                                        channelNumber = newChannelNumber,
                                         category = category.trim().ifBlank {
                                             M3uCategory.detect(name)
                                         },
@@ -2923,7 +2937,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     ).show()
                                 } else {
                                     Toast.makeText(
-                                        context, "Sila masukkan nama dan URL yang sah",
+                                        context, "Pastikan nama, URL dan nombor saluran sah. Nombor tidak boleh sama dengan saluran lain.",
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }
