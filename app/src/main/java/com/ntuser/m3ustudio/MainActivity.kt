@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
@@ -1331,97 +1332,126 @@ fun M3UStudioApp() {
                                     }
                                 }
 
-                                // BAR KOMPAK: TAJUK + CARIAN + SORT
+                                // BAR LANDSКAP: CARIAN 50% + MAKLUMAT SALURAN 50%
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 38.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        "Kategori",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1
-                                    )
-                                    if (showChannelSearch) {
-                                        OutlinedTextField(
+                                    Row(
+                                        modifier = Modifier.weight(1f).fillMaxWidth()
+                                            .padding(end = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            "⌕",
+                                            style = MaterialTheme.typography.titleLarge,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.padding(horizontal = 5.dp)
+                                        )
+                                        BasicTextField(
                                             value = channelSearch,
                                             onValueChange = { channelSearch = it },
-                                            modifier = Modifier.weight(0.82f).height(42.dp),
-                                            shape = RoundedCornerShape(7.dp),
-                                            placeholder = {
-                                                Text("Cari saluran...", style = MaterialTheme.typography.labelSmall)
-                                            },
-                                            textStyle = MaterialTheme.typography.labelSmall,
+                                            modifier = Modifier.weight(1f).fillMaxWidth()
+                                                .padding(vertical = 8.dp),
                                             singleLine = true,
-                                            trailingIcon = {
-                                                IconButton(onClick = {
-                                                    channelSearch = ""
-                                                }) { Text("✕") }
+                                            textStyle = MaterialTheme.typography.labelSmall.copy(
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            ),
+                                            decorationBox = { innerTextField ->
+                                                Box {
+                                                    if (channelSearch.isEmpty()) {
+                                                        Text(
+                                                            "Cari saluran...",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
+                                                    innerTextField()
+                                                }
                                             }
                                         )
-                                    } else {
-                                        IconButton(
-                                            onClick = { showChannelSearch = true },
-                                            modifier = Modifier.size(38.dp)
-                                        ) {
-                                            Text("⌕", style = MaterialTheme.typography.titleLarge)
+                                        if (channelSearch.isNotEmpty()) {
+                                            IconButton(
+                                                onClick = { channelSearch = "" },
+                                                modifier = Modifier.size(28.dp)
+                                            ) {
+                                                Text("✕", style = MaterialTheme.typography.labelSmall)
+                                            }
                                         }
                                     }
 
-                                    Box {
-                                        IconButton(
-                                            onClick = { showStatusMenu = true },
-                                            modifier = Modifier.size(38.dp)
-                                        ) {
-                                            Text(
-                                                if (M3uPlayer.playbackError.value.isNotBlank()) "!" else "ⓘ",
-                                                color = if (M3uPlayer.playbackError.value.isNotBlank())
-                                                    MaterialTheme.colorScheme.error
-                                                else MaterialTheme.colorScheme.primary
-                                            )
-                                        }
-                                        DropdownMenu(
-                                            expanded = showStatusMenu,
-                                            onDismissRequest = { showStatusMenu = false }
-                                        ) {
-                                            DropdownMenuItem(
-                                                text = {
-                                                    Column {
-                                                        Text(
-                                                            playingChannel?.name ?: "Tiada saluran dipilih",
-                                                            fontWeight = FontWeight.Bold,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
-                                                        Text(
-                                                            M3uPlayer.playbackStatus.value,
-                                                            style = MaterialTheme.typography.bodySmall,
-                                                            color = MaterialTheme.colorScheme.primary
-                                                        )
-                                                    }
-                                                },
-                                                onClick = { showStatusMenu = false }
-                                            )
-                                            if (M3uPlayer.playbackError.value.isNotBlank()) {
+                                    Row(
+                                        modifier = Modifier.weight(1f).fillMaxWidth()
+                                            .padding(start = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                            Column(
+                                                modifier = Modifier.fillMaxWidth()
+                                                    .clickable { showStatusMenu = true }
+                                                    .padding(vertical = 2.dp)
+                                            ) {
+                                                Text(
+                                                    playingChannel?.name ?: "Tiada saluran dimainkan",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    if (M3uPlayer.playbackError.value.isNotBlank())
+                                                        M3uPlayer.playbackError.value
+                                                    else M3uPlayer.playbackStatus.value,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = if (M3uPlayer.playbackError.value.isNotBlank())
+                                                        MaterialTheme.colorScheme.error
+                                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            DropdownMenu(
+                                                expanded = showStatusMenu,
+                                                onDismissRequest = { showStatusMenu = false }
+                                            ) {
                                                 DropdownMenuItem(
                                                     text = {
-                                                        Text(
-                                                            M3uPlayer.playbackError.value,
-                                                            color = MaterialTheme.colorScheme.error,
-                                                            maxLines = 4,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
+                                                        Column {
+                                                            Text(
+                                                                playingChannel?.name ?: "Tiada saluran dipilih",
+                                                                fontWeight = FontWeight.Bold,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                            Text(
+                                                                M3uPlayer.playbackStatus.value,
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                color = MaterialTheme.colorScheme.primary
+                                                            )
+                                                        }
                                                     },
-                                                    onClick = {
-                                                        showPlaybackError = !showPlaybackError
-                                                        showStatusMenu = false
-                                                    }
+                                                    onClick = { showStatusMenu = false }
                                                 )
-                                                DropdownMenuItem(
-                                                    text = { Text("Salin Log Diagnostik") },
-                                                    onClick = {
-                                                        val report = """
+                                                if (M3uPlayer.playbackError.value.isNotBlank()) {
+                                                    DropdownMenuItem(
+                                                        text = {
+                                                            Text(
+                                                                M3uPlayer.playbackError.value,
+                                                                color = MaterialTheme.colorScheme.error,
+                                                                maxLines = 4,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                        },
+                                                        onClick = {
+                                                            showPlaybackError = !showPlaybackError
+                                                            showStatusMenu = false
+                                                        }
+                                                    )
+                                                    DropdownMenuItem(
+                                                        text = { Text("Salin Log Diagnostik") },
+                                                        onClick = {
+                                                            val report = """
 NT-USER M3U STUDIO - LAPORAN DIAGNOSTIK
 Saluran: ${playingChannel?.name ?: "-"}
 URL: ${redactStreamUrl(playingChannel?.url)}
@@ -1429,40 +1459,40 @@ Status: ${M3uPlayer.playbackStatus.value}
 Ralat: ${M3uPlayer.playbackError.value}
 Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
 """.trimIndent()
-                                                        clipboardManager.setText(AnnotatedString(report))
-                                                        Toast.makeText(context, "Laporan disalin", Toast.LENGTH_SHORT).show()
-                                                        showStatusMenu = false
-                                                    }
-                                                )
-                                            } else {
-                                                DropdownMenuItem(
-                                                    text = { Text("Tiada mesej ralat") },
-                                                    onClick = { showStatusMenu = false }
-                                                )
+                                                            clipboardManager.setText(AnnotatedString(report))
+                                                            Toast.makeText(context, "Laporan disalin", Toast.LENGTH_SHORT).show()
+                                                            showStatusMenu = false
+                                                        }
+                                                    )
+                                                } else {
+                                                    DropdownMenuItem(
+                                                        text = { Text("Tiada mesej ralat") },
+                                                        onClick = { showStatusMenu = false }
+                                                    )
+                                                }
                                             }
                                         }
-                                    }
 
-                                    Box {
-                                        OutlinedButton(
-                                            onClick = { showSortMenu = true },
-                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 1.dp),
-                                            modifier = Modifier.height(36.dp)
-                                        ) {
-                                            Text(sortMode, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                                        }
-                                        DropdownMenu(
-                                            expanded = showSortMenu,
-                                            onDismissRequest = { showSortMenu = false }
-                                        ) {
-                                            listOf("A-Z", "Z-A", "Kategori").forEach { option ->
-                                                DropdownMenuItem(
-                                                    text = { Text(option) },
-                                                    onClick = {
-                                                        sortMode = option
-                                                        showSortMenu = false
-                                                    }
-                                                )
+                                        Box {
+                                            IconButton(
+                                                onClick = { showSortMenu = true },
+                                                modifier = Modifier.size(30.dp)
+                                            ) {
+                                                Text("⇅", style = MaterialTheme.typography.titleMedium)
+                                            }
+                                            DropdownMenu(
+                                                expanded = showSortMenu,
+                                                onDismissRequest = { showSortMenu = false }
+                                            ) {
+                                                listOf("A-Z", "Z-A", "Kategori").forEach { option ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(option) },
+                                                        onClick = {
+                                                            sortMode = option
+                                                            showSortMenu = false
+                                                        }
+                                                    )
+                                                }
                                             }
                                         }
                                     }
