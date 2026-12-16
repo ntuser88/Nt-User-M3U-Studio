@@ -427,37 +427,6 @@ fun M3UStudioApp() {
         return fileName.ifBlank { "Playlist M3U" }
     }
 
-    fun processPlaylistFiles(uris: List<Uri>, mergeMode: Boolean) {
-        if (isProcessingPlaylist || uris.isEmpty()) return
-        scope.launch {
-            isProcessingPlaylist = true
-            isMergingPlaylist = mergeMode
-            playlistProcessingTitle = if (mergeMode) "Sedang Merge Playlist" else "Sedang Import Playlist"
-            playlistProcessingMessage = "Membaca fail playlist..."
-            try {
-                val existingChannels = channels.toList()
-                val oldCount = existingChannels.size
-                val fileDetails = withContext(Dispatchers.IO) {
-                    val items = uris.map { uri ->
-                        getPlaylistFileName(uri) to M3uFileManager.readFromUri(context, uri)
-                    }
-                    val label = if (items.size == 1) items.first().first else "Google Drive Folder (${items.size} fail)"
-                    label to items.joinToString("\n") { it.second }
-                }
-                processPlaylistContentInternal(fileDetails.first, fileDetails.second, mergeMode, existingChannels, oldCount)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Toast.makeText(context, "Gagal membaca playlist: ${e.message}", Toast.LENGTH_LONG).show()
-            } finally {
-                isProcessingPlaylist = false
-                playlistProcessingMessage = ""
-                playlistProcessingTitle = "Sedang Memproses"
-                isMergingPlaylist = false
-            }
-        }
-    }
-
     suspend fun processPlaylistContentInternal(
         fileName: String, content: String, mergeMode: Boolean,
         existingChannels: List<M3uChannel>, oldCount: Int
@@ -487,6 +456,37 @@ fun M3UStudioApp() {
         val message = if (mergeMode) "${merged.size - oldCount} saluran baharu berjaya digabungkan"
             else "${imported.size} saluran berjaya diimport"
         Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+    }
+
+    fun processPlaylistFiles(uris: List<Uri>, mergeMode: Boolean) {
+        if (isProcessingPlaylist || uris.isEmpty()) return
+        scope.launch {
+            isProcessingPlaylist = true
+            isMergingPlaylist = mergeMode
+            playlistProcessingTitle = if (mergeMode) "Sedang Merge Playlist" else "Sedang Import Playlist"
+            playlistProcessingMessage = "Membaca fail playlist..."
+            try {
+                val existingChannels = channels.toList()
+                val oldCount = existingChannels.size
+                val fileDetails = withContext(Dispatchers.IO) {
+                    val items = uris.map { uri ->
+                        getPlaylistFileName(uri) to M3uFileManager.readFromUri(context, uri)
+                    }
+                    val label = if (items.size == 1) items.first().first else "Google Drive Folder (${items.size} fail)"
+                    label to items.joinToString("\n") { it.second }
+                }
+                processPlaylistContentInternal(fileDetails.first, fileDetails.second, mergeMode, existingChannels, oldCount)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Toast.makeText(context, "Gagal membaca playlist: ${e.message}", Toast.LENGTH_LONG).show()
+            } finally {
+                isProcessingPlaylist = false
+                playlistProcessingMessage = ""
+                playlistProcessingTitle = "Sedang Memproses"
+                isMergingPlaylist = false
+            }
+        }
     }
 
     fun processPlaylistFile(uri: Uri, mergeMode: Boolean) {
