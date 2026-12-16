@@ -2887,10 +2887,12 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                             TextButton(onClick = {
                                 val newUrl = url.trim()
                                 val newChannelNumber = channelNumberText.toIntOrNull()
-                                val numberInUse = channels.any { it.id != original.id && it.channelNumber == newChannelNumber }
+                                val channelUsingTargetNumber = channels.firstOrNull {
+                                    it.id != original.id && it.channelNumber == newChannelNumber
+                                }
                                 if (
                                     name.isNotBlank() &&
-                                    newChannelNumber != null && newChannelNumber > 0 && !numberInUse &&
+                                    newChannelNumber != null && newChannelNumber > 0 &&
                                     (newUrl.startsWith("http://") ||
                                         newUrl.startsWith("https://"))
                                 ) {
@@ -2912,8 +2914,13 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     )
 
                                     saveChannels(
-                                        channels.map {
-                                            if (it.id == original.id) updatedChannel else it
+                                        channels.map { channel ->
+                                            when {
+                                                channel.id == original.id -> updatedChannel
+                                                channelUsingTargetNumber?.id == channel.id ->
+                                                    channel.copy(channelNumber = original.channelNumber)
+                                                else -> channel
+                                            }
                                         }
                                     )
                                     streamStatus = streamStatus - original.id
@@ -2942,7 +2949,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     ).show()
                                 } else {
                                     Toast.makeText(
-                                        context, "Pastikan nama, URL dan nombor saluran sah. Nombor tidak boleh sama dengan saluran lain.",
+                                        context, "Pastikan nama, URL dan nombor saluran sah.",
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }
