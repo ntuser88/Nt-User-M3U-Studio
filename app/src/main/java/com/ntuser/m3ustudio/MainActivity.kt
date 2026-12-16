@@ -19,17 +19,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -303,20 +292,7 @@ fun M3UStudioApp() {
         mutableStateOf(categoryPrefs.getString("manual_order", "").orEmpty()
             .split("\n").filter { it.isNotBlank() })
     }
-    var categoryReorderActive by remember { mutableStateOf(false) }
-    var categoryReorderActivity by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(categoryReorderActive, categoryReorderActivity) {
-        if (categoryReorderActive) {
-            val activityAtStart = categoryReorderActivity
-            delay(10_000)
-            if (categoryReorderActivity == activityAtStart) {
-                categoryReorderActive = false
-            }
-        }
-    }
-
-
+    var showCategoryOrderDialog by remember { mutableStateOf(false) }
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showLandscapeMenu by rememberSaveable { mutableStateOf(true) }
@@ -789,22 +765,6 @@ fun M3UStudioApp() {
             availableCategoryNames.filter { it !in manualCategoryOrder }
     }
     val allCategoryNames = listOf("Semua") + orderedCategoryNames
-    fun moveCategory(from: String, to: String) {
-        if (from == to || from == "Semua" || to == "Semua") return
-        val current = orderedCategoryNames.toMutableList()
-        val fromIndex = current.indexOf(from)
-        val toIndex = current.indexOf(to)
-        if (fromIndex >= 0 && toIndex >= 0) {
-            current.removeAt(fromIndex)
-            current.add(toIndex, from)
-            manualCategoryOrder = current
-            categoryPrefs.edit()
-                .putString("manual_order", current.joinToString("\\n"))
-                .putString("order_mode", "Manual")
-                .apply()
-            categoryOrderMode = "Manual"
-        }
-    }
 
     val selectedPlaylist = importedPlaylists.firstOrNull {
         it.id == selectedPlaylistId
@@ -1514,18 +1474,20 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         .horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
-                                    CategoryReorderChips(
-                                        categories = allCategoryNames,
-                                        selectedCategory = selectedCategoryFilter,
-                                        reorderActive = categoryReorderActive,
-                                        onSelect = { selectedCategoryFilter = it },
-                                        onLongPress = {
-                                            categoryReorderActive = true
-                                            categoryReorderActivity++
-                                        },
-                                        onTouch = { categoryReorderActivity++ },
-                                        onMove = { from, to -> moveCategory(from, to) }
-                                    )
+                                    allCategoryNames.forEach { category ->
+                                        FilterChip(
+                                            selected = selectedCategoryFilter == category,
+                                            onClick = { selectedCategoryFilter = category },
+                                            modifier = Modifier.heightIn(min = 27.dp),
+                                            label = {
+                                                Text(
+                                                    category,
+                                                    maxLines = 1,
+                                                    style = MaterialTheme.typography.labelSmall
+                                                )
+                                            }
+                                        )
+                                    }
                                 }
 
                                 Text(
@@ -1795,18 +1757,17 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     .horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                CategoryReorderChips(
-                                    categories = allCategoryNames,
-                                    selectedCategory = selectedCategoryFilter,
-                                    reorderActive = categoryReorderActive,
-                                    onSelect = { selectedCategoryFilter = it },
-                                    onLongPress = {
-                                        categoryReorderActive = true
-                                        categoryReorderActivity++
-                                    },
-                                    onTouch = { categoryReorderActivity++ },
-                                    onMove = { from, to -> moveCategory(from, to) }
-                                )
+                                allCategoryNames.forEach { category ->
+                                    FilterChip(
+                                        selected = selectedCategoryFilter == category,
+                                        onClick = {},
+                                        modifier = Modifier.combinedClickable(
+                                            onClick = { selectedCategoryFilter = category },
+                                            onLongClick = { showCategoryOrderDialog = true }
+                                        ),
+                                        label = { Text(category, maxLines = 1) }
+                                    )
+                                }
                             }
                             OutlinedTextField(
                                 value = channelSearch,
@@ -2119,18 +2080,17 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         )
                                     }
 
-                                    CategoryReorderChips(
-                                        categories = playlistCategoryNames,
-                                        selectedCategory = selectedCategoryFilter,
-                                        reorderActive = categoryReorderActive,
-                                        onSelect = { selectedCategoryFilter = it },
-                                        onLongPress = {
-                                            categoryReorderActive = true
-                                            categoryReorderActivity++
-                                        },
-                                        onTouch = { categoryReorderActivity++ },
-                                        onMove = { from, to -> moveCategory(from, to) }
-                                    )
+                                    playlistCategoryNames.forEach { category ->
+                                        FilterChip(
+                                            selected = selectedCategoryFilter == category,
+                                            onClick = {},
+                                            modifier = Modifier.combinedClickable(
+                                                onClick = { selectedCategoryFilter = category },
+                                                onLongClick = { showCategoryOrderDialog = true }
+                                            ),
+                                            label = { Text(category, maxLines = 1) }
+                                        )
+                                    }
                                 }
 
                                 Column(
@@ -2459,25 +2419,24 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.weight(1f)
                                     )
-
+                                    TextButton(onClick = { showCategoryOrderDialog = true }) {
+                                        Text("Susun")
+                                    }
                                 }
                                 Row(
                                     modifier = Modifier.fillMaxWidth()
                                         .horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    CategoryReorderChips(
-                                        categories = playlistCategoryNames,
-                                        selectedCategory = selectedCategoryFilter,
-                                        reorderActive = categoryReorderActive,
-                                        onSelect = { selectedCategoryFilter = it },
-                                        onLongPress = {
-                                            categoryReorderActive = true
-                                            categoryReorderActivity++
-                                        },
-                                        onTouch = { categoryReorderActivity++ },
-                                        onMove = { from, to -> moveCategory(from, to) }
-                                    )
+                                    playlistCategoryNames.forEach { category ->
+                                        FilterChip(
+                                            selected = selectedCategoryFilter == category,
+                                            onClick = {
+                                                selectedCategoryFilter = category
+                                            },
+                                            label = { Text(category, maxLines = 1) }
+                                        )
+                                    }
                                 }
                             }
 
@@ -3143,6 +3102,29 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
         }
     }
     MaterialTheme(colorScheme = studioColorScheme(selectedTheme)) {
+    if (showCategoryOrderDialog) {
+        CategoryOrderDialog(
+            categories = orderedCategoryNames,
+            orderMode = categoryOrderMode,
+            onModeChange = { mode ->
+                categoryOrderMode = mode
+                categoryPrefs.edit().putString("order_mode", mode).apply()
+            },
+            onMove = { from, to ->
+                val current = orderedCategoryNames.toMutableList()
+                if (from in current.indices && to in current.indices) {
+                    val item = current.removeAt(from)
+                    current.add(to, item)
+                    manualCategoryOrder = current
+                    categoryPrefs.edit()
+                        .putString("manual_order", current.joinToString("\n"))
+                        .putString("order_mode", "Manual").apply()
+                    categoryOrderMode = "Manual"
+                }
+            },
+            onDismiss = { showCategoryOrderDialog = false }
+        )
+    }
 
     if (showImportSourceDialog) {
         AlertDialog(
@@ -3454,67 +3436,59 @@ private fun MinimalEmptyState(message: String) {
 }
 
 
-
 // =====================================================
-// KATEGORI: SUSUN TERUS DENGAN DRAG & DROP
+// DIALOG SUSUNAN KATEGORI
 // =====================================================
 
 @Composable
-private fun CategoryReorderChips(
+private fun CategoryOrderDialog(
     categories: List<String>,
-    selectedCategory: String,
-    reorderActive: Boolean,
-    onSelect: (String) -> Unit,
-    onLongPress: () -> Unit,
-    onTouch: () -> Unit,
-    onMove: (String, String) -> Unit
+    orderMode: String,
+    onModeChange: (String) -> Unit,
+    onMove: (Int, Int) -> Unit,
+    onDismiss: () -> Unit
 ) {
-    val bounds = remember { mutableStateMapOf<String, androidx.compose.ui.geometry.Rect>() }
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        categories.forEach { category ->
-            val transition = rememberInfiniteTransition(label = "category-shake-$category")
-            val angle by transition.animateFloat(
-                initialValue = -2.2f,
-                targetValue = 2.2f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(95),
-                    repeatMode = RepeatMode.Reverse
-                ),
-                label = "category-angle-$category"
-            )
-            var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-            FilterChip(
-                selected = selectedCategory == category,
-                onClick = { if (reorderActive) onTouch() else onSelect(category) },
-                modifier = Modifier
-                    .onGloballyPositioned { coordinates = it; bounds[category] = it.boundsInRoot() }
-                    .graphicsLayer { rotationZ = if (reorderActive) angle else 0f }
-                    .pointerInput(category, reorderActive, categories) {
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = {
-                                onLongPress()
-                                onTouch()
-                            },
-                            onDrag = { change, _ ->
-                                onTouch()
-                                val rootPoint = coordinates?.localToRoot(change.position)
-                                if (rootPoint != null) {
-                                    val target = categories.firstOrNull { candidate ->
-                                        candidate != category && bounds[candidate]?.contains(rootPoint) == true
-                                    }
-                                    if (target != null) onMove(category, target)
-                                }
-                                change.consume()
-                            }
-                        )
-                    },
-                label = { Text(category, maxLines = 1) }
-            )
-        }
-    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Susun Kategori") },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Pilih susunan kategori:", style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = orderMode == "A-Z",
+                        onClick = { onModeChange("A-Z") }, label = { Text("Abjad A-Z") })
+                    FilterChip(selected = orderMode == "Manual",
+                        onClick = { onModeChange("Manual") }, label = { Text("Manual") })
+                }
+                HorizontalDivider()
+                Text(
+                    if (orderMode == "Manual") "Gunakan anak panah untuk mengubah kedudukan."
+                    else "Pilih Manual untuk mengubah turutan kategori.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                categories.forEachIndexed { index, category ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("${index + 1}. $category", modifier = Modifier.weight(1f))
+                        TextButton(enabled = orderMode == "Manual" && index > 0,
+                            onClick = { onMove(index, index - 1) },
+                            contentPadding = PaddingValues(horizontal = 8.dp)) { Text("▲") }
+                        TextButton(enabled = orderMode == "Manual" && index < categories.lastIndex,
+                            onClick = { onMove(index, index + 1) },
+                            contentPadding = PaddingValues(horizontal = 8.dp)) { Text("▼") }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Selesai") } }
+    )
 }
 
 @Composable
