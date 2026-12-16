@@ -790,7 +790,7 @@ fun M3UStudioApp() {
     }
     val allCategoryNames = listOf("Semua") + orderedCategoryNames
     fun moveCategory(from: String, to: String) {
-        if (from == to) return
+        if (from == to || from == "Semua" || to == "Semua") return
         val current = orderedCategoryNames.toMutableList()
         val fromIndex = current.indexOf(from)
         val toIndex = current.indexOf(to)
@@ -3488,7 +3488,7 @@ private fun CategoryReorderChips(
             var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
             FilterChip(
                 selected = selectedCategory == category,
-                onClick = { if (!reorderActive) onSelect(category) },
+                onClick = { if (reorderActive) onTouch() else onSelect(category) },
                 modifier = Modifier
                     .onGloballyPositioned { coordinates = it; bounds[category] = it.boundsInRoot() }
                     .graphicsLayer { rotationZ = if (reorderActive) angle else 0f }
