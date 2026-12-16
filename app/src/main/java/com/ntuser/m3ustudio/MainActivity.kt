@@ -995,25 +995,46 @@ fun M3UStudioApp() {
                 modifier = Modifier.fillMaxSize().background(Color.Black)
             )
 
-            Row(
-                modifier = Modifier.align(Alignment.TopEnd).padding(5.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                FilledTonalButton(
-                    onClick = { showTrackDialog(C.TRACK_TYPE_TEXT, "Pilih Subtitle") },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                ) { Text("CC") }
+            Box(
+                modifier = Modifier.fillMaxSize().clickable(
+                    indication = null,
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                ) {
+                    showPlayerControls = true
+                    playerControlsActivity++
+                }
+            )
 
-                FilledTonalButton(
-                    onClick = { showTrackDialog(C.TRACK_TYPE_AUDIO, "Pilih Audio") },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                ) { Text("♫ Audio") }
+            if (showPlayerControls) {
+                Row(
+                    modifier = Modifier.align(Alignment.TopEnd).padding(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilledTonalButton(
+                        onClick = {
+                            playerControlsActivity++
+                            showTrackDialog(C.TRACK_TYPE_TEXT, "Pilih Subtitle")
+                        },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ) { Text("CC") }
 
-                FilledTonalButton(
-                    onClick = { isFullscreen = !isFullscreen },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                ) { Text(if (fullscreen) "⛶ Keluar" else "⛶") }
+                    FilledTonalButton(
+                        onClick = {
+                            playerControlsActivity++
+                            showTrackDialog(C.TRACK_TYPE_AUDIO, "Pilih Audio")
+                        },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ) { Text("♫") }
+
+                    FilledTonalButton(
+                        onClick = {
+                            playerControlsActivity++
+                            isFullscreen = !isFullscreen
+                        },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ) { Text(if (fullscreen) "⛶ Keluar" else "⛶") }
+                }
             }
 
         }
