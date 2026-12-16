@@ -72,6 +72,9 @@ object M3uCategory {
         )
     )
 
+    private val whitespaceRegex = Regex("\\s+")
+    private val invalidCharacterRegex = Regex("[^a-z0-9 ]")
+
     private val categoryAliases = mapOf(
         "sport" to "Sports", "sports" to "Sports", "sport tv" to "Sports",
         "sports hd" to "Sports", "movie" to "Movies", "movies" to "Movies",
@@ -90,25 +93,22 @@ object M3uCategory {
         value.lowercase()
             .replace("_", " ")
             .replace("-", " ")
-            .replace(Regex("[^a-z0-9 ]"), " ")
-            .replace(Regex("\\s+"), " ")
+            .replace(invalidCharacterRegex, " ")
+            .replace(whitespaceRegex, " ")
             .trim()
 
-    private fun containsKeyword(text: String, keyword: String): Boolean {
-        val normalizedText = " $text "
-        val normalizedKeyword = normalize(keyword)
-        if (normalizedKeyword.isBlank()) return false
-        return normalizedText.contains(" $normalizedKeyword ")
+    private val normalizedCategoryKeywords = categoryKeywords.mapValues { (_, keywords) ->
+        keywords.map(::normalize).filter { it.isNotBlank() }
     }
 
     private fun detectFromText(value: String): String {
-        val text = normalize(value)
-        if (text.isBlank()) return "Others"
+        val text = " ${normalize(value)} "
+        if (text == "  ") return "Others"
 
         // Kata kunci lebih khusus diperiksa dahulu supaya saluran sukan
         // seperti Astro Arena tidak tersalah diletakkan sebagai Local.
-        for ((category, keywords) in categoryKeywords) {
-            if (keywords.any { containsKeyword(text, it) }) return category
+        for ((category, keywords) in normalizedCategoryKeywords) {
+            if (keywords.any { text.contains(" $it ") }) return category
         }
         return "Others"
     }
