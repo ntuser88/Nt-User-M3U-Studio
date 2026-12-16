@@ -1393,10 +1393,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                 Column(
                                                     modifier = Modifier.weight(1f)
                                                         .clickable {
-                                                            showPlaybackError = false
-                                                            showPlayerStatusPopup = true
-                                                            playingChannel = channel
-                                                            M3uPlayer.play(context, channel)
+                                                            playChannel(channel)
                                                         }
                                                         .focusable()
                                                         .padding(
@@ -1408,6 +1405,11 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                         verticalAlignment = Alignment.CenterVertically,
                                                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                                                     ) {
+                                                        Text(
+                                                            "${channel.channelNumber}",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.primary
+                                                        )
                                                         Text(
                                                             channel.name,
                                                             modifier = Modifier.weight(1f),
