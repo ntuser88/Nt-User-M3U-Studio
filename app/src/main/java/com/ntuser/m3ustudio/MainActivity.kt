@@ -497,8 +497,7 @@ fun M3UStudioApp() {
                             val index = ordered.indexOfFirst { it.id == playingChannel?.id }
                             val target = if (index < 0) ordered.firstOrNull() else ordered.getOrNull(index + 1)
                             if (target != null) playChannel(target)
-                            true
-                        }
+                            true                        }
                         event.keyCode == KeyEvent.KEYCODE_CHANNEL_DOWN ||
                             event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN -> {
                             val ordered = channels.sortedBy { it.channelNumber }
@@ -517,7 +516,7 @@ fun M3UStudioApp() {
 
     LaunchedEffect(playerControlsActivity) {
         showPlayerControls = true
-        delay(30_000)
+        delay(15_000)
         showPlayerControls = false
     }
 
@@ -997,8 +996,7 @@ fun M3UStudioApp() {
 
             Box(
                 modifier = Modifier.fillMaxSize().clickable(
-                    indication = null,
-                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    indication = null,                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 ) {
                     showPlayerControls = true
                     playerControlsActivity++
@@ -1025,7 +1023,7 @@ fun M3UStudioApp() {
                             showTrackDialog(C.TRACK_TYPE_AUDIO, "Pilih Audio")
                         },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                    ) { Text("♫") }
+                    ) { Text("🔊") }
 
                     FilledTonalButton(
                         onClick = {
@@ -1178,6 +1176,16 @@ fun M3UStudioApp() {
                                             }
                                         )
                                     }
+                                    IconButton(
+                                        onClick = { isFullscreen = true },
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Text(
+                                            "✕",
+                                            color = MaterialTheme.colorScheme.error,
+                                            style = MaterialTheme.typography.titleMedium
+                                        )
+                                    }
                                 }
 
                                 // BAR KOMPAK: TAJUK + CARIAN + SORT
@@ -1201,7 +1209,7 @@ fun M3UStudioApp() {
                                         OutlinedTextField(
                                             value = channelSearch,
                                             onValueChange = { channelSearch = it },
-                                            modifier = Modifier.weight(1f).height(48.dp),
+                                            modifier = Modifier.weight(0.82f).height(42.dp),
                                             shape = RoundedCornerShape(7.dp),
                                             placeholder = {
                                                 Text("Cari saluran...", style = MaterialTheme.typography.labelSmall)
@@ -1211,7 +1219,6 @@ fun M3UStudioApp() {
                                             trailingIcon = {
                                                 IconButton(onClick = {
                                                     channelSearch = ""
-                                                    showChannelSearch = false
                                                 }) { Text("✕") }
                                             }
                                         )
@@ -1498,7 +1505,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     }
                                 }
                             }
-
                             // PANEL KANAN: VIDEO PLAYER - 60%
                             Box(
                                 modifier = Modifier.weight(0.60f).fillMaxHeight()
@@ -1998,7 +2004,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             }
                                         }
                                     }
-
                                     if (selectionMode) {
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
@@ -2497,8 +2502,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     )
                                     Spacer(modifier = Modifier.height(5.dp))
                                     LazyColumn(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                                        modifier = Modifier.weight(1f),                                        verticalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
                                         items(studioThemes.drop(6)) { theme ->
                                             ThemeOption(
@@ -2997,8 +3001,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
             text = {
                 Column(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(9.dp)
-                ) {
+                    verticalArrangement = Arrangement.spacedBy(9.dp)                ) {
                     OutlinedButton(onClick = {
                         showImportSourceDialog = false
                         importLauncher.launch(arrayOf("*/*"))
