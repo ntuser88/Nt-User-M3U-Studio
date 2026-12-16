@@ -1590,7 +1590,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 modifier = Modifier.fillMaxWidth().height(205.dp)
                             )
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(9.dp),
                                 color = MaterialTheme.colorScheme.surface,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                 modifier = Modifier.fillMaxWidth()
@@ -3440,20 +3440,21 @@ private fun TrackSelectionOverlayDialog(
         )
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth(0.86f).heightIn(max = 430.dp),
-            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier.widthIn(min = 150.dp, max = 300.dp)
+                .heightIn(max = 360.dp),
+            shape = RoundedCornerShape(14.dp),
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.68f),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
             tonalElevation = 0.dp,
-            shadowElevation = 12.dp
+            shadowElevation = 8.dp
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text(
                     title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -3461,7 +3462,7 @@ private fun TrackSelectionOverlayDialog(
                 Column(
                     modifier = Modifier.weight(1f, fill = false)
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     if (trackType == C.TRACK_TYPE_TEXT) {
                         val disabled = trackType in player.trackSelectionParameters.disabledTrackTypes
@@ -3478,7 +3479,7 @@ private fun TrackSelectionOverlayDialog(
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text("Subtitle dimatikan", modifier = Modifier.weight(1f),
