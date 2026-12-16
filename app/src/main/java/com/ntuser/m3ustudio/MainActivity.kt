@@ -3414,7 +3414,7 @@ private fun TrackSelectionOverlayDialog(
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     if (trackType == C.TRACK_TYPE_TEXT) {
-                        val disabled = player.trackSelectionParameters.getTrackTypeDisabled(trackType)
+                        val disabled = trackType in player.trackSelectionParameters.disabledTrackTypes
                         Surface(
                             modifier = Modifier.fillMaxWidth().clickable {
                                 player.trackSelectionParameters =
