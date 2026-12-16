@@ -18,6 +18,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -1342,11 +1343,6 @@ fun M3UStudioApp() {
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1
                                     )
-                                    TextButton(
-                                        onClick = { showCategoryOrderDialog = true },
-                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                                    ) { Text("Susun") }
-
                                     if (showChannelSearch) {
                                         OutlinedTextField(
                                             value = channelSearch,
@@ -1764,7 +1760,11 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 allCategoryNames.forEach { category ->
                                     FilterChip(
                                         selected = selectedCategoryFilter == category,
-                                        onClick = { selectedCategoryFilter = category },
+                                        onClick = {},
+                                        modifier = Modifier.combinedClickable(
+                                            onClick = { selectedCategoryFilter = category },
+                                            onLongClick = { showCategoryOrderDialog = true }
+                                        ),
                                         label = { Text(category, maxLines = 1) }
                                     )
                                 }
@@ -2078,17 +2078,16 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.weight(1f)
                                         )
-                                        TextButton(onClick = { showCategoryOrderDialog = true }) {
-                                            Text("Susun")
-                                        }
                                     }
 
                                     playlistCategoryNames.forEach { category ->
                                         FilterChip(
                                             selected = selectedCategoryFilter == category,
-                                            onClick = {
-                                                selectedCategoryFilter = category
-                                            },
+                                            onClick = {},
+                                            modifier = Modifier.combinedClickable(
+                                                onClick = { selectedCategoryFilter = category },
+                                                onLongClick = { showCategoryOrderDialog = true }
+                                            ),
                                             label = { Text(category, maxLines = 1) }
                                         )
                                     }
