@@ -2965,6 +2965,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
             }
         }
     }
+    MaterialTheme(colorScheme = studioColorScheme(selectedTheme)) {
     if (showCategoryOrderDialog) {
         CategoryOrderDialog(
             categories = orderedCategoryNames,
@@ -3085,6 +3086,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                 TextButton(onClick = { driveFolderFiles = emptyList(); selectedDriveFiles = emptySet() }) { Text("Batal") }
             }
         )
+    }
     }
 
 }
