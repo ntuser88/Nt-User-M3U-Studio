@@ -335,6 +335,7 @@ fun M3UStudioApp() {
     var channels by remember { mutableStateOf(initialChannels) }
     var isProcessingPlaylist by remember { mutableStateOf(false) }
     var playlistProcessingMessage by remember { mutableStateOf("") }
+    var isMergingPlaylist by remember { mutableStateOf(false) }
 
     var importedPlaylists by remember {
         mutableStateOf(M3uStorage.loadPlaylists(context))
@@ -421,6 +422,7 @@ fun M3UStudioApp() {
 
         scope.launch {
             isProcessingPlaylist = true
+            isMergingPlaylist = mergeMode
             playlistProcessingMessage = if (mergeMode) {
                 "Menyediakan proses gabungan..."
             } else {
@@ -493,6 +495,7 @@ fun M3UStudioApp() {
             } finally {
                 isProcessingPlaylist = false
                 playlistProcessingMessage = ""
+                isMergingPlaylist = false
             }
         }
     }
@@ -2288,9 +2291,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                     onDismissRequest = {},
                     title = {
                         Text(
-                            if (playlistProcessingMessage.contains("gabungan") ||
-                                playlistProcessingMessage.contains("menggabungkan")
-                            ) "Sedang Merge Playlist" else "Sedang Import Playlist"
+                            if (isMergingPlaylist) "Sedang Merge Playlist" else "Sedang Import Playlist"
                         )
                     },
                     text = {
