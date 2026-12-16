@@ -1,206 +1,167 @@
-
 package com.ntuser.m3ustudio
 
 object M3uCategory {
 
-    private val categoryKeywords = mapOf(
+    data class CategoryReport(
+        val total: Int,
+        val changed: Int,
+        val unchanged: Int,
+        val others: Int
+    )
 
+    private val categoryKeywords = linkedMapOf(
         "Sports" to listOf(
-            "sport", "sports", "football", "soccer",
-            "bola", "futsal", "cricket", "tennis",
-            "badminton", "golf", "racing", "motogp",
-            "formula 1", "f1", "wrestling", "ufc",
-            "nba", "nfl", "mlb", "live sport"
+            "sport", "sports", "football", "soccer", "bola", "futsal",
+            "cricket", "tennis", "badminton", "golf", "racing", "motogp",
+            "moto gp", "formula 1", "f1", "wrestling", "ufc", "mma",
+            "nba", "nfl", "mlb", "live sport", "bein sports", "beinsports",
+            "supersport", "super sport", "espn", "fox sports", "astro arena",
+            "arena sport", "skysports", "sky sports", "eurosport"
         ),
-
         "Movies" to listOf(
-            "movie", "movies", "cinema", "film",
-            "box office", "hollywood", "action movie",
-            "horror movie", "thriller"
+            "movie", "movies", "cinema", "film", "films", "box office",
+            "hollywood", "action movie", "horror movie", "thriller",
+            "cinemax", "hbo hits", "hbo signature", "movie channel"
         ),
-
         "Series" to listOf(
-            "series", "tv series", "drama",
-            "dramas", "siri", "episod", "episode",
-            "telenovela", "kdrama", "k-drama"
+            "series", "tv series", "drama", "dramas", "siri", "episod",
+            "episode", "telenovela", "kdrama", "k drama", "korean drama",
+            "tvn", "one drama"
         ),
-
         "News" to listOf(
-            "news", "berita", "breaking news",
-            "world news", "international news"
+            "news", "berita", "breaking news", "world news",
+            "international news", "al jazeera", "cnn", "bbc news",
+            "cnbc", "bloomberg", "astro awani", "bernama"
         ),
-
         "Kids" to listOf(
-            "kids", "kid", "children", "child",
-            "cartoon", "animation", "animasi",
-            "disney junior", "nick jr"
+            "kids", "kid", "children", "child", "cartoon", "animation",
+            "animasi", "disney junior", "nick jr", "nickelodeon",
+            "boomerang", "cartoon network", "baby tv", "cbeebies"
         ),
-
         "Music" to listOf(
-            "music", "muzik", "mtv", "melody",
-            "hits", "radio music"
+            "music", "muzik", "mtv", "melody", "hits", "radio music",
+            "music video", "trace urban", "stingray"
         ),
-
         "Documentary" to listOf(
-            "documentary", "documentaries",
-            "dokumentari", "discovery",
-            "history channel", "nature"
+            "documentary", "documentaries", "dokumentari", "discovery",
+            "history channel", "national geographic", "nat geo",
+            "animal planet", "wildlife", "science channel"
         ),
-
         "Entertainment" to listOf(
-            "entertainment", "variety",
-            "reality show", "reality",
-            "comedy", "lifestyle", "variety show"
+            "entertainment", "variety", "reality show", "reality",
+            "comedy", "lifestyle", "variety show", "food network",
+            "travel channel", "tlc", "asian food network"
         ),
-
         "Religious" to listOf(
-            "religious", "islam", "islamic",
-            "muslim", "quran", "al quran",
-            "dakwah", "ceramah", "ustaz",
-            "hijrah", "tv alhijrah", "tv9"
+            "religious", "islam", "islamic", "muslim", "quran",
+            "al quran", "dakwah", "ceramah", "ustaz", "hijrah",
+            "tv alhijrah", "alhijrah", "madani channel"
         ),
-
-        "Local" to listOf(
-            "local", "malaysia", "malaysian",
-            "singapore", "indonesia",
-            "brunei", "astro", "rtm",
-            "tv1", "tv2", "tv3", "tv6",
-            "didik tv", "sukan rtm"
-        ),
-
         "Radio" to listOf(
-            "radio", "fm", "hot fm",
-            "sinar fm", "era fm", "hitz fm",
-            "suria fm", "mix fm"
+            "radio", "hot fm", "sinar fm", "era fm", "hitz fm",
+            "suria fm", "mix fm", "lite fm", "988 fm", "fly fm",
+            "zayan", "ikim fm", "my fm"
+        ),
+        "Local" to listOf(
+            "local", "malaysia", "malaysian", "singapore", "indonesia",
+            "brunei", "astro", "rtm", "tv1", "tv2", "tv3", "tv6",
+            "didik tv", "didik", "sukan rtm", "tv okey", "okei",
+            "ntv7", "8tv", "tv9", "tv alhijrah", "awani", "bernama",
+            "mediacorp", "rcti", "sctv", "indosiar", "trans tv",
+            "trans7", "tvri"
         )
     )
 
     private val categoryAliases = mapOf(
-
-        "sport" to "Sports",
-        "sports" to "Sports",
-        "sport tv" to "Sports",
-        "sports hd" to "Sports",
-
-        "movie" to "Movies",
-        "movies" to "Movies",
-        "cinema" to "Movies",
-        "films" to "Movies",
-
-        "series" to "Series",
-        "drama" to "Series",
-        "tv series" to "Series",
-
-        "news" to "News",
-        "berita" to "News",
-
-        "kid" to "Kids",
-        "kids" to "Kids",
-        "cartoons" to "Kids",
-        "children" to "Kids",
-
-        "music" to "Music",
-        "muzik" to "Music",
-
-        "documentaries" to "Documentary",
-        "dokumentari" to "Documentary",
-
-        "religion" to "Religious",
-        "religious" to "Religious",
-        "islamic" to "Religious",
-
-        "radio" to "Radio"
+        "sport" to "Sports", "sports" to "Sports", "sport tv" to "Sports",
+        "sports hd" to "Sports", "movie" to "Movies", "movies" to "Movies",
+        "cinema" to "Movies", "films" to "Movies", "series" to "Series",
+        "drama" to "Series", "tv series" to "Series", "news" to "News",
+        "berita" to "News", "kid" to "Kids", "kids" to "Kids",
+        "cartoons" to "Kids", "children" to "Kids", "music" to "Music",
+        "muzik" to "Music", "documentaries" to "Documentary",
+        "dokumentari" to "Documentary", "religion" to "Religious",
+        "religious" to "Religious", "islamic" to "Religious",
+        "entertainment" to "Entertainment", "radio" to "Radio",
+        "local" to "Local", "malaysia" to "Local"
     )
 
-    private fun normalize(value: String): String {
-        return value
-            .lowercase()
+    private fun normalize(value: String): String =
+        value.lowercase()
             .replace("_", " ")
             .replace("-", " ")
+            .replace(Regex("[^a-z0-9 ]"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
+
+    private fun containsKeyword(text: String, keyword: String): Boolean {
+        val normalizedText = " $text "
+        val normalizedKeyword = normalize(keyword)
+        if (normalizedKeyword.isBlank()) return false
+        return normalizedText.contains(" $normalizedKeyword ")
     }
 
-    fun detect(channelName: String): String {
+    private fun detectFromText(value: String): String {
+        val text = normalize(value)
+        if (text.isBlank()) return "Others"
 
-        val name = normalize(channelName)
-
+        // Kata kunci lebih khusus diperiksa dahulu supaya saluran sukan
+        // seperti Astro Arena tidak tersalah diletakkan sebagai Local.
         for ((category, keywords) in categoryKeywords) {
-
-            if (keywords.any { keyword ->
-                    name.contains(normalize(keyword))
-                }
-            ) {
-                return category
-            }
+            if (keywords.any { containsKeyword(text, it) }) return category
         }
-
         return "Others"
     }
 
+    fun detect(channelName: String): String = detectFromText(channelName)
+
     fun normalizeCategory(category: String): String {
-
         val value = normalize(category)
+        if (value.isBlank() || value in setOf(
+                "uncategorized", "undefined", "null", "none", "n a"
+            )
+        ) return "Others"
 
-        if (value.isBlank() ||
-            value == "uncategorized" ||
-            value == "undefined" ||
-            value == "null"
-        ) {
-            return "Others"
-        }
-
-        categoryAliases[value]?.let {
-            return it
-        }
-
-        for ((standardCategory, keywords) in categoryKeywords) {
-
-            if (
-                keywords.any { keyword ->
-                    value == normalize(keyword)
-                }
-            ) {
-                return standardCategory
-            }
-        }
-
-        return category.trim()
+        categoryAliases[value]?.let { return it }
+        return detectFromText(value).takeIf { it != "Others" }
+            ?: category.trim().ifBlank { "Others" }
     }
 
-    fun organize(
+    fun organize(channels: List<M3uChannel>): List<M3uChannel> =
+        organizeWithReport(channels).first
+
+    fun organizeWithReport(
         channels: List<M3uChannel>
-    ): List<M3uChannel> {
+    ): Pair<List<M3uChannel>, CategoryReport> {
+        var changed = 0
+        var others = 0
 
-        return channels.map { channel ->
+        val organized = channels.map { channel ->
+            val nameCategory = detect(channel.name)
+            val metadataCategory = normalizeCategory(channel.category)
 
-            val detectedCategory = detect(channel.name)
-
-            val originalCategory = normalizeCategory(
-                channel.category
-            )
-
+            // Nama saluran yang jelas diberi keutamaan. Jika tiada padanan,
+            // kekalkan kategori asal yang masih bermakna.
             val finalCategory = when {
-
-                // Kategori asal kosong atau tidak diketahui
+                nameCategory != "Others" -> nameCategory
                 channel.category.isBlank() ||
-                normalize(channel.category) == "uncategorized" ||
-                normalize(channel.category) == "undefined" ||
-                normalize(channel.category) == "null" ->
-                    detectedCategory
-
-                // Nama saluran memberikan petunjuk kategori yang jelas
-                detectedCategory != "Others" ->
-                    detectedCategory
-
-                // Kekalkan kategori asal yang masih berguna
-                else ->
-                    originalCategory
+                    normalize(channel.category) in setOf(
+                        "uncategorized", "undefined", "null", "none", "n a"
+                    ) -> "Others"
+                else -> metadataCategory
             }
 
-            channel.copy(
-                category = finalCategory
-            )
+            if (channel.category.trim() != finalCategory) changed++
+            if (finalCategory == "Others") others++
+
+            channel.copy(category = finalCategory)
         }
+
+        return organized to CategoryReport(
+            total = channels.size,
+            changed = changed,
+            unchanged = channels.size - changed,
+            others = others
+        )
     }
 }
