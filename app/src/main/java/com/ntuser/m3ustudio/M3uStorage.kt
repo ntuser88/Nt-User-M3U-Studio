@@ -121,6 +121,35 @@ object M3uStorage {
             .apply()
     }
 
+    // FUNGSI BAHARU: MENAMAKAN SEMULA PLAYLIST
+    fun renamePlaylist(
+        context: Context,
+        playlistId: String,
+        newName: String
+    ): Boolean {
+        val cleanName = newName.trim()
+
+        if (cleanName.isBlank()) return false
+
+        val playlists = loadPlaylists(context)
+
+        if (playlists.none { it.id == playlistId }) {
+            return false
+        }
+
+        val updatedPlaylists = playlists.map { playlist ->
+            if (playlist.id == playlistId) {
+                playlist.copy(name = cleanName)
+            } else {
+                playlist
+            }
+        }
+
+        savePlaylists(context, updatedPlaylists)
+
+        return true
+    }
+
     private fun loadManualIds(context: Context): MutableSet<String> {
         val json = preferences(context).getString(
             KEY_MANUAL_IDS,
