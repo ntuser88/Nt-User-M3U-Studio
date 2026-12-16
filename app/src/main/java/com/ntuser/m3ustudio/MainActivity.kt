@@ -28,8 +28,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.round
 import kotlin.math.roundToInt
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -1596,6 +1596,12 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         val isCurrent = playingChannel?.id == channel.id
                                         val status = streamStatus[channel.id]
 
+                                        SwipeToRevealDelete(
+                                            onDelete = {
+                                                deleteChannelsKeepingNavigation(setOf(channel.id))
+                                                Toast.makeText(context, "Saluran dipadam", Toast.LENGTH_SHORT).show()
+                                            }
+                                        ) {
                                         Surface(
                                             shape = RoundedCornerShape(6.dp),
                                             color = if (isCurrent)
@@ -1703,6 +1709,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
 
 
                                             }
+                                        }
                                         }
                                     }
                                 }
@@ -1858,6 +1865,12 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 items(playerChannels, key = { it.id }) { channel ->
                                     val isCurrent = playingChannel?.id == channel.id
                                     val status = streamStatus[channel.id]
+                                    SwipeToRevealDelete(
+                                        onDelete = {
+                                            deleteChannelsKeepingNavigation(setOf(channel.id))
+                                            Toast.makeText(context, "Saluran dipadam", Toast.LENGTH_SHORT).show()
+                                        }
+                                    ) {
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
                                         color = if (isCurrent)
@@ -1938,6 +1951,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             }
 
                                         }
+                                    }
                                     }
                                 }
                             }
