@@ -364,30 +364,6 @@ fun M3UStudioApp() {
         }
     }
 
-    if (showExitConfirmation) {
-        AlertDialog(
-            onDismissRequest = { showExitConfirmation = false },
-            title = { Text("Tutup aplikasi?") },
-            text = { Text("Adakah anda pasti mahu keluar daripada aplikasi?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showExitConfirmation = false
-                    activity?.finish()
-                }) {
-                    Text("Ya, keluar")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showExitConfirmation = false }) {
-                    Text("Batal")
-                }
-            },
-            containerColor = MaterialTheme.colorScheme.surface,
-            titleContentColor = MaterialTheme.colorScheme.onSurface,
-            textContentColor = MaterialTheme.colorScheme.onSurface
-        )
-    }
-
     var showAddDialog by remember { mutableStateOf(false) }
     var editingChannel by remember { mutableStateOf<M3uChannel?>(null) }
 
@@ -1159,6 +1135,30 @@ fun M3UStudioApp() {
     }
 
     MaterialTheme(colorScheme = studioColorScheme(selectedTheme)) {
+    if (showExitConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showExitConfirmation = false },
+            title = { Text("Tutup aplikasi?") },
+            text = { Text("Adakah anda pasti mahu keluar daripada aplikasi?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showExitConfirmation = false
+                    activity?.finish()
+                }) {
+                    Text("Ya, keluar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExitConfirmation = false }) {
+                    Text("Batal")
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface
+        )
+    }
+
         val currentDensity = LocalDensity.current
         CompositionLocalProvider(
             LocalDensity provides Density(
