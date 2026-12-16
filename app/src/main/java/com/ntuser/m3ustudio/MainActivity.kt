@@ -20,6 +20,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -2118,17 +2119,20 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         )
                                     }
 
-                                    playlistCategoryNames.forEach { category ->
-                                        FilterChip(
-                                            selected = selectedCategoryFilter == category,
-                                            onClick = {},
-                                            modifier = Modifier.combinedClickable(
-                                                onClick = { selectedCategoryFilter = category },
-                                                onLongClick = { showCategoryOrderDialog = true }
-                                            ),
-                                            label = { Text(category, maxLines = 1) }
-                                        )
-                                    }
+                                    CategoryReorderChips(
+                                        categories = playlistCategoryNames,
+                                        selectedCategory = selectedCategoryFilter,
+                                        reorderActive = categoryReorderActive,
+                                        onSelect = { selectedCategoryFilter = it },
+                                        onLongPress = {
+                                            categoryReorderActive = true
+                                            categoryReorderActivity++
+                                        },
+                                        onTouch = { categoryReorderActivity++ },
+                                        onMove = { category, direction ->
+                                            moveCategory(category, direction)
+                                        }
+                                    )
                                 }
 
                                 Column(
