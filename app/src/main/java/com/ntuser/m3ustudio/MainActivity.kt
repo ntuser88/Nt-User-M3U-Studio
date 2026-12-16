@@ -1,4 +1,3 @@
-
 package com.ntuser.m3ustudio
 
 import android.app.Activity
@@ -526,7 +525,12 @@ fun M3UStudioApp() {
                 val fileName = getPlaylistFileName(uri)
                 val content = M3uFileManager.readFromUri(context, uri)
                 val imported = M3uParser.parse(content)
-                val merged = M3uMerger.merge(listOf(channels, imported))
+
+                // MERGE DAN SUSUN KATEGORI SECARA AUTOMATIK
+                val merged = M3uMerger.mergeAndOrganize(
+                    listOf(channels, imported)
+                )
+
                 M3uStorage.registerImportedPlaylist(
                     context, fileName, imported, merged
                 )
@@ -560,7 +564,12 @@ fun M3UStudioApp() {
                 val content = M3uFileManager.readFromUri(context, uri)
                 val imported = M3uParser.parse(content)
                 val oldCount = channels.size
-                val merged = M3uMerger.merge(listOf(channels, imported))
+
+                // MERGE DAN SUSUN KATEGORI SECARA AUTOMATIK
+                val merged = M3uMerger.mergeAndOrganize(
+                    listOf(channels, imported)
+                )
+
                 M3uStorage.registerImportedPlaylist(
                     context, fileName, imported, merged
                 )
@@ -943,7 +952,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         value = channelSearch,
                                         onValueChange = { channelSearch = it },
                                         modifier = Modifier.weight(1f)
-                                            .height(56.dp),
+                                            .height(48.dp),
                                         shape = RoundedCornerShape(7.dp),
                                         placeholder = {
                                             Text(
@@ -1394,8 +1403,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                     }
                 }
 
-               
-                // =================================================
+                                // =================================================
                 // TAB 2: PLAYLIST
                 // =================================================
 
@@ -2351,9 +2359,12 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         M3uCategory.detect(name)
                                     }
                                 )
-                                val updatedChannels = M3uMerger.merge(
+
+                                // MERGE DAN SUSUN KATEGORI SECARA AUTOMATIK
+                                val updatedChannels = M3uMerger.mergeAndOrganize(
                                     listOf(channels, listOf(newChannel))
                                 )
+
                                 val savedChannel = updatedChannels.firstOrNull {
                                     it.url.trim() == newChannel.url.trim()
                                 }
