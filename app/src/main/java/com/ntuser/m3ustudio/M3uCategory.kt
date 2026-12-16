@@ -74,6 +74,10 @@ object M3uCategory {
             "ntv7", "8tv", "tv9", "tv alhijrah", "awani", "bernama",
             "mediacorp", "rcti", "sctv", "indosiar", "trans tv",
             "trans7", "tvri"
+        ),
+        "TV" to listOf(
+            "television", "tv channel", "tv channels", "tv station",
+            "tv network", "broadcast channel", "free to air", "fta"
         )
     )
 
@@ -121,7 +125,7 @@ object M3uCategory {
 
     fun detect(channelName: String): String = detectFromText(channelName)
 
-    // Hanya pulangkan salah satu daripada 11 kategori utama atau Others.
+    // Hanya pulangkan salah satu daripada 12 kategori utama atau Others.
     fun normalizeCategory(category: String): String {
         val value = normalize(category)
         if (value.isBlank() || value in setOf(
@@ -144,16 +148,9 @@ object M3uCategory {
         var others = 0
 
         val organized = channels.map { channel ->
-            val nameCategory = detect(channel.name)
-            val metadataCategory = normalizeCategory(channel.category)
-
-            // Utamakan nama saluran; jika tiada padanan, gunakan group-title
-            // daripada playlist jika ia sepadan dengan kategori yang disokong.
-            val finalCategory = if (nameCategory != "Others") {
-                nameCategory
-            } else {
-                metadataCategory
-            }
+            // Klasifikasi berdasarkan nama saluran sahaja.
+            // Kategori asal (group-title) daripada playlist sengaja diabaikan.
+            val finalCategory = detect(channel.name)
 
             if (channel.category.trim() != finalCategory) changed++
             if (finalCategory == "Others") others++
