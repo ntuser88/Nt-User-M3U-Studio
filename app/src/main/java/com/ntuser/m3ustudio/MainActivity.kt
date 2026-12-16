@@ -483,16 +483,24 @@ fun M3UStudioApp() {
             isProcessingPlaylist = true
             try {
                 val currentChannels = channels.toList()
-                val updated = withContext(Dispatchers.Default) {
-                    M3uCategory.organize(currentChannels)
+                val result = withContext(Dispatchers.Default) {
+                    M3uCategory.organizeWithReport(currentChannels)
                 }
+                val updated = result.first
+                val report = result.second
+
                 withContext(Dispatchers.IO) {
                     M3uStorage.save(context, updated)
                 }
                 updateChannelsState(updated)
+
+                val message = "Auto Category selesai\\n" +
+                    "Kategori diubah: ${report.changed}\\n" +
+                    "Tidak berubah: ${report.unchanged}\\n" +
+                    "Tidak dikenal pasti (Others): ${report.others}"
+
                 Toast.makeText(
-                    context, "Kategori berjaya dikemas kini",
-                    Toast.LENGTH_SHORT
+                    context, message, Toast.LENGTH_LONG
                 ).show()
             } catch (e: CancellationException) {
                 throw e
