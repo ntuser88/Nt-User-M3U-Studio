@@ -46,6 +46,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.view.WindowInsetsCompat
+import androidx.documentfile.provider.DocumentFile
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.C
 import androidx.media3.ui.PlayerView
@@ -56,6 +57,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
+import java.net.HttpURLConnection
+import java.net.URL
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -338,6 +341,12 @@ fun M3UStudioApp() {
     var playlistProcessingTitle by remember { mutableStateOf("Sedang Memproses") }
     var isMergingPlaylist by remember { mutableStateOf(false) }
 
+    var showImportSourceDialog by remember { mutableStateOf(false) }
+    var importMergeMode by remember { mutableStateOf(false) }
+    var importUrl by remember { mutableStateOf("") }
+    var driveFolderFiles by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var selectedDriveFiles by remember { mutableStateOf<Set<Uri>>(emptySet()) }
+
     var importedPlaylists by remember {
         mutableStateOf(M3uStorage.loadPlaylists(context))
     }
@@ -418,82 +427,28 @@ fun M3UStudioApp() {
         return fileName.ifBlank { "Playlist M3U" }
     }
 
-    fun processPlaylistFile(uri: Uri, mergeMode: Boolean) {
-        if (isProcessingPlaylist) return
-
+    fun processPlaylistFiles(uris: List<Uri>, mergeMode: Boolean) {
+        if (isProcessingPlaylist || uris.isEmpty()) return
         scope.launch {
             isProcessingPlaylist = true
             isMergingPlaylist = mergeMode
             playlistProcessingTitle = if (mergeMode) "Sedang Merge Playlist" else "Sedang Import Playlist"
-            playlistProcessingMessage = if (mergeMode) {
-                "Menyediakan proses gabungan..."
-            } else {
-                "Menyediakan proses import..."
-            }
-
+            playlistProcessingMessage = "Membaca fail playlist..."
             try {
                 val existingChannels = channels.toList()
                 val oldCount = existingChannels.size
-
-                playlistProcessingMessage = "Membaca fail playlist..."
                 val fileDetails = withContext(Dispatchers.IO) {
-                    val fileName = getPlaylistFileName(uri)
-                    val content = M3uFileManager.readFromUri(context, uri)
-                    fileName to content
+                    val items = uris.map { uri ->
+                        getPlaylistFileName(uri) to M3uFileManager.readFromUri(context, uri)
+                    }
+                    val label = if (items.size == 1) items.first().first else "Google Drive Folder (${items.size} fail)"
+                    label to items.joinToString("\n") { it.second }
                 }
-
-                playlistProcessingMessage = "Menganalisis saluran dalam playlist..."
-                val imported = withContext(Dispatchers.Default) {
-                    M3uParser.parse(fileDetails.second)
-                }
-
-                if (imported.isEmpty()) {
-                    Toast.makeText(
-                        context,
-                        "Tiada saluran sah ditemui dalam fail M3U",
-                        Toast.LENGTH_LONG
-                    ).show()
-                    return@launch
-                }
-
-                playlistProcessingMessage = "Menyusun dan menggabungkan saluran..."
-                val merged = withContext(Dispatchers.Default) {
-                    M3uMerger.mergeAndOrganize(
-                        listOf(existingChannels, imported)
-                    )
-                }
-
-                playlistProcessingMessage = "Menyimpan playlist..."
-                val playlists = withContext(Dispatchers.IO) {
-                    M3uStorage.registerImportedPlaylist(
-                        context, fileDetails.first, imported, merged
-                    )
-                    M3uStorage.save(context, merged)
-                    M3uStorage.loadPlaylists(context)
-                }
-
-                updateChannelsState(merged)
-                importedPlaylists = playlists
-                selectedPlaylistId = playlists.lastOrNull()?.id
-                selectedCategoryFilter = "Semua"
-                searchQuery = ""
-                selectionMode = false
-
-                val message = if (mergeMode) {
-                    "${merged.size - oldCount} saluran baharu berjaya digabungkan"
-                } else {
-                    "${imported.size} saluran berjaya diimport"
-                }
-                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                processPlaylistContentInternal(fileDetails.first, fileDetails.second, mergeMode, existingChannels, oldCount)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val message = if (mergeMode) {
-                    "Gagal menggabungkan playlist: ${e.message}"
-                } else {
-                    "Gagal membaca fail M3U: ${e.message}"
-                }
-                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "Gagal membaca playlist: ${e.message}", Toast.LENGTH_LONG).show()
             } finally {
                 isProcessingPlaylist = false
                 playlistProcessingMessage = ""
@@ -501,6 +456,98 @@ fun M3UStudioApp() {
                 isMergingPlaylist = false
             }
         }
+    }
+
+    suspend fun processPlaylistContentInternal(
+        fileName: String, content: String, mergeMode: Boolean,
+        existingChannels: List<M3uChannel>, oldCount: Int
+    ) {
+        playlistProcessingMessage = "Menganalisis saluran dalam playlist..."
+        val imported = withContext(Dispatchers.Default) { M3uParser.parse(content) }
+        if (imported.isEmpty()) {
+            Toast.makeText(context, "Tiada saluran sah ditemui dalam sumber import", Toast.LENGTH_LONG).show()
+            return
+        }
+        playlistProcessingMessage = "Menyusun dan menggabungkan saluran..."
+        val merged = withContext(Dispatchers.Default) {
+            M3uMerger.mergeAndOrganize(listOf(existingChannels, imported))
+        }
+        playlistProcessingMessage = "Menyimpan playlist..."
+        val playlists = withContext(Dispatchers.IO) {
+            M3uStorage.registerImportedPlaylist(context, fileName, imported, merged)
+            M3uStorage.save(context, merged)
+            M3uStorage.loadPlaylists(context)
+        }
+        updateChannelsState(merged)
+        importedPlaylists = playlists
+        selectedPlaylistId = playlists.lastOrNull()?.id
+        selectedCategoryFilter = "Semua"
+        searchQuery = ""
+        selectionMode = false
+        val message = if (mergeMode) "${merged.size - oldCount} saluran baharu berjaya digabungkan"
+            else "${imported.size} saluran berjaya diimport"
+        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+    }
+
+    fun processPlaylistFile(uri: Uri, mergeMode: Boolean) {
+        processPlaylistFiles(listOf(uri), mergeMode)
+    }
+
+    fun processPlaylistUrl(rawUrl: String, mergeMode: Boolean) {
+        val cleanUrl = rawUrl.trim()
+        if (!(cleanUrl.startsWith("https://", true) || cleanUrl.startsWith("http://", true))) {
+            Toast.makeText(context, "Sila masukkan URL http:// atau https:// yang sah", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (isProcessingPlaylist) return
+        scope.launch {
+            isProcessingPlaylist = true
+            isMergingPlaylist = mergeMode
+            playlistProcessingTitle = if (mergeMode) "Sedang Merge Playlist" else "Sedang Import Playlist"
+            playlistProcessingMessage = "Memuat turun playlist daripada URL..."
+            try {
+                val downloaded = withContext(Dispatchers.IO) {
+                    val connection = (URL(cleanUrl).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 15000
+                        readTimeout = 30000
+                        requestMethod = "GET"
+                        setRequestProperty("User-Agent", "NT-User-M3U-Studio/1.0")
+                        instanceFollowRedirects = true
+                    }
+                    try {
+                        val code = connection.responseCode
+                        if (code !in 200..299) error("HTTP $code")
+                        connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    } finally { connection.disconnect() }
+                }
+                val existing = channels.toList()
+                processPlaylistContentInternal("Playlist URL", downloaded, mergeMode, existing, existing.size)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Toast.makeText(context, "Gagal memuat turun URL: ${e.message}", Toast.LENGTH_LONG).show()
+            } finally {
+                isProcessingPlaylist = false
+                playlistProcessingMessage = ""
+                playlistProcessingTitle = "Sedang Memproses"
+                isMergingPlaylist = false
+            }
+        }
+    }
+
+    fun findM3uFiles(folder: DocumentFile): List<Uri> {
+        val found = mutableListOf<Uri>()
+        fun scan(directory: DocumentFile) {
+            directory.listFiles().forEach { child ->
+                if (child.isDirectory) scan(child)
+                else {
+                    val name = child.name.orEmpty().lowercase()
+                    if (name.endsWith(".m3u") || name.endsWith(".m3u8")) found.add(child.uri)
+                }
+            }
+        }
+        scan(folder)
+        return found
     }
 
     fun autoOrganizeCategories() {
@@ -665,6 +712,25 @@ fun M3UStudioApp() {
     // =====================================================
     // MERGE PLAYLIST
     // =====================================================
+
+    val driveFolderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri ->
+        if (treeUri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    treeUri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: Exception) { }
+            val folder = DocumentFile.fromTreeUri(context, treeUri)
+            val files = if (folder != null) findM3uFiles(folder) else emptyList()
+            driveFolderFiles = files
+            selectedDriveFiles = files.toSet()
+            if (files.isEmpty()) Toast.makeText(
+                context, "Tiada fail .m3u atau .m3u8 ditemui dalam folder", Toast.LENGTH_LONG
+            ).show()
+        }
+    }
 
     val mergeLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -1576,13 +1642,13 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     ) { Text("+ Tambah Saluran") }
 
                                     OutlinedButton(
-                                        onClick = { importLauncher.launch(arrayOf("*/*")) },
+                                        onClick = { importMergeMode = false; showImportSourceDialog = true },
                                         modifier = Modifier.fillMaxWidth(),
                                         contentPadding = PaddingValues(6.dp)
                                     ) { Text("Import M3U") }
 
                                     OutlinedButton(
-                                        onClick = { mergeLauncher.launch(arrayOf("*/*")) },
+                                        onClick = { importMergeMode = true; showImportSourceDialog = true },
                                         modifier = Modifier.fillMaxWidth(),
                                         contentPadding = PaddingValues(6.dp)
                                     ) { Text("Merge Playlist") }
@@ -1897,10 +1963,10 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     Text("+ Tambah")
                                 }
                                 OutlinedButton(
-                                    onClick = { importLauncher.launch(arrayOf("*/*")) }
+                                    onClick = { importMergeMode = false; showImportSourceDialog = true }
                                 ) { Text("Import") }
                                 OutlinedButton(
-                                    onClick = { mergeLauncher.launch(arrayOf("*/*")) }
+                                    onClick = { importMergeMode = true; showImportSourceDialog = true }
                                 ) { Text("Merge") }
                                 OutlinedButton(
                                     onClick = {
@@ -2703,6 +2769,104 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
             }
         }
     }
+    if (showImportSourceDialog) {
+        AlertDialog(
+            onDismissRequest = { showImportSourceDialog = false },
+            title = { Text(if (importMergeMode) "Pilih Sumber Merge" else "Pilih Sumber Import") },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    OutlinedButton(onClick = {
+                        showImportSourceDialog = false
+                        importLauncher.launch(arrayOf("*/*"))
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Storage Telefon") }
+                    OutlinedButton(onClick = {
+                        showImportSourceDialog = false
+                        driveFolderLauncher.launch(null)
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Google Drive Folder") }
+                    OutlinedButton(onClick = {
+                        showImportSourceDialog = false
+                        importLauncher.launch(arrayOf("*/*"))
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Google Drive – Pilih Fail") }
+                    HorizontalDivider()
+                    Text("Import melalui URL", style = MaterialTheme.typography.titleSmall)
+                    OutlinedTextField(
+                        value = importUrl, onValueChange = { importUrl = it },
+                        label = { Text("URL M3U / M3U8") },
+                        placeholder = { Text("https://contoh.com/playlist.m3u") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        singleLine = true, modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(onClick = {
+                        val url = importUrl
+                        showImportSourceDialog = false
+                        processPlaylistUrl(url, importMergeMode)
+                    }, enabled = importUrl.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+                        Text(if (importMergeMode) "Muat Turun & Merge URL" else "Muat Turun & Import URL")
+                    }
+                    Text(
+                        "Google Drive dibuka melalui pemilih dokumen Android. Pilih akaun Drive apabila diminta.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = { TextButton(onClick = { showImportSourceDialog = false }) { Text("Tutup") } }
+        )
+    }
+
+    if (driveFolderFiles.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { driveFolderFiles = emptyList(); selectedDriveFiles = emptySet() },
+            title = { Text("Fail Playlist Dalam Folder") },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Pilih fail untuk diproses", modifier = Modifier.weight(1f))
+                        TextButton(onClick = {
+                            selectedDriveFiles = if (selectedDriveFiles.size == driveFolderFiles.size)
+                                emptySet() else driveFolderFiles.toSet()
+                        }) { Text(if (selectedDriveFiles.size == driveFolderFiles.size) "Nyahpilih" else "Pilih Semua") }
+                    }
+                    LazyColumn {
+                        items(driveFolderFiles) { fileUri ->
+                            val fileName = getPlaylistFileName(fileUri)
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    selectedDriveFiles = if (fileUri in selectedDriveFiles)
+                                        selectedDriveFiles - fileUri else selectedDriveFiles + fileUri
+                                }.padding(vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = fileUri in selectedDriveFiles,
+                                    onCheckedChange = { checked ->
+                                        selectedDriveFiles = if (checked) selectedDriveFiles + fileUri
+                                            else selectedDriveFiles - fileUri
+                                    }
+                                )
+                                Text(fileName, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = selectedDriveFiles.isNotEmpty(), onClick = {
+                    val chosen = selectedDriveFiles.toList()
+                    driveFolderFiles = emptyList()
+                    selectedDriveFiles = emptySet()
+                    processPlaylistFiles(chosen, importMergeMode)
+                }) { Text("Import ${selectedDriveFiles.size} Fail") }
+            },
+            dismissButton = {
+                TextButton(onClick = { driveFolderFiles = emptyList(); selectedDriveFiles = emptySet() }) { Text("Batal") }
+            }
+        )
+    }
+
 }
 
 // =====================================================
