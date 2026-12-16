@@ -1,4 +1,3 @@
-
 package com.ntuser.m3ustudio
 
 import android.app.Activity
@@ -46,6 +45,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.C
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.TrackSelectionDialogBuilder
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -424,6 +424,29 @@ fun M3UStudioApp() {
     var playingChannel by remember { mutableStateOf<M3uChannel?>(null) }
     var showPlaybackError by remember { mutableStateOf(false) }
 
+    // Popup status untuk Player landscape.
+    var showPlayerStatusPopup by remember {
+        mutableStateOf(false)
+    }
+
+    LaunchedEffect(playingChannel?.id) {
+        if (playingChannel != null) {
+            showPlayerStatusPopup = true
+            delay(3500)
+            if (M3uPlayer.playbackError.value.isBlank()) {
+                showPlayerStatusPopup = false
+            }
+        } else {
+            showPlayerStatusPopup = false
+        }
+    }
+
+    LaunchedEffect(M3uPlayer.playbackError.value) {
+        if (M3uPlayer.playbackError.value.isNotBlank()) {
+            showPlayerStatusPopup = true
+        }
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             M3uPlayer.release()
@@ -757,7 +780,8 @@ fun M3UStudioApp() {
     @Composable
     fun VideoPlayerPanel(
         modifier: Modifier = Modifier,
-        fullscreen: Boolean = false
+        fullscreen: Boolean = false,
+        showStatusOverlay: Boolean = false
     ) {
         Box(modifier = modifier) {
             AndroidView(
@@ -777,6 +801,7 @@ fun M3UStudioApp() {
                 modifier = Modifier.fillMaxSize()
             )
 
+            // Butang CC, Audio dan Fullscreen kekal di atas video.
             Row(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -826,13 +851,109 @@ fun M3UStudioApp() {
                     Text(if (fullscreen) "⛶ Keluar" else "⛶")
                 }
             }
+
+            // Popup status dan ralat di tengah video.
+            if (showStatusOverlay &&
+                showPlayerStatusPopup &&
+                playingChannel != null
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .fillMaxWidth(0.82f),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(
+                        alpha = 0.94f
+                    ),
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.primary
+                    ),
+                    shadowElevation = 10.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(
+                            playingChannel?.name ?: "Saluran",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        Text(
+                            M3uPlayer.playbackStatus.value,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+
+                        if (M3uPlayer.playbackError.value.isNotBlank()) {
+                            Text(
+                                M3uPlayer.playbackError.value,
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                TextButton(
+                                    onClick = {
+                                        val report = """
+NT-USER M3U STUDIO - LAPORAN DIAGNOSTIK
+Saluran: ${playingChannel?.name ?: "-"}
+URL: ${redactStreamUrl(playingChannel?.url)}
+Status: ${M3uPlayer.playbackStatus.value}
+Ralat: ${M3uPlayer.playbackError.value}
+Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
+""".trimIndent()
+
+                                        clipboardManager.setText(
+                                            AnnotatedString(report)
+                                        )
+
+                                        Toast.makeText(
+                                            context,
+                                            "Laporan disalin",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                ) {
+                                    Text("Salin Log")
+                                }
+
+                                TextButton(
+                                    onClick = {
+                                        showPlayerStatusPopup = false
+                                    }
+                                ) {
+                                    Text("Tutup")
+                                }
+                            }
+                        } else {
+                            Text(
+                                "Sedang memuatkan atau memainkan saluran.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 
     MaterialTheme(colorScheme = studioColorScheme(selectedTheme)) {
         Scaffold(
             topBar = {
-                if (!isFullscreen) {
+                if (!isFullscreen &&
+                    !(isLandscape && selectedTab == 0)
+                ) {
                     TopAppBar(
                         title = {
                             Column {
@@ -852,7 +973,9 @@ fun M3UStudioApp() {
                 }
             },
             bottomBar = {
-                if (!isFullscreen) {
+                if (!isFullscreen &&
+                    !(isLandscape && selectedTab == 0)
+                ) {
                     NavigationBar(tonalElevation = 0.dp) {
                         NavigationBarItem(
                             selected = selectedTab == 0,
@@ -879,7 +1002,7 @@ fun M3UStudioApp() {
             }
         ) { padding ->
 
-            // =================================================
+                        // =================================================
             // TAB 1: PLAYER
             // =================================================
 
@@ -898,25 +1021,25 @@ fun M3UStudioApp() {
                     }
                 } else if (isLandscape) {
 
-                    // LANDSCAPE: SENARAI KIRI, VIDEO KANAN
+                    // LANDSCAPE: SENARAI KIRI, VIDEO KANAN 50:50
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(padding)
-                            .padding(8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            .padding(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
 
                         // PANEL SENARAI SALURAN
                         Column(
                             modifier = Modifier
-                                .weight(0.9f)
+                                .weight(1f)
                                 .fillMaxHeight(),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Text(
-                                "Senarai Saluran (${playerChannels.size})",
-                                style = MaterialTheme.typography.titleMedium,
+                                "Saluran (${playerChannels.size})",
+                                style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )
 
@@ -924,7 +1047,7 @@ fun M3UStudioApp() {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
                                 allCategoryNames.forEach { category ->
                                     FilterChip(
@@ -932,8 +1055,13 @@ fun M3UStudioApp() {
                                         onClick = {
                                             selectedCategoryFilter = category
                                         },
+                                        modifier = Modifier.heightIn(min = 30.dp),
                                         label = {
-                                            Text(category, maxLines = 1)
+                                            Text(
+                                                category,
+                                                maxLines = 1,
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
                                         }
                                     )
                                 }
@@ -942,11 +1070,17 @@ fun M3UStudioApp() {
                             OutlinedTextField(
                                 value = channelSearch,
                                 onValueChange = { channelSearch = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 42.dp),
+                                shape = RoundedCornerShape(8.dp),
                                 placeholder = {
-                                    Text("Cari saluran...")
+                                    Text(
+                                        "Cari saluran...",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
                                 },
+                                textStyle = MaterialTheme.typography.bodySmall,
                                 singleLine = true
                             )
 
@@ -954,7 +1088,7 @@ fun M3UStudioApp() {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
                                 if (playerChannels.isEmpty()) {
                                     item {
@@ -974,14 +1108,14 @@ fun M3UStudioApp() {
                                     val status = streamStatus[channel.id]
 
                                     Surface(
-                                        shape = RoundedCornerShape(9.dp),
+                                        shape = RoundedCornerShape(7.dp),
                                         color = if (isCurrent) {
                                             MaterialTheme.colorScheme.surfaceVariant
                                         } else {
                                             MaterialTheme.colorScheme.surface
                                         },
                                         border = BorderStroke(
-                                            if (isCurrent) 2.dp else 1.dp,
+                                            if (isCurrent) 1.5.dp else 0.7.dp,
                                             if (isCurrent) {
                                                 MaterialTheme.colorScheme.primary
                                             } else {
@@ -992,6 +1126,7 @@ fun M3UStudioApp() {
                                             .fillMaxWidth()
                                             .clickable {
                                                 showPlaybackError = false
+                                                showPlayerStatusPopup = true
                                                 playingChannel = channel
                                                 M3uPlayer.play(context, channel)
                                             }
@@ -999,12 +1134,14 @@ fun M3UStudioApp() {
                                     ) {
                                         Column(
                                             modifier = Modifier.padding(
-                                                horizontal = 10.dp,
-                                                vertical = 8.dp
-                                            )
+                                                horizontal = 7.dp,
+                                                vertical = 4.dp
+                                            ),
+                                            verticalArrangement = Arrangement.spacedBy(1.dp)
                                         ) {
                                             Text(
                                                 channel.name,
+                                                style = MaterialTheme.typography.bodySmall,
                                                 fontWeight = if (isCurrent) {
                                                     FontWeight.Bold
                                                 } else {
@@ -1021,14 +1158,16 @@ fun M3UStudioApp() {
 
                                             Row(
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                                             ) {
                                                 Text(
                                                     channel.category.ifBlank {
                                                         "Uncategorized"
                                                     },
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
                                                 )
 
                                                 if (status != null) {
@@ -1051,112 +1190,21 @@ fun M3UStudioApp() {
                         }
 
                         // PANEL VIDEO
-                        Column(
+                        Box(
                             modifier = Modifier
-                                .weight(1.1f)
-                                .fillMaxHeight(),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                .weight(1f)
+                                .fillMaxHeight()
                         ) {
                             VideoPlayerPanel(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f)
+                                modifier = Modifier.fillMaxSize(),
+                                showStatusOverlay = true
                             )
-
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.outline
-                                ),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text(
-                                        playingChannel?.name
-                                            ?: "Tiada saluran dipilih",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-
-                                    Text(
-                                        M3uPlayer.playbackStatus.value,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-
-                                    if (M3uPlayer.playbackError.value.isNotBlank()) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            TextButton(
-                                                onClick = {
-                                                    showPlaybackError = !showPlaybackError
-                                                }
-                                            ) {
-                                                Text(
-                                                    if (showPlaybackError) {
-                                                        "Tutup Ralat"
-                                                    } else {
-                                                        "Lihat Ralat"
-                                                    }
-                                                )
-                                            }
-
-                                            if (playingChannel != null) {
-                                                TextButton(
-                                                    onClick = {
-                                                        val report = """
-NT-USER M3U STUDIO - LAPORAN DIAGNOSTIK
-Saluran: ${playingChannel?.name ?: "-"}
-URL: ${redactStreamUrl(playingChannel?.url)}
-Status: ${M3uPlayer.playbackStatus.value}
-Ralat: ${M3uPlayer.playbackError.value}
-Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
-                                                        """.trimIndent()
-
-                                                        clipboardManager.setText(
-                                                            AnnotatedString(report)
-                                                        )
-
-                                                        Toast.makeText(
-                                                            context,
-                                                            "Laporan disalin",
-                                                            Toast.LENGTH_SHORT
-                                                        ).show()
-                                                    }
-                                                ) {
-                                                    Text("Salin Log")
-                                                }
-                                            }
-                                        }
-
-                                        if (showPlaybackError) {
-                                            Text(
-                                                M3uPlayer.playbackError.value,
-                                                color = MaterialTheme.colorScheme.error,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                modifier = Modifier
-                                                    .heightIn(max = 65.dp)
-                                                    .verticalScroll(rememberScrollState())
-                                            )
-                                        }
-                                    }
-                                }
-                            }
                         }
                     }
 
                 } else {
 
-                    // PORTRAIT: SUSUN ATUR MENEGAK
+                    // PORTRAIT: SUSUN ATUR MENEGAK ASAL
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -1234,7 +1282,7 @@ URL: ${redactStreamUrl(playingChannel?.url)}
 Status: ${M3uPlayer.playbackStatus.value}
 Ralat: ${M3uPlayer.playbackError.value}
 Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
-                                                    """.trimIndent()
+""".trimIndent()
 
                                                     clipboardManager.setText(
                                                         AnnotatedString(report)
@@ -1251,24 +1299,26 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             }
                                         }
                                     }
+                                }
 
-                                    if (showPlaybackError) {
-                                        Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = MaterialTheme.colorScheme.surfaceVariant,
+                                if (showPlaybackError &&
+                                    M3uPlayer.playbackError.value.isNotBlank()
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(max = 68.dp)
+                                    ) {
+                                        Text(
+                                            M3uPlayer.playbackError.value,
+                                            color = MaterialTheme.colorScheme.error,
+                                            style = MaterialTheme.typography.bodySmall,
                                             modifier = Modifier
-                                                .fillMaxWidth()
-                                                .heightIn(max = 68.dp)
-                                        ) {
-                                            Text(
-                                                M3uPlayer.playbackError.value,
-                                                color = MaterialTheme.colorScheme.error,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                modifier = Modifier
-                                                    .padding(8.dp)
-                                                    .verticalScroll(rememberScrollState())
-                                            )
-                                        }
+                                                .padding(8.dp)
+                                                .verticalScroll(rememberScrollState())
+                                        )
                                     }
                                 }
                             }
@@ -1353,7 +1403,10 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                            .padding(
+                                                horizontal = 8.dp,
+                                                vertical = 4.dp
+                                            ),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Column(
@@ -1447,6 +1500,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
 
                                                 if (playingChannel?.id == channel.id) {
                                                     playingChannel = null
+                                                    showPlayerStatusPopup = false
                                                     M3uPlayer.stop()
                                                 }
                                             }
@@ -1462,6 +1516,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                         }
                     }
                 }
+
             }
 
             // =================================================
@@ -1481,7 +1536,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                             .padding(8.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-
                         Column(
                             modifier = Modifier
                                 .weight(0.85f)
@@ -1835,6 +1889,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
 
                                             if (playingChannel?.id == channel.id) {
                                                 playingChannel = null
+                                                showPlayerStatusPopup = false
                                                 M3uPlayer.stop()
                                             }
 
@@ -2034,7 +2089,10 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                        .padding(
+                                            horizontal = 10.dp,
+                                            vertical = 4.dp
+                                        ),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
@@ -2098,7 +2156,10 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                        .padding(
+                                            horizontal = 10.dp,
+                                            vertical = 4.dp
+                                        ),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -2220,6 +2281,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
 
                                         if (playingChannel?.id == channel.id) {
                                             playingChannel = null
+                                            showPlayerStatusPopup = false
                                             M3uPlayer.stop()
                                         }
 
@@ -2236,7 +2298,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                 }
             }
 
-            // =================================================
+                        // =================================================
             // TAB 3: SETTINGS
             // =================================================
 
@@ -2320,6 +2382,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                             )
                         }
                     }
+
                 } else {
                     LazyColumn(
                         modifier = Modifier
@@ -2869,6 +2932,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
 
                                         if (playbackSettingsChanged) {
                                             showPlaybackError = false
+                                            showPlayerStatusPopup = true
                                             M3uPlayer.play(
                                                 context,
                                                 updatedChannel
@@ -3005,9 +3069,9 @@ private fun PlaylistChannelRow(
     }
 }
 
-// =========================================================
+// =====================================================
 // KAD PILIHAN TEMA
-// =========================================================
+// =====================================================
 
 @Composable
 private fun ThemeOption(
@@ -3076,9 +3140,9 @@ private fun ThemeOption(
     }
 }
 
-// =========================================================
+// =====================================================
 // MAKLUMAT APLIKASI
-// =========================================================
+// =====================================================
 
 @Composable
 private fun AppInfoCard(
@@ -3118,9 +3182,9 @@ private fun AppInfoCard(
     }
 }
 
-// =========================================================
+// =====================================================
 // STATUS ONLINE / OFFLINE
-// =========================================================
+// =====================================================
 
 @Composable
 private fun StatusPill(status: String) {
@@ -3151,9 +3215,9 @@ private fun StatusPill(status: String) {
     }
 }
 
-// =========================================================
+// =====================================================
 // EMPTY STATE
-// =========================================================
+// =====================================================
 
 @Composable
 private fun MinimalEmptyState(message: String) {
