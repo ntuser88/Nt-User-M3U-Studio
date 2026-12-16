@@ -13,7 +13,8 @@ object M3uMerger {
 
         val mergedMap = linkedMapOf<String, M3uChannel>()
 
-        playlists.flatten().forEach { incoming ->
+        playlists.forEach { playlist ->
+            playlist.forEach { incoming ->
 
             val key = incoming.url.trim()
 
@@ -85,6 +86,7 @@ object M3uMerger {
                     drmHeaders = combinedDrmHeaders
                 )
             }
+            }
         }
 
         return mergedMap.values.toList()
@@ -113,12 +115,19 @@ object M3uMerger {
         playlists: List<List<M3uChannel>>
     ): Int {
 
-        val allChannels = playlists.flatten()
-            .filter { it.url.isNotBlank() }
+        val seenUrls = HashSet<String>()
+        var total = 0
 
-        return allChannels.size -
-            allChannels.distinctBy {
-                it.url.trim()
-            }.size
+        playlists.forEach { playlist ->
+            playlist.forEach { channel ->
+                val url = channel.url.trim()
+                if (url.isNotEmpty()) {
+                    total++
+                    seenUrls.add(url)
+                }
+            }
+        }
+
+        return total - seenUrls.size
     }
 }
