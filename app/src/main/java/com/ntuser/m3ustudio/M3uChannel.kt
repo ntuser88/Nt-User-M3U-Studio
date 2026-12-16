@@ -15,7 +15,8 @@ data class M3uChannel(
     val customHeaders: Map<String, String> = emptyMap(),
     val drmLicenseType: String = "",
     val drmLicenseKey: String = "",
-    val drmHeaders: Map<String, String> = emptyMap()
+    val drmHeaders: Map<String, String> = emptyMap(),
+    val channelNumber: Int = 0
 ) {
     val drmLicenseKeyPresent: Boolean
         get() = drmLicenseKey.isNotBlank()
