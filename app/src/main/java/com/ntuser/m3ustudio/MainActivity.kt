@@ -391,7 +391,7 @@ fun M3UStudioApp() {
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategoryFilter by remember { mutableStateOf("Semua") }
     var channelSearch by remember { mutableStateOf("") }
-    var showChannelSearch by remember { mutableStateOf(false) }
+    var showChannelSearch by remember { mutableStateOf(true) }
     var showStatusMenu by remember { mutableStateOf(false) }
     var sortMode by remember { mutableStateOf("A-Z") }
     var showSortMenu by remember { mutableStateOf(false) }
