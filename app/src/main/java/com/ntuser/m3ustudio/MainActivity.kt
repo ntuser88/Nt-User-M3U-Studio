@@ -455,6 +455,7 @@ fun M3UStudioApp() {
     var showPlayerStatusPopup by remember { mutableStateOf(false) }
     var showPlayerControls by remember { mutableStateOf(true) }
     var playerControlsActivity by remember { mutableIntStateOf(0) }
+    var activePlayerView by remember { mutableStateOf<PlayerView?>(null) }
     var remoteDigits by remember { mutableStateOf("") }
     var remoteInputVersion by remember { mutableIntStateOf(0) }
 
@@ -1080,7 +1081,9 @@ fun M3UStudioApp() {
                         setShutterBackgroundColor(android.graphics.Color.BLACK)
                         player = M3uPlayer.getPlayer(playerContext)
                         useController = true
+                        setControllerShowTimeoutMs(15_000)
                         setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
+                        activePlayerView = this
                     }
                 },
                 update = { playerView ->
@@ -1100,6 +1103,7 @@ fun M3UStudioApp() {
                 ) {
                     showPlayerControls = true
                     playerControlsActivity++
+                    activePlayerView?.showController()
                 }
             )
 
