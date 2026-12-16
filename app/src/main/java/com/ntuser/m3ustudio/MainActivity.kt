@@ -1665,12 +1665,15 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             Column(
                                                 modifier = Modifier.weight(1f)
                                                     .clickable {
-                                                        showPlaybackError = false
-                                                        playingChannel = channel
-                                                        M3uPlayer.play(context, channel)
+                                                        playChannel(channel)
                                                     }.focusable()
                                                     .padding(horizontal = 4.dp, vertical = 6.dp)
                                             ) {
+                                                Text(
+                                                    "${channel.channelNumber}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
                                                 Text(
                                                     channel.name,
                                                     style = MaterialTheme.typography.bodyMedium,
@@ -3110,6 +3113,11 @@ private fun PlaylistChannelRow(
                     onCheckedChange = onSelectionChange
                 )
             }
+            Text(
+                "${channel.channelNumber}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
             Text(
                 channel.name,
                 style = MaterialTheme.typography.bodyMedium,
