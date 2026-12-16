@@ -782,11 +782,13 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
     }
 
     @Composable
-    fun ActionButtonsRow(
-        modifier: Modifier = Modifier,
-        scrollable: Boolean = true
-    ) {
-        val buttonsContent: @Composable () -> Unit = {
+    fun ActionButtonsRow(modifier: Modifier = Modifier) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             FilledTonalButton(onClick = { showAddDialog = true }) {
                 Text("+ Tambah")
             }
@@ -822,26 +824,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                 selectedIds = emptySet()
             }) {
                 Text(if (selectionMode) "Batal" else "Select")
-            }
-        }
-
-        if (scrollable) {
-            Row(
-                modifier = modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                buttonsContent()
-            }
-        } else {
-            Column(
-                modifier = modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                buttonsContent()
             }
         }
     }
@@ -922,7 +904,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            // PANEL KIRI: KAD VIDEO + KAD STATUS SALURAN (GAYA POTRET)
                             Column(
                                 modifier = Modifier
                                     .weight(1.05f)
@@ -948,7 +929,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 )
                             }
 
-                            // PANEL KANAN: KATEGORI, CARIAN & KAD SALURAN LENGKAP
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
@@ -1159,7 +1139,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            // PANEL KIRI: TINDAKAN, PLAYLIST & KATEGORI
                             Column(
                                 modifier = Modifier
                                     .weight(0.95f)
@@ -1167,7 +1146,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     .verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                ActionButtonsRow(scrollable = true)
+                                ActionButtonsRow()
 
                                 Text(
                                     "LIVE: $liveCount | DEAD: $deadCount",
@@ -1269,7 +1248,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 }
                             }
 
-                            // PANEL KANAN: CARIAN, SORT & SENARAI SALURAN
                             Column(
                                 modifier = Modifier
                                     .weight(1.25f)
@@ -1436,7 +1414,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        ActionButtonsRow(scrollable = true)
+                        ActionButtonsRow()
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
