@@ -426,9 +426,19 @@ fun M3UStudioApp() {
 
     var selectionMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
-    var streamStatus by remember {
-        mutableStateOf<Map<String, String>>(emptyMap())
+    val streamStatusPrefs = remember {
+        context.getSharedPreferences("m3u_studio_stream_status", android.content.Context.MODE_PRIVATE)
     }
+    var streamStatus by remember {
+        mutableStateOf(
+            streamStatusPrefs.getStringSet("statuses", emptySet()).orEmpty()
+                .mapNotNull { entry ->
+                    val parts = entry.split("\t", limit = 2)
+                    if (parts.size == 2) parts[0] to parts[1] else null
+                }.toMap()
+        )
+    }
+    var showDeadList by remember { mutableStateOf(false) }
     var checkingId by remember { mutableStateOf<String?>(null) }
     var isCheckingAll by remember { mutableStateOf(false) }
     val lastPlayedPrefs = remember {
@@ -876,6 +886,12 @@ fun M3UStudioApp() {
                 ?: sortedChannels.firstOrNull { it.id !in ids }
         } else null
         saveChannels(channels.filter { it.id !in ids })
+        val remainingStatuses = streamStatus - ids
+        streamStatus = remainingStatuses
+        streamStatusPrefs.edit().putStringSet(
+            "statuses",
+            remainingStatuses.map { (id, value) -> "$id\t$value" }.toSet()
+        ).apply()
         if (removesNavigation) {
             if (previousChannel != null) {
                 playChannel(previousChannel)
@@ -899,6 +915,16 @@ fun M3UStudioApp() {
         it == "DEAD" || it == "OFFLINE"
     }
     val checkedCount = liveCount + deadCount
+    val deadChannels = channels.filter { streamStatus[it.id] == "DEAD" || streamStatus[it.id] == "OFFLINE" }
+
+    fun updateStreamStatus(channelId: String, status: String) {
+        val updated = streamStatus + (channelId to status)
+        streamStatus = updated
+        streamStatusPrefs.edit().putStringSet(
+            "statuses",
+            updated.map { (id, value) -> "$id\t$value" }.toSet()
+        ).apply()
+    }
 
     // =====================================================
     // IMPORT M3U
@@ -976,11 +1002,9 @@ fun M3UStudioApp() {
             checkingId = channel.id
             try {
                 val online = M3uStreamChecker.check(channel)
-                streamStatus = streamStatus + (
-                    channel.id to if (online) "LIVE" else "DEAD"
-                )
+                updateStreamStatus(channel.id, if (online) "LIVE" else "DEAD")
             } catch (_: Exception) {
-                streamStatus = streamStatus + (channel.id to "DEAD")
+                updateStreamStatus(channel.id, "DEAD")
             } finally {
                 checkingId = null
             }
@@ -991,7 +1015,6 @@ fun M3UStudioApp() {
         if (checkingId != null || isCheckingAll || channels.isEmpty()) return
         scope.launch {
             isCheckingAll = true
-            streamStatus = emptyMap()
             try {
                 for (channel in channels) {
                     checkingId = channel.id
@@ -1000,12 +1023,10 @@ fun M3UStudioApp() {
                     } catch (_: Exception) {
                         false
                     }
-                    streamStatus = streamStatus + (
-                        channel.id to if (online) "LIVE" else "DEAD"
-                    )
+                    updateStreamStatus(channel.id, if (online) "LIVE" else "DEAD")
                 }
-                val finalLive = streamStatus.values.count { it == "LIVE" }
-                val finalDead = streamStatus.values.count { it == "DEAD" }
+                val finalLive = streamStatus.values.count { it == "LIVE" || it == "ONLINE" }
+                val finalDead = streamStatus.values.count { it == "DEAD" || it == "OFFLINE" }
                 Toast.makeText(
                     context, "Selesai! LIVE: $finalLive | DEAD: $finalDead",
                     Toast.LENGTH_LONG
@@ -2018,6 +2039,15 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold
                                     )
+                                    TextButton(onClick = { showDeadList = !showDeadList }) {
+                                        Text(if (showDeadList) "Tutup Senarai DEAD" else "Senarai DEAD ($deadCount)")
+                                    }
+                                    if (showDeadList) {
+                                        DeadChannelsPanel(
+                                            channels = deadChannels,
+                                            onDelete = { channel -> deleteChannelsKeepingNavigation(setOf(channel.id)) }
+                                        )
+                                    }
 
                                     OutlinedButton(
                                         onClick = {
@@ -2249,6 +2279,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                 selectionMode = selectionMode,
                                                 selected = channel.id in selectedIds,
                                                 checking = checkingId == channel.id,
+                                                status = streamStatus[channel.id],
                                                 onSelectionChange = { checked ->
                                                     selectedIds =
                                                         if (checked) selectedIds + channel.id
@@ -2368,6 +2399,15 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold
                             )
+                            TextButton(onClick = { showDeadList = !showDeadList }) {
+                                Text(if (showDeadList) "Tutup Senarai DEAD" else "Senarai DEAD ($deadCount)")
+                            }
+                            if (showDeadList) {
+                                DeadChannelsPanel(
+                                    channels = deadChannels,
+                                    onDelete = { channel -> deleteChannelsKeepingNavigation(setOf(channel.id)) }
+                                )
+                            }
                             Text(
                                 "Playlist (${importedPlaylists.size})",
                                 style = MaterialTheme.typography.titleSmall,
@@ -2552,6 +2592,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         selectionMode = selectionMode,
                                         selected = channel.id in selectedIds,
                                         checking = checkingId == channel.id,
+                                        status = streamStatus[channel.id],
                                         onSelectionChange = { checked ->
                                             selectedIds =
                                                 if (checked) selectedIds + channel.id
@@ -3089,7 +3130,12 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             }
                                         }
                                     )
-                                    streamStatus = streamStatus - original.id
+                                    val remainingStatuses = streamStatus - original.id
+                                    streamStatus = remainingStatuses
+                                    streamStatusPrefs.edit().putStringSet(
+                                        "statuses",
+                                        remainingStatuses.map { (id, value) -> "$id\t$value" }.toSet()
+                                    ).apply()
 
                                     if (playingChannel?.id == original.id) {
                                         playingChannel = updatedChannel
@@ -3258,6 +3304,67 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
 }
 
 // =====================================================
+// SENARAI SALURAN DEAD
+// =====================================================
+
+@Composable
+private fun DeadChannelsPanel(
+    channels: List<M3uChannel>,
+    onDelete: (M3uChannel) -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(9.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(6.dp)) {
+            Text(
+                "Saluran tidak aktif (${channels.size})",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.error
+            )
+            if (channels.isEmpty()) {
+                Text(
+                    "Tiada saluran DEAD.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 5.dp)
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 150.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    items(channels, key = { it.id }) { channel ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "${channel.channelNumber}. ${channel.name}",
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            StatusPill("DEAD")
+                            IconButton(
+                                onClick = { onDelete(channel) },
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Text("⌫", color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// =====================================================
 // ROW SALURAN PLAYLIST
 // =====================================================
 
@@ -3267,6 +3374,7 @@ private fun PlaylistChannelRow(
     selectionMode: Boolean,
     selected: Boolean,
     checking: Boolean,
+    status: String?,
     onSelectionChange: (Boolean) -> Unit,
     onPlay: () -> Unit,
     onCheck: () -> Unit,
@@ -3304,6 +3412,7 @@ private fun PlaylistChannelRow(
                 modifier = Modifier.weight(1f).clickable(onClick = onPlay)
                     .focusable().padding(horizontal = 4.dp, vertical = 10.dp)
             )
+            if (status != null) StatusPill(status)
             IconButton(onClick = onPlay, modifier = Modifier.size(44.dp)) {
                 Text("▶", color = MaterialTheme.colorScheme.primary)
             }
