@@ -1,3 +1,4 @@
+
 package com.ntuser.m3ustudio
 
 import org.json.JSONArray
@@ -9,12 +10,10 @@ object M3uBackup {
     fun createBackup(
         channels: List<M3uChannel>
     ): String {
-
         val root = JSONObject()
         val array = JSONArray()
 
         channels.forEach { channel ->
-
             val item = JSONObject()
 
             item.put("id", channel.id)
@@ -31,18 +30,22 @@ object M3uBackup {
             item.put("drmLicenseKey", channel.drmLicenseKey)
 
             val headers = JSONObject()
-
             channel.customHeaders.forEach { (key, value) ->
                 headers.put(key, value)
             }
-
             item.put("customHeaders", headers)
+
+            val drmHeaders = JSONObject()
+            channel.drmHeaders.forEach { (key, value) ->
+                drmHeaders.put(key, value)
+            }
+            item.put("drmHeaders", drmHeaders)
 
             array.put(item)
         }
 
         root.put("app", "Nt-User M3U Studio")
-        root.put("version", 3)
+        root.put("version", 4)
         root.put("channels", array)
 
         return root.toString(2)
@@ -51,35 +54,32 @@ object M3uBackup {
     fun restoreBackup(
         json: String
     ): List<M3uChannel> {
-
         return try {
-
             val root = JSONObject(json)
             val array = root.getJSONArray("channels")
             val channels = mutableListOf<M3uChannel>()
 
             for (i in 0 until array.length()) {
-
                 val item = array.getJSONObject(i)
 
-                val headersObject = item.optJSONObject(
-                    "customHeaders"
-                )
+                fun readHeaders(key: String): Map<String, String> {
+                    val headersObject = item.optJSONObject(key)
+                        ?: return emptyMap()
 
-                val headers = mutableMapOf<String, String>()
-
-                if (headersObject != null) {
+                    val headers = mutableMapOf<String, String>()
                     val keys = headersObject.keys()
 
                     while (keys.hasNext()) {
-                        val key = keys.next()
-                        headers[key] = headersObject.optString(key)
+                        val headerName = keys.next()
+                        headers[headerName] =
+                            headersObject.optString(headerName)
                     }
+
+                    return headers
                 }
 
-                val restoredId = item.optString("id").trim().ifBlank {
-                    UUID.randomUUID().toString()
-                }
+                val restoredId = item.optString("id").trim()
+                    .ifBlank { UUID.randomUUID().toString() }
 
                 channels.add(
                     M3uChannel(
@@ -94,16 +94,16 @@ object M3uBackup {
                         tvgId = item.optString("tvgId"),
                         userAgent = item.optString("userAgent"),
                         referer = item.optString("referer"),
-                        customHeaders = headers,
+                        customHeaders = readHeaders("customHeaders"),
                         drmLicenseType = item.optString("drmLicenseType"),
-                        drmLicenseKey = item.optString("drmLicenseKey")
+                        drmLicenseKey = item.optString("drmLicenseKey"),
+                        drmHeaders = readHeaders("drmHeaders")
                     )
                 )
             }
 
             channels
-
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             emptyList()
         }
     }
