@@ -22,6 +22,7 @@ object M3uBackup {
             item.put("category", channel.category)
             item.put("logo", channel.logo)
             item.put("tvgId", channel.tvgId)
+            item.put("channelNumber", channel.channelNumber)
 
             item.put("userAgent", channel.userAgent)
             item.put("referer", channel.referer)
@@ -97,7 +98,8 @@ object M3uBackup {
                         customHeaders = readHeaders("customHeaders"),
                         drmLicenseType = item.optString("drmLicenseType"),
                         drmLicenseKey = item.optString("drmLicenseKey"),
-                        drmHeaders = readHeaders("drmHeaders")
+                        drmHeaders = readHeaders("drmHeaders"),
+                        channelNumber = item.optInt("channelNumber", 0)
                     )
                 )
             }
