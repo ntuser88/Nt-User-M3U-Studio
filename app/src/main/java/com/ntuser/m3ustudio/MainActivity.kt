@@ -19,6 +19,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -311,22 +316,7 @@ fun M3UStudioApp() {
         }
     }
 
-    fun moveCategory(from: String, to: String) {
-        if (from == to) return
-        val current = orderedCategoryNames.toMutableList()
-        val fromIndex = current.indexOf(from)
-        val toIndex = current.indexOf(to)
-        if (fromIndex >= 0 && toIndex >= 0) {
-            current.removeAt(fromIndex)
-            current.add(toIndex, from)
-            manualCategoryOrder = current
-            categoryPrefs.edit()
-                .putString("manual_order", current.joinToString("\\n"))
-                .putString("order_mode", "Manual")
-                .apply()
-            categoryOrderMode = "Manual"
-        }
-    }
+
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showLandscapeMenu by rememberSaveable { mutableStateOf(true) }
@@ -799,6 +789,22 @@ fun M3UStudioApp() {
             availableCategoryNames.filter { it !in manualCategoryOrder }
     }
     val allCategoryNames = listOf("Semua") + orderedCategoryNames
+    fun moveCategory(from: String, to: String) {
+        if (from == to) return
+        val current = orderedCategoryNames.toMutableList()
+        val fromIndex = current.indexOf(from)
+        val toIndex = current.indexOf(to)
+        if (fromIndex >= 0 && toIndex >= 0) {
+            current.removeAt(fromIndex)
+            current.add(toIndex, from)
+            manualCategoryOrder = current
+            categoryPrefs.edit()
+                .putString("manual_order", current.joinToString("\\n"))
+                .putString("order_mode", "Manual")
+                .apply()
+            categoryOrderMode = "Manual"
+        }
+    }
 
     val selectedPlaylist = importedPlaylists.firstOrNull {
         it.id == selectedPlaylistId
