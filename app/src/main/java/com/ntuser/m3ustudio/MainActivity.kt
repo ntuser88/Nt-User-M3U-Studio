@@ -294,6 +294,7 @@ fun M3UStudioApp() {
     var showCategoryOrderDialog by remember { mutableStateOf(false) }
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var showExitConfirmation by remember { mutableStateOf(false) }
     var showTrackDialog by remember { mutableStateOf(false) }
     var trackDialogType by remember { mutableIntStateOf(C.TRACK_TYPE_TEXT) }
     var trackDialogTitle by remember { mutableStateOf("Pilih Subtitle") }
@@ -354,7 +355,38 @@ fun M3UStudioApp() {
         }
     }
 
-    BackHandler(enabled = isFullscreen) { isFullscreen = false }
+
+    BackHandler(enabled = true) {
+        when {
+            isFullscreen -> showExitConfirmation = true
+            isLandscape && selectedTab != 0 -> selectedTab = 0
+            else -> showExitConfirmation = true
+        }
+    }
+
+    if (showExitConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showExitConfirmation = false },
+            title = { Text("Tutup aplikasi?") },
+            text = { Text("Adakah anda pasti mahu keluar daripada aplikasi?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showExitConfirmation = false
+                    activity?.finish()
+                }) {
+                    Text("Ya, keluar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExitConfirmation = false }) {
+                    Text("Batal")
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface
+        )
+    }
 
     var showAddDialog by remember { mutableStateOf(false) }
     var editingChannel by remember { mutableStateOf<M3uChannel?>(null) }
