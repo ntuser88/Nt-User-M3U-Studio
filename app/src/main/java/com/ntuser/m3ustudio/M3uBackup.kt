@@ -48,7 +48,7 @@ object M3uBackup {
         root.put("version", 4)
         root.put("channels", array)
 
-        return root.toString(2)
+        return root.toString()
     }
 
     fun restoreBackup(
