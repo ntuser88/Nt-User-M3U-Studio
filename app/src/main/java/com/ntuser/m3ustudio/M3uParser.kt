@@ -1,6 +1,8 @@
 
 package com.ntuser.m3ustudio
 
+import org.json.JSONObject
+
 object M3uParser {
 
     fun parse(content: String): List<M3uChannel> {
@@ -17,6 +19,7 @@ object M3uParser {
         var drmLicenseKey = ""
 
         val customHeaders = linkedMapOf<String, String>()
+        val drmHeaders = linkedMapOf<String, String>()
 
         fun resetChannel() {
             name = ""
@@ -29,43 +32,52 @@ object M3uParser {
             drmLicenseType = ""
             drmLicenseKey = ""
             customHeaders.clear()
+            drmHeaders.clear()
         }
 
         fun saveChannel() {
-            if (name.isNotBlank() && url.isNotBlank()) {
+            if (url.isNotBlank()) {
                 channels.add(
                     M3uChannel(
-                        name = name.trim(),
+                        name = name.ifBlank { "Unknown Channel" }.trim(),
                         url = url.trim(),
-                        category = category.trim()
-                            .ifBlank { "Uncategorized" },
+                        category = category.ifBlank { "Uncategorized" }.trim(),
                         logo = logo.trim(),
                         tvgId = tvgId.trim(),
                         userAgent = userAgent.trim(),
                         referer = referer.trim(),
                         customHeaders = customHeaders.toMap(),
                         drmLicenseType = drmLicenseType.trim(),
-                        drmLicenseKey = drmLicenseKey.trim()
+                        drmLicenseKey = drmLicenseKey.trim(),
+                        drmHeaders = drmHeaders.toMap()
                     )
                 )
             }
-
             resetChannel()
+        }
+
+        fun getAttribute(attributes: String, attribute: String): String {
+            val regex = Regex(
+                """(?:^|\s)$attribute\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s]+))""",
+                RegexOption.IGNORE_CASE
+            )
+
+            val match = regex.find(attributes) ?: return ""
+
+            return match.groupValues.drop(1)
+                .firstOrNull { it.isNotEmpty() }
+                .orEmpty()
         }
 
         for (rawLine in content.lines()) {
             val line = rawLine.trim()
-
             if (line.isBlank()) continue
 
             when {
-                line.startsWith("#EXTINF:", ignoreCase = true) -> {
-                    if (name.isNotBlank() || url.isNotBlank()) {
-                        saveChannel()
-                    }
+                line.startsWith("#EXTINF:", true) -> {
+                    if (url.isNotBlank()) saveChannel()
 
                     val info = line.substringAfter("#EXTINF:", "")
-
                     val commaIndex = info.indexOf(',')
 
                     val attributes = if (commaIndex >= 0) {
@@ -80,54 +92,27 @@ object M3uParser {
                         "Unknown Channel"
                     }
 
-                    fun getAttribute(attribute: String): String {
-                        val regex = Regex(
-                            """(?:^|\s)$attribute\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s]+))""",
-                            RegexOption.IGNORE_CASE
-                        )
-
-                        val match = regex.find(attributes) ?: return ""
-
-                        return match.groupValues
-                            .drop(1)
-                            .firstOrNull { it.isNotEmpty() }
-                            .orEmpty()
-                    }
-
-                    tvgId = getAttribute("tvg-id")
-                    logo = getAttribute("tvg-logo")
-
-                    category = getAttribute("group-title")
+                    tvgId = getAttribute(attributes, "tvg-id")
+                    logo = getAttribute(attributes, "tvg-logo")
+                    category = getAttribute(attributes, "group-title")
                         .ifBlank { "Uncategorized" }
                 }
 
-                line.startsWith(
-                    "#EXTVLCOPT:",
-                    ignoreCase = true
-                ) -> {
+                line.startsWith("#EXTVLCOPT:", true) -> {
                     val option = line.substringAfter(":", "")
-
-                    val key = option.substringBefore("=")
-                        .trim()
-                        .lowercase()
-
+                    val key = option.substringBefore("=").trim().lowercase()
                     val value = option.substringAfter("=", "").trim()
 
                     when (key) {
                         "http-user-agent",
-                        "http-useragent" -> {
-                            userAgent = value
-                        }
+                        "http-useragent" -> userAgent = value
 
                         "http-referrer",
-                        "http-referer" -> {
-                            referer = value
-                        }
+                        "http-referer" -> referer = value
 
                         "http-header" -> {
                             val headerName = value.substringBefore(":").trim()
                             val headerValue = value.substringAfter(":", "").trim()
-
                             if (headerName.isNotBlank()) {
                                 customHeaders[headerName] = headerValue
                             }
@@ -135,42 +120,27 @@ object M3uParser {
                     }
                 }
 
-                line.startsWith(
-                    "#KODIPROP:",
-                    ignoreCase = true
-                ) -> {
+                line.startsWith("#KODIPROP:", true) -> {
                     val property = line.substringAfter(":", "")
                     val key = property.substringBefore("=").trim()
                     val value = property.substringAfter("=", "").trim()
 
                     when {
-                        key.endsWith(
-                            "license_type",
-                            ignoreCase = true
-                        ) -> {
+                        key.endsWith("license_type", true) ->
                             drmLicenseType = value
-                        }
 
-                        key.endsWith(
-                            "license_key",
-                            ignoreCase = true
-                        ) -> {
+                        key.endsWith("license_key", true) ->
                             drmLicenseKey = value
-                        }
                     }
                 }
 
-                line.startsWith(
-                    "#EXTHTTP:",
-                    ignoreCase = true
-                ) -> {
+                line.startsWith("#EXTHTTP:", true) -> {
                     val headerText = line.substringAfter(":", "")
-
-                    val headerRegex = Regex(
+                    val regex = Regex(
                         """"([^"]+)"\s*:\s*"([^"]*)""""
                     )
 
-                    headerRegex.findAll(headerText).forEach { match ->
+                    regex.findAll(headerText).forEach { match ->
                         val headerName = match.groupValues[1]
                         val headerValue = match.groupValues[2]
 
@@ -182,28 +152,38 @@ object M3uParser {
                     }
                 }
 
-                line.startsWith("#") -> {
-                    // Abaikan arahan M3U lain yang tidak diperlukan.
+                line.startsWith("#EXTDRMHTTP:", true) -> {
+                    val headerText = line.substringAfter(":", "")
+                    val regex = Regex(
+                        """"([^"]+)"\s*:\s*"([^"]*)""""
+                    )
+
+                    regex.findAll(headerText).forEach { match ->
+                        drmHeaders[match.groupValues[1]] = match.groupValues[2]
+                    }
                 }
 
-                line.startsWith("http://", ignoreCase = true) ||
-                line.startsWith("https://", ignoreCase = true) -> {
+                line.startsWith("#") -> {
+                    // Abaikan arahan M3U lain.
+                }
+
+                line.startsWith("http://", true) ||
+                line.startsWith("https://", true) ||
+                line.startsWith("file://", true) ||
+                line.startsWith("content://", true) -> {
                     url = line
                     saveChannel()
                 }
             }
         }
 
-        if (name.isNotBlank() && url.isNotBlank()) {
-            saveChannel()
-        }
+        if (url.isNotBlank()) saveChannel()
 
         return channels
     }
 
     fun generate(channels: List<M3uChannel>): String {
         val output = StringBuilder()
-
         output.appendLine("#EXTM3U")
 
         for (channel in channels) {
@@ -242,10 +222,12 @@ object M3uParser {
                 )
             }
 
-            for ((headerName, headerValue) in channel.customHeaders) {
-                output.appendLine(
-                    "#EXTVLCOPT:http-header=$headerName: $headerValue"
-                )
+            channel.customHeaders.forEach { (key, value) ->
+                if (key.isNotBlank() && value.isNotBlank()) {
+                    output.appendLine(
+                        "#EXTVLCOPT:http-header=$key: $value"
+                    )
+                }
             }
 
             if (channel.drmLicenseType.isNotBlank()) {
@@ -258,6 +240,15 @@ object M3uParser {
                 output.appendLine(
                     "#KODIPROP:inputstream.adaptive.license_key=${channel.drmLicenseKey}"
                 )
+            }
+
+            if (channel.drmHeaders.isNotEmpty()) {
+                val json = JSONObject()
+                channel.drmHeaders.forEach { (key, value) ->
+                    json.put(key, value)
+                }
+
+                output.appendLine("#EXTDRMHTTP:$json")
             }
 
             output.appendLine(channel.url)
