@@ -6,6 +6,7 @@
     <application
         android:allowBackup="true"
         android:label="Nt-User M3U Studio"
+        android:icon="@drawable/ic_launcher"
         android:usesCleartextTraffic="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
