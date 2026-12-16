@@ -309,16 +309,12 @@ fun M3UStudioApp() {
             )
 
             if (isLandscape && !isFullscreen) {
-                controller.hide(
-                    WindowInsetsCompat.Type.statusBars()
-                )
+                controller.hide(WindowInsetsCompat.Type.statusBars())
                 controller.systemBarsBehavior =
                     WindowInsetsControllerCompat
                         .BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             } else if (!isFullscreen) {
-                controller.show(
-                    WindowInsetsCompat.Type.statusBars()
-                )
+                controller.show(WindowInsetsCompat.Type.statusBars())
             }
         }
     }
@@ -871,9 +867,9 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 .padding(padding).padding(4.dp),
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            // PANEL KIRI: NAVIGASI + MENU SALURAN
+                            // PANEL KIRI: NAVIGASI + MENU SALURAN - 40%
                             Column(
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                                modifier = Modifier.weight(0.4f).fillMaxHeight(),
                                 verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
                                 Row(
@@ -1138,9 +1134,9 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 }
                             }
 
-                            // PANEL KANAN: VIDEO, KEKAL 50%
+                            // PANEL KANAN: VIDEO PLAYER - 60%
                             Box(
-                                modifier = Modifier.weight(1f).fillMaxHeight()
+                                modifier = Modifier.weight(0.6f).fillMaxHeight()
                                     .background(Color.Black)
                             ) {
                                 VideoPlayerPanel(
