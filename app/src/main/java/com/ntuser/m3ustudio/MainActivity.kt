@@ -1,4 +1,3 @@
-
 package com.ntuser.m3ustudio
 
 import android.app.Activity
@@ -46,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.C
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.TrackSelectionDialogBuilder
@@ -65,6 +66,7 @@ class MainActivity : ComponentActivity() {
 // =========================================================
 
 private val studioThemes = listOf(
+    "Dark Ocean",
     "Ocean Blue", "Emerald Green", "Royal Purple",
     "Sunset Orange", "Rose Pink", "Midnight Dark",
     "Ocean Neon", "Emerald Glow", "Royal Neon",
@@ -73,6 +75,19 @@ private val studioThemes = listOf(
 
 private fun studioColorScheme(theme: String): ColorScheme {
     return when (theme) {
+        "Dark Ocean" -> darkColorScheme(
+            primary = Color(0xFF4FC3F7),
+            onPrimary = Color(0xFF003544),
+            secondary = Color(0xFF26C6DA),
+            background = Color(0xFF071722),
+            surface = Color(0xFF102633),
+            surfaceVariant = Color(0xFF193B4D),
+            onBackground = Color(0xFFE5F6FC),
+            onSurface = Color(0xFFE5F6FC),
+            onSurfaceVariant = Color(0xFFA9C8D5),
+            outline = Color(0xFF31596B)
+        )
+
         "Emerald Green" -> lightColorScheme(
             primary = Color(0xFF087F5B), onPrimary = Color.White,
             secondary = Color(0xFF20A779), background = Color(0xFFF1F8F4),
@@ -80,6 +95,7 @@ private fun studioColorScheme(theme: String): ColorScheme {
             onBackground = Color(0xFF14251D), onSurface = Color(0xFF14251D),
             onSurfaceVariant = Color(0xFF52675C), outline = Color(0xFFC5DCCF)
         )
+
         "Royal Purple" -> lightColorScheme(
             primary = Color(0xFF7048B8), onPrimary = Color.White,
             secondary = Color(0xFF9B75D1), background = Color(0xFFF7F3FC),
@@ -87,6 +103,7 @@ private fun studioColorScheme(theme: String): ColorScheme {
             onBackground = Color(0xFF241936), onSurface = Color(0xFF241936),
             onSurfaceVariant = Color(0xFF675B78), outline = Color(0xFFD9CBEA)
         )
+
         "Sunset Orange" -> lightColorScheme(
             primary = Color(0xFFE56B25), onPrimary = Color.White,
             secondary = Color(0xFFFFA14A), background = Color(0xFFFFF6EF),
@@ -94,6 +111,7 @@ private fun studioColorScheme(theme: String): ColorScheme {
             onBackground = Color(0xFF352014), onSurface = Color(0xFF352014),
             onSurfaceVariant = Color(0xFF79604F), outline = Color(0xFFEBD1BE)
         )
+
         "Rose Pink" -> lightColorScheme(
             primary = Color(0xFFC04478), onPrimary = Color.White,
             secondary = Color(0xFFE879A5), background = Color(0xFFFFF4F8),
@@ -101,6 +119,7 @@ private fun studioColorScheme(theme: String): ColorScheme {
             onBackground = Color(0xFF351C28), onSurface = Color(0xFF351C28),
             onSurfaceVariant = Color(0xFF795766), outline = Color(0xFFEACBD9)
         )
+
         "Midnight Dark" -> darkColorScheme(
             primary = Color(0xFF8AB4F8), onPrimary = Color(0xFF062E6F),
             secondary = Color(0xFF81C995), background = Color(0xFF0E1018),
@@ -108,6 +127,7 @@ private fun studioColorScheme(theme: String): ColorScheme {
             onBackground = Color(0xFFE8EAED), onSurface = Color(0xFFE8EAED),
             onSurfaceVariant = Color(0xFFABB4C3), outline = Color(0xFF394253)
         )
+
         "Ocean Neon" -> darkColorScheme(
             primary = Color(0xFF00C8FF), onPrimary = Color(0xFF002B3A),
             secondary = Color(0xFF00E5C0), background = Color(0xFF06131F),
@@ -115,6 +135,7 @@ private fun studioColorScheme(theme: String): ColorScheme {
             onBackground = Color(0xFFE2F7FF), onSurface = Color(0xFFE2F7FF),
             onSurfaceVariant = Color(0xFFA5D1E3), outline = Color(0xFF28536B)
         )
+
         "Emerald Glow" -> darkColorScheme(
             primary = Color(0xFF35E69A), onPrimary = Color(0xFF003B25),
             secondary = Color(0xFFB2FF59), background = Color(0xFF071710),
@@ -122,6 +143,7 @@ private fun studioColorScheme(theme: String): ColorScheme {
             onBackground = Color(0xFFE3FFEE), onSurface = Color(0xFFE3FFEE),
             onSurfaceVariant = Color(0xFFA9D5BA), outline = Color(0xFF315C42)
         )
+
         "Royal Neon" -> darkColorScheme(
             primary = Color(0xFFB58AFF), onPrimary = Color(0xFF30105C),
             secondary = Color(0xFFEA80FC), background = Color(0xFF130A20),
@@ -129,6 +151,7 @@ private fun studioColorScheme(theme: String): ColorScheme {
             onBackground = Color(0xFFF5E9FF), onSurface = Color(0xFFF5E9FF),
             onSurfaceVariant = Color(0xFFD0B8E8), outline = Color(0xFF573B70)
         )
+
         "Sunset Glow" -> darkColorScheme(
             primary = Color(0xFFFF9B54), onPrimary = Color(0xFF542000),
             secondary = Color(0xFFFFD166), background = Color(0xFF1D100B),
@@ -136,6 +159,7 @@ private fun studioColorScheme(theme: String): ColorScheme {
             onBackground = Color(0xFFFFEFE4), onSurface = Color(0xFFFFEFE4),
             onSurfaceVariant = Color(0xFFE2BDA5), outline = Color(0xFF70452F)
         )
+
         "Rose Neon" -> darkColorScheme(
             primary = Color(0xFFFF70B5), onPrimary = Color(0xFF57002D),
             secondary = Color(0xFFFFA1D0), background = Color(0xFF1D0B17),
@@ -143,6 +167,7 @@ private fun studioColorScheme(theme: String): ColorScheme {
             onBackground = Color(0xFFFFEAF4), onSurface = Color(0xFFFFEAF4),
             onSurfaceVariant = Color(0xFFE8BBD2), outline = Color(0xFF70405C)
         )
+
         "Midnight Gold" -> darkColorScheme(
             primary = Color(0xFFFFD166), onPrimary = Color(0xFF493400),
             secondary = Color(0xFFFFA000), background = Color(0xFF12110C),
@@ -150,6 +175,7 @@ private fun studioColorScheme(theme: String): ColorScheme {
             onBackground = Color(0xFFFFF6D9), onSurface = Color(0xFFFFF6D9),
             onSurfaceVariant = Color(0xFFD9C99C), outline = Color(0xFF625333)
         )
+
         else -> lightColorScheme(
             primary = Color(0xFF1769C2), onPrimary = Color.White,
             secondary = Color(0xFF00A6A6), background = Color(0xFFF1F6FC),
@@ -161,6 +187,7 @@ private fun studioColorScheme(theme: String): ColorScheme {
 }
 
 private fun themePreviewColor(theme: String): Color = when (theme) {
+    "Dark Ocean" -> Color(0xFF102633)
     "Emerald Green" -> Color(0xFF087F5B)
     "Royal Purple" -> Color(0xFF7048B8)
     "Sunset Orange" -> Color(0xFFE56B25)
@@ -235,7 +262,7 @@ fun M3UStudioApp() {
 
     var selectedTheme by remember {
         mutableStateOf(
-            themePrefs.getString("selected_theme", "Ocean Blue") ?: "Ocean Blue"
+            themePrefs.getString("selected_theme", "Dark Ocean") ?: "Dark Ocean"
         )
     }
 
@@ -270,6 +297,29 @@ fun M3UStudioApp() {
         } else {
             activity?.requestedOrientation = previousOrientation
             decor?.systemUiVisibility = previousSystemUi
+        }
+    }
+
+    // STATUS BAR: SEMBUNYI DALAM LANDSKAP SAHAJA
+    SideEffect {
+        activity?.window?.let { window ->
+            val controller = WindowInsetsControllerCompat(
+                window,
+                window.decorView
+            )
+
+            if (isLandscape && !isFullscreen) {
+                controller.hide(
+                    WindowInsetsCompat.Type.statusBars()
+                )
+                controller.systemBarsBehavior =
+                    WindowInsetsControllerCompat
+                        .BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            } else if (!isFullscreen) {
+                controller.show(
+                    WindowInsetsCompat.Type.statusBars()
+                )
+            }
         }
     }
 
@@ -1032,7 +1082,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                     )
                                                 }
 
-                                                // SEMAK SALURAN
                                                 IconButton(
                                                     onClick = { checkSingleStream(channel) },
                                                     enabled = checkingId == null &&
@@ -1046,7 +1095,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                     )
                                                 }
 
-                                                // EDIT SALURAN
                                                 IconButton(
                                                     onClick = { editingChannel = channel },
                                                     modifier = Modifier.size(29.dp)
@@ -1058,7 +1106,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                     )
                                                 }
 
-                                                // PADAM SALURAN
                                                 IconButton(
                                                     onClick = {
                                                         saveChannels(
@@ -1324,8 +1371,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                     }
                 }
 
-                
-                // =================================================
+                                // =================================================
                 // TAB 2: PLAYLIST
                 // =================================================
 
@@ -1415,7 +1461,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         contentPadding = PaddingValues(6.dp)
                                     ) { Text("Auto Category") }
 
-                                    // SEMAK SEMUA HANYA DI PLAYLIST
                                     OutlinedButton(
                                         onClick = { checkAllStreams() },
                                         enabled = !isCheckingAll &&
