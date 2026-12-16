@@ -14,9 +14,9 @@ data class M3uChannel(
     val referer: String = "",
     val customHeaders: Map<String, String> = emptyMap(),
     val drmLicenseType: String = "",
-    val drmLicenseKey: String = ""
+    val drmLicenseKey: String = "",
+    val drmHeaders: Map<String, String> = emptyMap()
 ) {
     val drmLicenseKeyPresent: Boolean
         get() = drmLicenseKey.isNotBlank()
 }
- 
