@@ -51,7 +51,6 @@ import androidx.documentfile.provider.DocumentFile
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.C
 import androidx.media3.ui.PlayerView
-import androidx.media3.ui.TrackSelectionDialogBuilder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -293,6 +292,9 @@ fun M3UStudioApp() {
     var showCategoryOrderDialog by remember { mutableStateOf(false) }
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var showTrackDialog by remember { mutableStateOf(false) }
+    var trackDialogType by remember { mutableIntStateOf(C.TRACK_TYPE_TEXT) }
+    var trackDialogTitle by remember { mutableStateOf("Pilih Subtitle") }
     var isFullscreen by rememberSaveable { mutableStateOf(false) }
     var previousOrientation by rememberSaveable {
         mutableIntStateOf(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)
@@ -955,16 +957,9 @@ fun M3UStudioApp() {
             ).show()
             return
         }
-        try {
-            TrackSelectionDialogBuilder(context, title, player, trackType)
-                .setShowDisableOption(trackType == C.TRACK_TYPE_TEXT)
-                .build().show()
-        } catch (e: Exception) {
-            Toast.makeText(
-                context, "Tidak dapat membuka pilihan trek: ${e.message}",
-                Toast.LENGTH_LONG
-            ).show()
-        }
+        trackDialogType = trackType
+        trackDialogTitle = title
+        showTrackDialog = true
     }
 
     // =====================================================
@@ -3098,6 +3093,14 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
             }
         )
     }
+
+    if (showTrackDialog) {
+        TrackSelectionOverlayDialog(
+            trackType = trackDialogType,
+            title = trackDialogTitle,
+            onDismiss = { showTrackDialog = false }
+        )
+    }
     }
 
 }
@@ -3364,4 +3367,126 @@ private fun CategoryOrderDialog(
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Selesai") } }
     )
+}
+
+@Composable
+private fun TrackSelectionOverlayDialog(
+    trackType: Int,
+    title: String,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val player = remember(context) { M3uPlayer.getPlayer(context) }
+    val groups = player.currentTracks.groups.filter {
+        it.type == trackType && it.isSupported
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true,
+            usePlatformDefaultWidth = false
+        )
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(0.86f).heightIn(max = 430.dp),
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.68f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
+            tonalElevation = 0.dp,
+            shadowElevation = 12.dp
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.65f))
+                Column(
+                    modifier = Modifier.weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    if (trackType == C.TRACK_TYPE_TEXT) {
+                        val disabled = player.trackSelectionParameters.getTrackTypeDisabled(trackType)
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                player.trackSelectionParameters =
+                                    player.trackSelectionParameters.buildUpon()
+                                        .clearOverridesOfType(trackType)
+                                        .setTrackTypeDisabled(trackType, true)
+                                        .build()
+                                onDismiss()
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Subtitle dimatikan", modifier = Modifier.weight(1f),
+                                    color = MaterialTheme.colorScheme.onSurface)
+                                if (disabled) Text("✓", color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+
+                    groups.forEachIndexed { groupIndex, group ->
+                        for (trackIndex in 0 until group.length) {
+                            val format = group.getTrackFormat(trackIndex)
+                            val label = format.label?.takeIf { it.isNotBlank() }
+                                ?: format.language?.takeIf { it.isNotBlank() && it != "und" }
+                                ?: format.id?.takeIf { it.isNotBlank() }
+                                ?: "Trek ${trackIndex + 1}"
+                            val selected = group.isTrackSelected(trackIndex)
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    player.trackSelectionParameters =
+                                        player.trackSelectionParameters.buildUpon()
+                                            .setTrackTypeDisabled(trackType, false)
+                                            .clearOverridesOfType(trackType)
+                                            .addOverride(
+                                                androidx.media3.common.TrackSelectionOverride(
+                                                    group.mediaTrackGroup,
+                                                    listOf(trackIndex)
+                                                )
+                                            )
+                                            .build()
+                                    onDismiss()
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        label,
+                                        modifier = Modifier.weight(1f),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    if (selected) {
+                                        Text("✓", color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.align(Alignment.End)
+                ) { Text("Tutup") }
+            }
+        }
+    }
 }
