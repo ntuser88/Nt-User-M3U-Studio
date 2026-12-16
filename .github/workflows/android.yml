@@ -1,4 +1,3 @@
-
 name: Build Nt-User M3U Studio APK
 
 on:
@@ -26,6 +25,25 @@ jobs:
         with:
           gradle-version: 8.13
 
+      - name: Validate signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || (echo "Missing KEYSTORE_BASE64 secret" && exit 1)
+          test -n "$KEYSTORE_PASSWORD" || (echo "Missing KEYSTORE_PASSWORD secret" && exit 1)
+          test -n "$KEY_ALIAS" || (echo "Missing KEY_ALIAS secret" && exit 1)
+          test -n "$KEY_PASSWORD" || (echo "Missing KEY_PASSWORD secret" && exit 1)
+
+      - name: Prepare release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/ntuser-m3u-release.jks"
+          test -s "$RUNNER_TEMP/ntuser-m3u-release.jks"
+
       - name: Validate Android Manifest XML
         run: |
           python3 - <<'PY'
@@ -41,15 +59,18 @@ jobs:
               raise
           PY
 
-      - name: Display Manifest
-        run: cat -n app/src/main/AndroidManifest.xml
-
-      - name: Build Debug APK
-        run: gradle assembleDebug --stacktrace
+      - name: Build signed Release APK
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/ntuser-m3u-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle assembleRelease --stacktrace
 
       - name: Upload APK
         if: success()
         uses: actions/upload-artifact@v4
         with:
           name: Nt-User-M3U-Studio-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
