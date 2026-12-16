@@ -75,6 +75,66 @@ private fun minimalColorScheme(darkMode: Boolean): ColorScheme {
     }
 }
 
+// =========================================================
+// SAMARKAN URL UNTUK LAPORAN DIAGNOSTIK
+// =========================================================
+
+private fun redactStreamUrl(rawUrl: String?): String {
+    if (rawUrl.isNullOrBlank()) return "-"
+
+    return try {
+        val uri = Uri.parse(rawUrl)
+
+        Uri.Builder()
+            .scheme(uri.scheme)
+            .encodedAuthority(
+                buildString {
+                    append(uri.host ?: "")
+                    if (uri.port != -1) {
+                        append(":")
+                        append(uri.port)
+                    }
+                }
+            )
+            .encodedPath(uri.encodedPath)
+            .build()
+            .toString()
+    } catch (_: Exception) {
+        "[URL disamarkan]"
+    }
+}
+
+// =========================================================
+// PARSE HTTP HEADERS
+// =========================================================
+
+private fun parseHeaderText(text: String): Map<String, String> {
+    return text.lines()
+        .mapNotNull { line ->
+            val separator = line.indexOf(":")
+
+            if (separator <= 0) {
+                null
+            } else {
+                val headerName = line.substring(
+                    0,
+                    separator
+                ).trim()
+
+                val headerValue = line.substring(
+                    separator + 1
+                ).trim()
+
+                if (headerName.isBlank()) {
+                    null
+                } else {
+                    headerName to headerValue
+                }
+            }
+        }
+        .toMap()
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun M3UStudioApp() {
@@ -89,7 +149,6 @@ fun M3UStudioApp() {
     var showAddDialog by remember { mutableStateOf(false) }
     var editingChannel by remember { mutableStateOf<M3uChannel?>(null) }
 
-    // DATA SALURAN SEDIA ADA
     val initialChannels = remember {
         M3uStorage.load(context).also {
             M3uStorage.initializeTracking(context, it)
@@ -100,7 +159,6 @@ fun M3UStudioApp() {
         mutableStateOf(initialChannels)
     }
 
-    // DATA PLAYLIST YANG DIIMPORT
     var importedPlaylists by remember {
         mutableStateOf(M3uStorage.loadPlaylists(context))
     }
@@ -138,6 +196,7 @@ fun M3UStudioApp() {
     }
 
     // SIMPAN SALURAN
+
     fun saveChannels(updated: List<M3uChannel>) {
         channels = updated
         M3uStorage.save(context, updated)
@@ -151,7 +210,8 @@ fun M3UStudioApp() {
         }
     }
 
-    // DAPATKAN NAMA FAIL PLAYLIST
+    // NAMA FAIL PLAYLIST
+
     fun getPlaylistFileName(uri: Uri): String {
         var fileName = ""
 
@@ -180,6 +240,7 @@ fun M3UStudioApp() {
     }
 
     // KATEGORI
+
     val allCategoryNames = remember(channels) {
         listOf("Semua") + channels.map {
             it.category.ifBlank { "Uncategorized" }
@@ -250,6 +311,7 @@ fun M3UStudioApp() {
     }
 
     // IMPORT M3U
+
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -292,6 +354,7 @@ fun M3UStudioApp() {
     }
 
     // MERGE PLAYLIST
+
     val mergeLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -336,6 +399,7 @@ fun M3UStudioApp() {
     }
 
     // EXPORT M3U
+
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("audio/x-mpegurl")
     ) { uri ->
@@ -369,6 +433,7 @@ fun M3UStudioApp() {
     }
 
     // SEMAK SATU STREAM
+
     fun checkSingleStream(channel: M3uChannel) {
 
         if (checkingId != null || isCheckingAll) return
@@ -399,6 +464,7 @@ fun M3UStudioApp() {
     }
 
     // SEMAK SEMUA STREAM
+
     fun checkAllStreams() {
 
         if (
@@ -448,7 +514,6 @@ fun M3UStudioApp() {
 
         Scaffold(
 
-            // HEADER
             topBar = {
                 TopAppBar(
                     title = {
@@ -495,7 +560,6 @@ fun M3UStudioApp() {
                 )
             },
 
-            // NAVIGATION
             bottomBar = {
                 NavigationBar(
                     tonalElevation = 0.dp
@@ -550,7 +614,6 @@ fun M3UStudioApp() {
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
 
-                    // PLAYER KEKAL DI ATAS
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surface,
@@ -648,7 +711,7 @@ fun M3UStudioApp() {
                                                 val report = """
 NT-USER M3U STUDIO - LAPORAN DIAGNOSTIK
 Saluran: ${playingChannel?.name ?: "-"}
-URL: ${playingChannel?.url ?: "-"}
+URL: ${redactStreamUrl(playingChannel?.url)}
 Status: ${M3uPlayer.playbackStatus.value}
 Ralat: ${M3uPlayer.playbackError.value}
 Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
@@ -699,7 +762,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                         }
                     }
 
-                    // CARI SALURAN
                     OutlinedTextField(
                         value = channelSearch,
                         onValueChange = {
@@ -713,7 +775,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                         singleLine = true
                     )
 
-                    // SENARAI SALURAN PEMAIN
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -837,7 +898,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
 
-                    // CARI DAN SUSUN
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -896,7 +956,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                         }
                     }
 
-                    // BUTANG OPERASI
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -983,9 +1042,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                         }
                     }
 
-                    // =========================================
-                    // SENARAI PLAYLIST DIIMPORT
-                    // =========================================
+                    // PLAYLIST DIIMPORT
 
                     if (importedPlaylists.isNotEmpty()) {
 
@@ -1055,6 +1112,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                     }
 
                     // PENAPIS KATEGORI
+
                     if (allCategoryNames.size > 1) {
 
                         Row(
@@ -1080,6 +1138,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                     }
 
                     // MOD PILIH SALURAN
+
                     if (selectionMode) {
 
                         Surface(
@@ -1169,6 +1228,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                     )
 
                     // SENARAI SALURAN
+
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1865,7 +1925,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
         }
 
         // =====================================================
-        // DIALOG EDIT SALURAN
+        // DIALOG EDIT SALURAN - TERMASUK DRM
         // =====================================================
 
         editingChannel?.let { original ->
@@ -1900,6 +1960,22 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                     )
                 }
 
+                var drmLicenseType by remember {
+                    mutableStateOf(original.drmLicenseType)
+                }
+
+                var drmLicenseKey by remember {
+                    mutableStateOf(original.drmLicenseKey)
+                }
+
+                var drmHeadersText by remember {
+                    mutableStateOf(
+                        original.drmHeaders.entries.joinToString("\n") {
+                            "${it.key}: ${it.value}"
+                        }
+                    )
+                }
+
                 AlertDialog(
                     onDismissRequest = {
                         editingChannel = null
@@ -1913,7 +1989,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(max = 450.dp)
+                                .heightIn(max = 520.dp)
                                 .verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -2005,6 +2081,66 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 minLines = 3,
                                 modifier = Modifier.fillMaxWidth()
                             )
+
+                            HorizontalDivider()
+
+                            Text(
+                                "Tetapan DRM",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+
+                            Text(
+                                "Isi tetapan ini hanya jika stream menggunakan DRM.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            OutlinedTextField(
+                                value = drmLicenseType,
+                                onValueChange = {
+                                    drmLicenseType = it
+                                },
+                                label = {
+                                    Text("DRM License Type")
+                                },
+                                placeholder = {
+                                    Text("Contoh: clearkey atau widevine")
+                                },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            OutlinedTextField(
+                                value = drmLicenseKey,
+                                onValueChange = {
+                                    drmLicenseKey = it
+                                },
+                                label = {
+                                    Text("DRM License Key")
+                                },
+                                placeholder = {
+                                    Text("Masukkan DRM License Key")
+                                },
+                                minLines = 2,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            OutlinedTextField(
+                                value = drmHeadersText,
+                                onValueChange = {
+                                    drmHeadersText = it
+                                },
+                                label = {
+                                    Text("DRM HTTP Headers")
+                                },
+                                placeholder = {
+                                    Text(
+                                        "Authorization: Bearer TOKEN\nCookie: nilai"
+                                    )
+                                },
+                                minLines = 3,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                     },
 
@@ -2022,36 +2158,11 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         )
                                 ) {
 
-                                    val parsedHeaders = customHeadersText
-                                        .lines()
-                                        .mapNotNull { line ->
+                                    val parsedHeaders =
+                                        parseHeaderText(customHeadersText)
 
-                                            val separator =
-                                                line.indexOf(":")
-
-                                            if (separator <= 0) {
-                                                null
-                                            } else {
-
-                                                val headerName =
-                                                    line.substring(
-                                                        0,
-                                                        separator
-                                                    ).trim()
-
-                                                val headerValue =
-                                                    line.substring(
-                                                        separator + 1
-                                                    ).trim()
-
-                                                if (headerName.isBlank()) {
-                                                    null
-                                                } else {
-                                                    headerName to headerValue
-                                                }
-                                            }
-                                        }
-                                        .toMap()
+                                    val parsedDrmHeaders =
+                                        parseHeaderText(drmHeadersText)
 
                                     val updatedChannel = original.copy(
                                         name = name.trim(),
@@ -2061,7 +2172,10 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         },
                                         userAgent = userAgent.trim(),
                                         referer = referer.trim(),
-                                        customHeaders = parsedHeaders
+                                        customHeaders = parsedHeaders,
+                                        drmLicenseType = drmLicenseType.trim(),
+                                        drmLicenseKey = drmLicenseKey.trim(),
+                                        drmHeaders = parsedDrmHeaders
                                     )
 
                                     saveChannels(
@@ -2081,12 +2195,18 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
 
                                         playingChannel = updatedChannel
 
-                                        if (
+                                        val playbackSettingsChanged =
                                             original.url != updatedChannel.url ||
-                                            original.userAgent != updatedChannel.userAgent ||
-                                            original.referer != updatedChannel.referer ||
-                                            original.customHeaders != updatedChannel.customHeaders
-                                        ) {
+                                                original.userAgent != updatedChannel.userAgent ||
+                                                original.referer != updatedChannel.referer ||
+                                                original.customHeaders != updatedChannel.customHeaders ||
+                                                original.drmLicenseType != updatedChannel.drmLicenseType ||
+                                                original.drmLicenseKey != updatedChannel.drmLicenseKey ||
+                                                original.drmHeaders != updatedChannel.drmHeaders
+
+                                        if (playbackSettingsChanged) {
+                                            showPlaybackError = false
+
                                             M3uPlayer.play(
                                                 context,
                                                 updatedChannel
