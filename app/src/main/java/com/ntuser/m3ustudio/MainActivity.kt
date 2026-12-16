@@ -19,7 +19,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -3491,20 +3491,15 @@ private fun CategoryReorderChips(
                     .graphicsLayer {
                         rotationZ = if (reorderActive && category != "Semua") shakeAngle else 0f
                     }
-                    .combinedClickable(
-                        onClick = {
-                            if (reorderActive) onTouch() else onSelect(category)
-                        },
-                        onLongClick = {
-                            if (category != "Semua") onLongPress()
-                        }
-                    )
-                    .pointerInput(category, reorderActive) {
-                        if (reorderActive && category != "Semua") {
+                    .pointerInput(category) {
+                        if (category != "Semua") {
                             var dragDistance = 0f
                             val moveThreshold = 36.dp.toPx()
-                            detectDragGestures(
-                                onDragStart = { onTouch() },
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = {
+                                    onLongPress()
+                                    onTouch()
+                                },
                                 onDragEnd = { onTouch() },
                                 onDragCancel = { onTouch() },
                                 onDrag = { change, dragAmount ->
