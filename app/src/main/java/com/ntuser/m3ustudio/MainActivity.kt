@@ -335,6 +335,7 @@ fun M3UStudioApp() {
     var channels by remember { mutableStateOf(initialChannels) }
     var isProcessingPlaylist by remember { mutableStateOf(false) }
     var playlistProcessingMessage by remember { mutableStateOf("") }
+    var playlistProcessingTitle by remember { mutableStateOf("Sedang Memproses") }
     var isMergingPlaylist by remember { mutableStateOf(false) }
 
     var importedPlaylists by remember {
@@ -423,6 +424,7 @@ fun M3UStudioApp() {
         scope.launch {
             isProcessingPlaylist = true
             isMergingPlaylist = mergeMode
+            playlistProcessingTitle = if (mergeMode) "Sedang Merge Playlist" else "Sedang Import Playlist"
             playlistProcessingMessage = if (mergeMode) {
                 "Menyediakan proses gabungan..."
             } else {
@@ -495,6 +497,7 @@ fun M3UStudioApp() {
             } finally {
                 isProcessingPlaylist = false
                 playlistProcessingMessage = ""
+                playlistProcessingTitle = "Sedang Memproses"
                 isMergingPlaylist = false
             }
         }
@@ -505,6 +508,8 @@ fun M3UStudioApp() {
 
         scope.launch {
             isProcessingPlaylist = true
+            playlistProcessingTitle = "Sedang Auto Category"
+            playlistProcessingMessage = "Menganalisis dan mengelaskan saluran..."
             try {
                 val currentChannels = channels.toList()
                 val result = withContext(Dispatchers.Default) {
@@ -535,6 +540,8 @@ fun M3UStudioApp() {
                 ).show()
             } finally {
                 isProcessingPlaylist = false
+                playlistProcessingMessage = ""
+                playlistProcessingTitle = "Sedang Memproses"
             }
         }
     }
@@ -913,22 +920,54 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
             Scaffold(
                 topBar = {
                     if (!isFullscreen && !isLandscape) {
-                        TopAppBar(
-                            title = {
-                                Column {
-                                    Text(
-                                        "M3U Studio",
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.SemiBold
+                        Column {
+                            TopAppBar(
+                                title = {
+                                    Column {
+                                        Text(
+                                            "M3U Studio",
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            "${channels.size} saluran • ${categoriesMap.size} kategori",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            )
+
+                            // Status proses dipaparkan di header tanpa menghalang penggunaan aplikasi.
+                            if (isProcessingPlaylist) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(MaterialTheme.colorScheme.secondaryContainer)
+                                        .padding(horizontal = 16.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        strokeWidth = 2.dp
                                     )
-                                    Text(
-                                        "${channels.size} saluran • ${categoriesMap.size} kategori",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            playlistProcessingTitle,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                                        )
+                                        Text(
+                                            playlistProcessingMessage.ifBlank { "Sila tunggu sebentar..." },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                                        )
+                                    }
                                 }
                             }
-                        )
+                        }
                     }
                 },
                 bottomBar = {
@@ -2280,37 +2319,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                         }
                     }
                 }
-            }
-
-            // =====================================================
-            // STATUS IMPORT / MERGE PLAYLIST
-            // =====================================================
-
-            if (isProcessingPlaylist) {
-                AlertDialog(
-                    onDismissRequest = {},
-                    title = {
-                        Text(
-                            if (isMergingPlaylist) "Sedang Merge Playlist" else "Sedang Import Playlist"
-                        )
-                    },
-                    text = {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            CircularProgressIndicator()
-                            Text(
-                                playlistProcessingMessage.ifBlank {
-                                    "Sila tunggu sebentar..."
-                                },
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-                    },
-                    confirmButton = {}
-                )
             }
 
             // =====================================================
