@@ -50,8 +50,11 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.C
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.TrackSelectionDialogBuilder
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 
 class MainActivity : ComponentActivity() {
@@ -330,6 +333,7 @@ fun M3UStudioApp() {
         }
     }
     var channels by remember { mutableStateOf(initialChannels) }
+    var isProcessingPlaylist by remember { mutableStateOf(false) }
 
     var importedPlaylists by remember {
         mutableStateOf(M3uStorage.loadPlaylists(context))
@@ -384,12 +388,16 @@ fun M3UStudioApp() {
         onDispose { M3uPlayer.release() }
     }
 
-    fun saveChannels(updated: List<M3uChannel>) {
+    fun updateChannelsState(updated: List<M3uChannel>) {
         channels = updated
-        M3uStorage.save(context, updated)
         val validIds = updated.map { it.id }.toSet()
         selectedIds = selectedIds.intersect(validIds)
         streamStatus = streamStatus.filterKeys { it in validIds }
+    }
+
+    fun saveChannels(updated: List<M3uChannel>) {
+        updateChannelsState(updated)
+        M3uStorage.save(context, updated)
     }
 
     fun getPlaylistFileName(uri: Uri): String {
@@ -405,6 +413,98 @@ fun M3UStudioApp() {
             }
         }
         return fileName.ifBlank { "Playlist M3U" }
+    }
+
+    fun processPlaylistFile(uri: Uri, mergeMode: Boolean) {
+        if (isProcessingPlaylist) return
+
+        scope.launch {
+            isProcessingPlaylist = true
+            try {
+                val existingChannels = channels.toList()
+                val oldCount = existingChannels.size
+
+                val result = withContext(Dispatchers.IO) {
+                    val fileName = getPlaylistFileName(uri)
+                    val content = M3uFileManager.readFromUri(context, uri)
+                    val imported = withContext(Dispatchers.Default) {
+                        M3uParser.parse(content)
+                    }
+                    val merged = withContext(Dispatchers.Default) {
+                        M3uMerger.mergeAndOrganize(
+                            listOf(existingChannels, imported)
+                        )
+                    }
+
+                    M3uStorage.registerImportedPlaylist(
+                        context, fileName, imported, merged
+                    )
+                    M3uStorage.save(context, merged)
+                    val playlists = M3uStorage.loadPlaylists(context)
+                    Triple(imported, merged, playlists)
+                }
+
+                val imported = result.first
+                val merged = result.second
+                val playlists = result.third
+
+                updateChannelsState(merged)
+                importedPlaylists = playlists
+                selectedPlaylistId = playlists.lastOrNull()?.id
+                selectedCategoryFilter = "Semua"
+                searchQuery = ""
+                selectionMode = false
+
+                val message = if (mergeMode) {
+                    "${merged.size - oldCount} saluran baharu digabungkan"
+                } else {
+                    "${imported.size} saluran berjaya diimport"
+                }
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val message = if (mergeMode) {
+                    "Gagal menggabungkan playlist: ${e.message}"
+                } else {
+                    "Gagal membaca fail M3U: ${e.message}"
+                }
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            } finally {
+                isProcessingPlaylist = false
+            }
+        }
+    }
+
+    fun autoOrganizeCategories() {
+        if (isProcessingPlaylist || channels.isEmpty()) return
+
+        scope.launch {
+            isProcessingPlaylist = true
+            try {
+                val currentChannels = channels.toList()
+                val updated = withContext(Dispatchers.Default) {
+                    M3uCategory.organize(currentChannels)
+                }
+                withContext(Dispatchers.IO) {
+                    M3uStorage.save(context, updated)
+                }
+                updateChannelsState(updated)
+                Toast.makeText(
+                    context, "Kategori berjaya dikemas kini",
+                    Toast.LENGTH_SHORT
+                ).show()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Toast.makeText(
+                    context, "Gagal mengemas kini kategori: ${e.message}",
+                    Toast.LENGTH_LONG
+                ).show()
+            } finally {
+                isProcessingPlaylist = false
+            }
+        }
     }
 
     val allCategoryNames = remember(channels) {
@@ -520,35 +620,7 @@ fun M3UStudioApp() {
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null) {
-            try {
-                val fileName = getPlaylistFileName(uri)
-                val content = M3uFileManager.readFromUri(context, uri)
-                val imported = M3uParser.parse(content)
-
-                // MERGE DAN SUSUN KATEGORI SECARA AUTOMATIK
-                val merged = M3uMerger.mergeAndOrganize(
-                    listOf(channels, imported)
-                )
-
-                M3uStorage.registerImportedPlaylist(
-                    context, fileName, imported, merged
-                )
-                importedPlaylists = M3uStorage.loadPlaylists(context)
-                selectedPlaylistId = importedPlaylists.lastOrNull()?.id
-                selectedCategoryFilter = "Semua"
-                saveChannels(merged)
-                Toast.makeText(
-                    context, "${imported.size} saluran berjaya diimport",
-                    Toast.LENGTH_LONG
-                ).show()
-            } catch (e: Exception) {
-                Toast.makeText(
-                    context, "Gagal membaca fail M3U: ${e.message}",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-        }
+        if (uri != null) processPlaylistFile(uri, mergeMode = false)
     }
 
     // =====================================================
@@ -558,36 +630,7 @@ fun M3UStudioApp() {
     val mergeLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null) {
-            try {
-                val fileName = getPlaylistFileName(uri)
-                val content = M3uFileManager.readFromUri(context, uri)
-                val imported = M3uParser.parse(content)
-                val oldCount = channels.size
-
-                // MERGE DAN SUSUN KATEGORI SECARA AUTOMATIK
-                val merged = M3uMerger.mergeAndOrganize(
-                    listOf(channels, imported)
-                )
-
-                M3uStorage.registerImportedPlaylist(
-                    context, fileName, imported, merged
-                )
-                importedPlaylists = M3uStorage.loadPlaylists(context)
-                selectedPlaylistId = importedPlaylists.lastOrNull()?.id
-                selectedCategoryFilter = "Semua"
-                saveChannels(merged)
-                Toast.makeText(
-                    context, "${merged.size - oldCount} saluran baharu digabungkan",
-                    Toast.LENGTH_LONG
-                ).show()
-            } catch (e: Exception) {
-                Toast.makeText(
-                    context, "Gagal menggabungkan playlist: ${e.message}",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-        }
+        if (uri != null) processPlaylistFile(uri, mergeMode = true)
     }
 
     // =====================================================
@@ -1482,13 +1525,8 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     ) { Text("Export M3U") }
 
                                     OutlinedButton(
-                                        onClick = {
-                                            saveChannels(M3uCategory.organize(channels))
-                                            Toast.makeText(
-                                                context, "Kategori dikemas kini",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        },
+                                        onClick = { autoOrganizeCategories() },
+                                        enabled = !isProcessingPlaylist && channels.isNotEmpty(),
                                         modifier = Modifier.fillMaxWidth(),
                                         contentPadding = PaddingValues(6.dp)
                                     ) { Text("Auto Category") }
@@ -1798,13 +1836,10 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         exportLauncher.launch("Nt-User-Playlist.m3u")
                                     }
                                 ) { Text("Export") }
-                                OutlinedButton(onClick = {
-                                    saveChannels(M3uCategory.organize(channels))
-                                    Toast.makeText(
-                                        context, "Kategori dikemas kini",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }) { Text("Auto Category") }
+                                OutlinedButton(
+                                    onClick = { autoOrganizeCategories() },
+                                    enabled = !isProcessingPlaylist && channels.isNotEmpty()
+                                ) { Text(if (isProcessingPlaylist) "Memproses..." else "Auto Category") }
                                 OutlinedButton(
                                     onClick = { checkAllStreams() },
                                     enabled = !isCheckingAll &&
