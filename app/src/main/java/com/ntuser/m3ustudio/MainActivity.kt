@@ -453,6 +453,74 @@ fun M3UStudioApp() {
         updateChannelsState(updated)
     }
 
+    fun playChannel(channel: M3uChannel) {
+        showPlaybackError = false
+        showPlayerStatusPopup = true
+        playingChannel = channel
+        M3uPlayer.play(context, channel)
+        showPlayerControls = true
+        playerControlsActivity++
+    }
+
+    LaunchedEffect(remoteDigits, remoteInputVersion) {
+        if (remoteDigits.isNotBlank()) {
+            delay(1200)
+            val number = remoteDigits.toIntOrNull()
+            val target = channels.firstOrNull { it.channelNumber == number }
+            if (target != null) playChannel(target)
+            remoteDigits = ""
+        }
+    }
+
+    DisposableEffect(activity, selectedTab) {
+        val host = activity as? MainActivity
+        if (host != null) {
+            host.remoteKeyHandler = { event ->
+                if (selectedTab != 0 || event.action != KeyEvent.ACTION_DOWN) false
+                else {
+                    val digit = when {
+                        event.keyCode in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 ->
+                            event.keyCode - KeyEvent.KEYCODE_0
+                        event.keyCode in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 ->
+                            event.keyCode - KeyEvent.KEYCODE_NUMPAD_0
+                        else -> -1
+                    }
+                    when {
+                        digit >= 0 -> {
+                            remoteDigits = (remoteDigits + digit.toString()).takeLast(5)
+                            remoteInputVersion++
+                            true
+                        }
+                        event.keyCode == KeyEvent.KEYCODE_CHANNEL_UP ||
+                            event.keyCode == KeyEvent.KEYCODE_DPAD_UP -> {
+                            val ordered = channels.sortedBy { it.channelNumber }
+                            val index = ordered.indexOfFirst { it.id == playingChannel?.id }
+                            val target = if (index < 0) ordered.firstOrNull() else ordered.getOrNull(index + 1)
+                            if (target != null) playChannel(target)
+                            true
+                        }
+                        event.keyCode == KeyEvent.KEYCODE_CHANNEL_DOWN ||
+                            event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN -> {
+                            val ordered = channels.sortedBy { it.channelNumber }
+                            val index = ordered.indexOfFirst { it.id == playingChannel?.id }
+                            val target = if (index < 0) ordered.lastOrNull() else ordered.getOrNull(index - 1)
+                            if (target != null) playChannel(target)
+                            true
+                        }
+                        else -> false
+                    }
+                }
+            }
+        }
+        onDispose { if (host != null) host.remoteKeyHandler = null }
+    }
+
+    LaunchedEffect(playerControlsActivity) {
+        showPlayerControls = true
+        delay(30_000)
+        showPlayerControls = false
+    }
+
     fun getPlaylistFileName(uri: Uri): String {
         var fileName = ""
         context.contentResolver.query(
