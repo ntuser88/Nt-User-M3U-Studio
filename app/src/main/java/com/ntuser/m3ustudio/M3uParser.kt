@@ -5,6 +5,14 @@ import org.json.JSONObject
 
 object M3uParser {
 
+    private val attributeRegexes = mapOf(
+        "tvg-id" to Regex("""(?:^|\\s)tvg-id\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s]+))""", RegexOption.IGNORE_CASE),
+        "tvg-logo" to Regex("""(?:^|\\s)tvg-logo\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s]+))""", RegexOption.IGNORE_CASE),
+        "group-title" to Regex("""(?:^|\\s)group-title\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s]+))""", RegexOption.IGNORE_CASE)
+    )
+
+    private val extHttpHeaderRegex = Regex("\\\"([^\\\"]+)\\\"\\s*:\\s*\\\"([^\\\"]*)\\\"")
+
     fun parse(content: String): List<M3uChannel> {
         val channels = mutableListOf<M3uChannel>()
 
@@ -57,11 +65,7 @@ object M3uParser {
         }
 
         fun getAttribute(attributes: String, attribute: String): String {
-            val regex = Regex(
-                """(?:^|\s)$attribute\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s]+))""",
-                RegexOption.IGNORE_CASE
-            )
-
+            val regex = attributeRegexes[attribute] ?: return ""
             val match = regex.find(attributes) ?: return ""
 
             return match.groupValues.drop(1)
@@ -69,7 +73,7 @@ object M3uParser {
                 .orEmpty()
         }
 
-        for (rawLine in content.lines()) {
+        for (rawLine in content.lineSequence()) {
             val line = rawLine.trim()
             if (line.isBlank()) continue
 
@@ -136,11 +140,7 @@ object M3uParser {
 
                 line.startsWith("#EXTHTTP:", true) -> {
                     val headerText = line.substringAfter(":", "")
-                    val regex = Regex(
-                        """"([^"]+)"\s*:\s*"([^"]*)""""
-                    )
-
-                    regex.findAll(headerText).forEach { match ->
+                    extHttpHeaderRegex.findAll(headerText).forEach { match ->
                         val headerName = match.groupValues[1]
                         val headerValue = match.groupValues[2]
 
@@ -154,11 +154,7 @@ object M3uParser {
 
                 line.startsWith("#EXTDRMHTTP:", true) -> {
                     val headerText = line.substringAfter(":", "")
-                    val regex = Regex(
-                        """"([^"]+)"\s*:\s*"([^"]*)""""
-                    )
-
-                    regex.findAll(headerText).forEach { match ->
+                    extHttpHeaderRegex.findAll(headerText).forEach { match ->
                         drmHeaders[match.groupValues[1]] = match.groupValues[2]
                     }
                 }
