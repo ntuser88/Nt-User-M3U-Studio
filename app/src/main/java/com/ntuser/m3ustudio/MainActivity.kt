@@ -1,3 +1,4 @@
+
 package com.ntuser.m3ustudio
 
 import android.app.Activity
@@ -433,50 +434,73 @@ fun M3UStudioApp() {
         }.distinct().sortedBy { it.lowercase() }
     }
 
-    val playlistFilteredChannels = playlistBaseChannels.filter { channel ->
-        val catName = channel.category.ifBlank { "Uncategorized" }
-        val matchCat = selectedCategoryFilter == "Semua" ||
-            catName.equals(selectedCategoryFilter, ignoreCase = true)
-        val matchQuery = searchQuery.isBlank() ||
-            channel.name.contains(searchQuery, ignoreCase = true) ||
-            catName.contains(searchQuery, ignoreCase = true) ||
-            channel.url.contains(searchQuery, ignoreCase = true)
-        matchCat && matchQuery
-    }
+    // =====================================================
+    // PENAPISAN DAN SUSUNAN SALURAN - DIKIRA SEMULA APABILA PERLU
+    // =====================================================
 
-    val sortedChannels = when (sortMode) {
-        "Z-A" -> playlistFilteredChannels.sortedByDescending {
-            it.name.lowercase()
+    val playlistFilteredChannels = remember(
+        playlistBaseChannels,
+        selectedCategoryFilter,
+        searchQuery
+    ) {
+        playlistBaseChannels.filter { channel ->
+            val catName = channel.category.ifBlank { "Uncategorized" }
+            val matchCat = selectedCategoryFilter == "Semua" ||
+                catName.equals(selectedCategoryFilter, ignoreCase = true)
+            val matchQuery = searchQuery.isBlank() ||
+                channel.name.contains(searchQuery, ignoreCase = true) ||
+                catName.contains(searchQuery, ignoreCase = true) ||
+                channel.url.contains(searchQuery, ignoreCase = true)
+            matchCat && matchQuery
         }
-        "Kategori" -> playlistFilteredChannels.sortedWith(
-            compareBy<M3uChannel> {
-                it.category.ifBlank { "Uncategorized" }.lowercase()
-            }.thenBy { it.name.lowercase() }
-        )
-        else -> playlistFilteredChannels.sortedBy { it.name.lowercase() }
     }
 
-    val playerChannelsUnsorted = channels.filter { channel ->
-        val category = channel.category.ifBlank { "Uncategorized" }
-        val matchesCategory = selectedCategoryFilter == "Semua" ||
-            category.equals(selectedCategoryFilter, ignoreCase = true)
-        val matchesSearch = channelSearch.isBlank() ||
-            channel.name.contains(channelSearch, ignoreCase = true) ||
-            category.contains(channelSearch, ignoreCase = true) ||
-            channel.url.contains(channelSearch, ignoreCase = true)
-        matchesCategory && matchesSearch
-    }
-
-    val playerChannels = when (sortMode) {
-        "Z-A" -> playerChannelsUnsorted.sortedByDescending {
-            it.name.lowercase()
+    val sortedChannels = remember(playlistFilteredChannels, sortMode) {
+        when (sortMode) {
+            "Z-A" -> playlistFilteredChannels.sortedByDescending {
+                it.name.lowercase()
+            }
+            "Kategori" -> playlistFilteredChannels.sortedWith(
+                compareBy<M3uChannel> {
+                    it.category.ifBlank { "Uncategorized" }.lowercase()
+                }.thenBy { it.name.lowercase() }
+            )
+            else -> playlistFilteredChannels.sortedBy {
+                it.name.lowercase()
+            }
         }
-        "Kategori" -> playerChannelsUnsorted.sortedWith(
-            compareBy<M3uChannel> {
-                it.category.ifBlank { "Uncategorized" }.lowercase()
-            }.thenBy { it.name.lowercase() }
-        )
-        else -> playerChannelsUnsorted.sortedBy { it.name.lowercase() }
+    }
+
+    val playerChannels = remember(
+        channels,
+        selectedCategoryFilter,
+        channelSearch,
+        sortMode
+    ) {
+        val filtered = channels.filter { channel ->
+            val category = channel.category.ifBlank { "Uncategorized" }
+            val matchesCategory = selectedCategoryFilter == "Semua" ||
+                category.equals(selectedCategoryFilter, ignoreCase = true)
+            val matchesSearch = channelSearch.isBlank() ||
+                channel.name.contains(channelSearch, ignoreCase = true) ||
+                category.contains(channelSearch, ignoreCase = true) ||
+                channel.url.contains(channelSearch, ignoreCase = true)
+            matchesCategory && matchesSearch
+        }
+
+        when (sortMode) {
+            "Z-A" -> filtered.sortedByDescending {
+                it.name.lowercase()
+            }
+            "Kategori" -> filtered.sortedWith(
+                compareBy<M3uChannel> {
+                    it.category.ifBlank { "Uncategorized" }.lowercase()
+                }.thenBy { it.name.lowercase() }
+            )
+            else -> filtered.sortedBy {
+                it.name.lowercase()
+            }
+        }
     }
 
     val categoriesMap = channels.groupBy {
@@ -724,7 +748,10 @@ fun M3UStudioApp() {
                 playingChannel != null
             ) {
                 Surface(
-                    modifier = Modifier.align(Alignment.Center).fillMaxWidth(0.82f),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 44.dp, end = 5.dp)
+                        .fillMaxWidth(0.82f),
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
@@ -795,8 +822,8 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
         val currentDensity = LocalDensity.current
         CompositionLocalProvider(
             LocalDensity provides Density(
-                density = currentDensity.density * if (isLandscape) 0.88f else 1f,
-                fontScale = currentDensity.fontScale * if (isLandscape) 0.88f else 1f
+                density = currentDensity.density * if (isLandscape) 0.95f else 1f,
+                fontScale = currentDensity.fontScale * if (isLandscape) 0.95f else 1f
             )
         ) {
             Scaffold(
@@ -867,9 +894,9 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 .padding(padding).padding(4.dp),
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            // PANEL KIRI: NAVIGASI + MENU SALURAN - 40%
+                            // PANEL KIRI: NAVIGASI + MENU SALURAN - 44%
                             Column(
-                                modifier = Modifier.weight(0.4f).fillMaxHeight(),
+                                modifier = Modifier.weight(0.44f).fillMaxHeight(),
                                 verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
                                 Row(
@@ -916,7 +943,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         value = channelSearch,
                                         onValueChange = { channelSearch = it },
                                         modifier = Modifier.weight(1f)
-                                            .height(40.dp),
+                                            .height(56.dp),
                                         shape = RoundedCornerShape(7.dp),
                                         placeholder = {
                                             Text(
@@ -1022,8 +1049,8 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             Row(
                                                 modifier = Modifier.fillMaxWidth()
                                                     .padding(
-                                                        horizontal = 4.dp,
-                                                        vertical = 1.dp
+                                                        horizontal = 5.dp,
+                                                        vertical = 3.dp
                                                     ),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
@@ -1048,7 +1075,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                         Text(
                                                             channel.name,
                                                             modifier = Modifier.weight(1f),
-                                                            style = MaterialTheme.typography.bodySmall,
+                                                            style = MaterialTheme.typography.bodyMedium,
                                                             fontWeight = if (isCurrent)
                                                                 FontWeight.Bold
                                                             else FontWeight.Medium,
@@ -1134,9 +1161,9 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 }
                             }
 
-                            // PANEL KANAN: VIDEO PLAYER - 60%
+                            // PANEL KANAN: VIDEO PLAYER - 56%
                             Box(
-                                modifier = Modifier.weight(0.6f).fillMaxHeight()
+                                modifier = Modifier.weight(0.56f).fillMaxHeight()
                                     .background(Color.Black)
                             ) {
                                 VideoPlayerPanel(
@@ -1367,7 +1394,8 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                     }
                 }
 
-                                // =================================================
+               
+                // =================================================
                 // TAB 2: PLAYLIST
                 // =================================================
 
@@ -1586,7 +1614,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             value = searchQuery,
                                             onValueChange = { searchQuery = it },
                                             modifier = Modifier.weight(1f)
-                                                .heightIn(min = 40.dp),
+                                                .heightIn(min = 52.dp),
                                             shape = RoundedCornerShape(8.dp),
                                             placeholder = {
                                                 Text(
