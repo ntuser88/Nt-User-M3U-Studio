@@ -918,8 +918,9 @@ fun M3UStudioApp() {
     val checkedCount = liveCount + deadCount
     val deadChannels = channels.filter { streamStatus[it.id] == "DEAD" || streamStatus[it.id] == "OFFLINE" }
 
-    fun updateStreamStatus(channelId: String, status: String) {
-        val updated = streamStatus + (channelId to status)
+    fun updateStreamStatus(channelId: String, status: String?) {
+        val updated = if (status == null) streamStatus - channelId
+            else streamStatus + (channelId to status)
         streamStatus = updated
         streamStatusPrefs.edit().putStringSet(
             "statuses",
@@ -1002,10 +1003,19 @@ fun M3UStudioApp() {
         scope.launch {
             checkingId = channel.id
             try {
-                val online = M3uStreamChecker.check(channel)
-                updateStreamStatus(channel.id, if (online) "LIVE" else "DEAD")
+                val result = M3uStreamChecker.check(channel)
+                updateStreamStatus(
+                    channel.id,
+                    when (result) {
+                        true -> "LIVE"
+                        false -> "DEAD"
+                        null -> null
+                    }
+                )
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
-                updateStreamStatus(channel.id, "DEAD")
+                updateStreamStatus(channel.id, null)
             } finally {
                 checkingId = null
             }
@@ -1019,17 +1029,28 @@ fun M3UStudioApp() {
             try {
                 for (channel in channels) {
                     checkingId = channel.id
-                    val online = try {
+                    val result = try {
                         M3uStreamChecker.check(channel)
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (_: Exception) {
-                        false
+                        null
                     }
-                    updateStreamStatus(channel.id, if (online) "LIVE" else "DEAD")
+                    updateStreamStatus(
+                        channel.id,
+                        when (result) {
+                            true -> "LIVE"
+                            false -> "DEAD"
+                            null -> null
+                        }
+                    )
                 }
                 val finalLive = streamStatus.values.count { it == "LIVE" || it == "ONLINE" }
                 val finalDead = streamStatus.values.count { it == "DEAD" || it == "OFFLINE" }
+                val unchecked = channels.count { streamStatus[it.id] == null }
                 Toast.makeText(
-                    context, "Selesai! LIVE: $finalLive | DEAD: $finalDead",
+                    context,
+                    "Selesai! LIVE: $finalLive | DEAD: $finalDead | Belum pasti: $unchecked",
                     Toast.LENGTH_LONG
                 ).show()
             } finally {
