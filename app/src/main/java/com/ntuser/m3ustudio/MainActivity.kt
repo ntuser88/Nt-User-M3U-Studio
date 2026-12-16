@@ -494,9 +494,9 @@ fun M3UStudioApp() {
                 }
                 updateChannelsState(updated)
 
-                val message = "Auto Category selesai\\n" +
-                    "Kategori diubah: ${report.changed}\\n" +
-                    "Tidak berubah: ${report.unchanged}\\n" +
+                val message = "Auto Category selesai\n" +
+                    "Kategori diubah: ${report.changed}\n" +
+                    "Tidak berubah: ${report.unchanged}\n" +
                     "Tidak dikenal pasti (Others): ${report.others}"
 
                 Toast.makeText(
