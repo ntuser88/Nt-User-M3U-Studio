@@ -2096,11 +2096,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                     TextButton(
                                                         onClick = {
                                                             if (selectedIds.isNotEmpty()) {
-                                                                saveChannels(
-                                                                    channels.filter {
-                                                                        it.id !in selectedIds
-                                                                    }
-                                                                )
+                                                                deleteChannelsKeepingNavigation(selectedIds)
                                                                 selectedIds = emptySet()
                                                                 selectionMode = false
                                                             }
