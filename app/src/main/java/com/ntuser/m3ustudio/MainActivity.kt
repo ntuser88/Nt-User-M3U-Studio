@@ -1811,7 +1811,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 allCategoryNames.forEach { category ->
                                     FilterChip(
                                         selected = selectedCategoryFilter == category,
-                                        onClick = {},
+                                        onClick = { selectedCategoryFilter = category },
                                         modifier = Modifier.combinedClickable(
                                             onClick = { selectedCategoryFilter = category },
                                             onLongClick = { showCategoryOrderDialog = true }
