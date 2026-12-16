@@ -1177,7 +1177,10 @@ fun M3UStudioApp() {
                                         )
                                     }
                                     IconButton(
-                                        onClick = { isFullscreen = true },
+                                        onClick = {
+                                            selectedTab = 0
+                                            isFullscreen = true
+                                        },
                                         modifier = Modifier.size(34.dp)
                                     ) {
                                         Text(
