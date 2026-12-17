@@ -34,6 +34,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -1618,7 +1621,7 @@ fun M3UStudioApp() {
                                 }
                             }
                         } else if (selectedLandscapeMode == "Multi-View") {
-                            // MULTI-VIEW: SATU PLAYER UTAMA + GRID LOGO UNTUK PILIH SALURAN
+                            // MULTI-VIEW: SATU PLAYER UTAMA + GRID SEMUA LOGO SALURAN
                             Row(
                                 modifier = Modifier.fillMaxSize().padding(padding)
                                     .background(Color.Black).padding(10.dp),
@@ -1661,71 +1664,56 @@ fun M3UStudioApp() {
                                                     style = MaterialTheme.typography.titleLarge)
                                             }
                                         }
-                                        val multiViewChannels = playerChannels.take(4)
-                                        Column(
+                                        LazyVerticalGrid(
+                                            columns = GridCells.Fixed(2),
                                             modifier = Modifier.weight(1f).fillMaxWidth(),
+                                            contentPadding = PaddingValues(bottom = 6.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                                             verticalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            for (rowIndex in 0..1) {
-                                                Row(
-                                                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            items(playerChannels, key = { it.id }) { channel ->
+                                                Surface(
+                                                    modifier = Modifier.fillMaxWidth()
+                                                        .height(126.dp)
+                                                        .clickable { playChannel(channel) },
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                                    border = BorderStroke(
+                                                        if (playingChannel?.id == channel.id) 2.dp else 1.dp,
+                                                        if (playingChannel?.id == channel.id)
+                                                            MaterialTheme.colorScheme.primary
+                                                        else MaterialTheme.colorScheme.outline
+                                                    )
                                                 ) {
-                                                    for (columnIndex in 0..1) {
-                                                        val channelIndex = rowIndex * 2 + columnIndex
-                                                        val channel = multiViewChannels.getOrNull(channelIndex)
-                                                        Surface(
-                                                            modifier = Modifier.weight(1f).fillMaxHeight().then(
-                                                                if (channel != null) Modifier.clickable { playChannel(channel) } else Modifier
-                                                            ),
-                                                            shape = RoundedCornerShape(10.dp),
-                                                            color = MaterialTheme.colorScheme.surfaceVariant,
-                                                            border = BorderStroke(
-                                                                if (channel != null && playingChannel?.id == channel.id) 2.dp else 1.dp,
-                                                                if (channel != null && playingChannel?.id == channel.id)
-                                                                    MaterialTheme.colorScheme.primary
-                                                                else MaterialTheme.colorScheme.outline
-                                                            )
+                                                    Column(Modifier.fillMaxSize()) {
+                                                        Box(
+                                                            modifier = Modifier.weight(1f).fillMaxWidth()
+                                                                .background(Color(0xFF18212B)),
+                                                            contentAlignment = Alignment.Center
                                                         ) {
-                                                            if (channel != null) {
-                                                                Column(Modifier.fillMaxSize()) {
-                                                                    Box(
-                                                                        modifier = Modifier.weight(1f).fillMaxWidth()
-                                                                            .background(Color(0xFF18212B)),
-                                                                        contentAlignment = Alignment.Center
-                                                                    ) {
-                                                                        if (channel.logo.isNotBlank()) {
-                                                                            AsyncImage(
-                                                                                model = channel.logo,
-                                                                                contentDescription = "Logo " + channel.name,
-                                                                                modifier = Modifier.fillMaxSize().padding(8.dp),
-                                                                                contentScale = ContentScale.Fit
-                                                                            )
-                                                                        } else {
-                                                                            Text(channel.name.take(2).uppercase(),
-                                                                                color = Color.White.copy(alpha = 0.8f),
-                                                                                style = MaterialTheme.typography.headlineMedium,
-                                                                                fontWeight = FontWeight.Bold)
-                                                                        }
-                                                                    }
-                                                                    Text(
-                                                                        channel.name,
-                                                                        modifier = Modifier.fillMaxWidth().padding(6.dp),
-                                                                        color = MaterialTheme.colorScheme.onSurface,
-                                                                        style = MaterialTheme.typography.labelSmall,
-                                                                        fontWeight = FontWeight.Bold,
-                                                                        maxLines = 2,
-                                                                        overflow = TextOverflow.Ellipsis
-                                                                    )
-                                                                }
+                                                            if (channel.logo.isNotBlank()) {
+                                                                AsyncImage(
+                                                                    model = channel.logo,
+                                                                    contentDescription = "Logo " + channel.name,
+                                                                    modifier = Modifier.fillMaxSize().padding(8.dp),
+                                                                    contentScale = ContentScale.Fit
+                                                                )
                                                             } else {
-                                                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                                                    Text("Tiada saluran",
-                                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                                        style = MaterialTheme.typography.labelSmall)
-                                                                }
+                                                                Text(channel.name.take(2).uppercase(),
+                                                                    color = Color.White.copy(alpha = 0.8f),
+                                                                    style = MaterialTheme.typography.headlineMedium,
+                                                                    fontWeight = FontWeight.Bold)
                                                             }
                                                         }
+                                                        Text(
+                                                            channel.name,
+                                                            modifier = Modifier.fillMaxWidth().padding(6.dp),
+                                                            color = MaterialTheme.colorScheme.onSurface,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontWeight = FontWeight.Bold,
+                                                            maxLines = 2,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
                                                     }
                                                 }
                                             }
