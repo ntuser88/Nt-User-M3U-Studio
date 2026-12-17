@@ -104,6 +104,13 @@ private fun extractChannelNumberFromName(name: String): Int? {
     return null
 }
 
+private fun isLocalNumberingChannel(channel: M3uChannel): Boolean {
+    if (M3uCategory.normalizeCategory(channel.category) == "Local") return true
+    // Sesetengah saluran Astro/Malaysia dikesan sebagai Sports atau News.
+    return Regex("""\\b(?:astro|rtm|tv1|tv2|tv3|tv6|tv9|tvs|8tv|ntv7|bernama|okei)\\b|tv\\s*okey|didik\\s*tv|tv\\s*alhijrah""")
+        .containsMatchIn(channel.name.lowercase())
+}
+
 private fun assignChannelNumbers(
     input: List<M3uChannel>,
     manualChannelIds: Set<String>
@@ -111,13 +118,13 @@ private fun assignChannelNumbers(
     // Nombor bukan-Local dan nombor yang ditetapkan manual tidak disentuh.
     val result = input.toMutableList()
     val usedNumbers = input
-        .filter { M3uCategory.normalizeCategory(it.category) != "Local" || it.id in manualChannelIds }
+        .filter { !isLocalNumberingChannel(it) || it.id in manualChannelIds }
         .mapNotNull { it.channelNumber.takeIf { number -> number > 0 } }
         .toMutableSet()
 
     var nextNumber = 1
     input.forEachIndexed { index, channel ->
-        if (M3uCategory.normalizeCategory(channel.category) != "Local" ||
+        if (!isLocalNumberingChannel(channel) ||
             channel.id in manualChannelIds
         ) return@forEachIndexed
 
