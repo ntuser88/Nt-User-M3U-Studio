@@ -6536,12 +6536,12 @@ private fun LandscapeNavRail(
     onTabSelected: (Int) -> Unit,
     onFullscreen: (() -> Unit)? = null,
     compact: Boolean = false,
-    layoutOptions: List<String>,
-    selectedLayoutMode: String,
-    showLayoutMenu: Boolean,
-    onLayoutMenuToggle: () -> Unit,
-    onLayoutMenuDismiss: () -> Unit,
-    onLayoutSelected: (String) -> Unit
+    layoutOptions: List<String> = emptyList(),
+    selectedLayoutMode: String = "",
+    showLayoutMenu: Boolean = false,
+    onLayoutMenuToggle: () -> Unit = {},
+    onLayoutMenuDismiss: () -> Unit = {},
+    onLayoutSelected: (String) -> Unit = {}
 ) {
     Surface(
         modifier = Modifier.width(if (compact) 52.dp else 68.dp).fillMaxHeight(),
