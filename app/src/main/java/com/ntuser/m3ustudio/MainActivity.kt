@@ -16,6 +16,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -3825,12 +3828,21 @@ private fun TrackSelectionOverlayContent(
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    "⏻",
-                                    color = if (disabled) Color(0xFFE53935) else Color(0xFF2E7D32),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                Canvas(modifier = Modifier.size(width = 42.dp, height = 24.dp)) {
+                                    val trackColor = if (disabled) Color(0xFFE53935) else Color(0xFF2E7D32)
+                                    drawRoundRect(
+                                        color = trackColor,
+                                        cornerRadius = CornerRadius(size.height / 2f)
+                                    )
+                                    drawCircle(
+                                        color = Color.White,
+                                        radius = size.height * 0.38f,
+                                        center = Offset(
+                                            x = if (disabled) size.height / 2f else size.width - size.height / 2f,
+                                            y = size.height / 2f
+                                        )
+                                    )
+                                }
                             }
                         }
                     }
