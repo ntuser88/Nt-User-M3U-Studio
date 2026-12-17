@@ -672,6 +672,7 @@ fun M3UStudioApp() {
     var showPlayerStatusPopup by remember { mutableStateOf(false) }
     var showPlayerControls by remember { mutableStateOf(true) }
     var showPlayingChannelInfo by remember { mutableStateOf(false) }
+    var showLandscapeCategoryMenu by remember { mutableStateOf(false) }
     var playerControlsActivity by remember { mutableIntStateOf(0) }
     var activePlayerView by remember { mutableStateOf<PlayerView?>(null) }
     val fullscreenControlsFocusRequester = remember { FocusRequester() }
@@ -1405,6 +1406,58 @@ fun M3UStudioApp() {
                 },
                 modifier = Modifier.fillMaxSize().background(Color.Black)
             )
+
+            if (isLandscape && !fullscreen) {
+                Box(
+                    modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier.clickable {
+                            showLandscapeCategoryMenu = true
+                        },
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            Text(
+                                "☷",
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                selectedCategoryFilter,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1
+                            )
+                            Text("▾", color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    DropdownMenu(
+                        expanded = showLandscapeCategoryMenu,
+                        onDismissRequest = { showLandscapeCategoryMenu = false }
+                    ) {
+                        allCategoryNames.forEach { category ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (selectedCategoryFilter == category) "✓  $category" else category
+                                    )
+                                },
+                                onClick = {
+                                    selectedCategoryFilter = category
+                                    showLandscapeCategoryMenu = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
 
             if (showPlayingChannelInfo && isLandscape && selectedLandscapeMode != "Rich Center") {
                 playingChannel?.let { channel ->
