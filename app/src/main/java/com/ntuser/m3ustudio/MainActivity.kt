@@ -1266,7 +1266,9 @@ fun M3UStudioApp() {
                     Surface(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
-                            .padding(top = 8.dp)
+                            .padding(
+                                top = if (isLandscape && selectedLandscapeMode == "Channel Focus") 52.dp else 8.dp
+                            )
                             .widthIn(max = 280.dp),
                         shape = RoundedCornerShape(50),
                         color = Color(0xD9161D29),
