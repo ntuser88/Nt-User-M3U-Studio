@@ -584,6 +584,11 @@ fun M3UStudioApp() {
                 showLandscapeMenu = true
                 selectedTab = 0
             }
+            isLandscape && selectedTab != 0 -> {
+                // Dari Playlist atau Settings, kembali terus ke Player.
+                selectedTab = 0
+                showLandscapeMenu = true
+            }
             isLandscape && showLandscapeMenu -> {
                 showLandscapeMenu = false
                 selectedTab = 0
