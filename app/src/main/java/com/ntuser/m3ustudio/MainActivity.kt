@@ -661,6 +661,27 @@ fun M3UStudioApp() {
     val lastPlayedPrefs = remember {
         context.getSharedPreferences("m3u_studio_playback", android.content.Context.MODE_PRIVATE)
     }
+    val favoritePrefs = remember {
+        context.getSharedPreferences("m3u_studio_favorites", android.content.Context.MODE_PRIVATE)
+    }
+    var favoriteChannelIds by remember {
+        mutableStateOf(favoritePrefs.getStringSet("channel_ids", emptySet()).orEmpty().toSet())
+    }
+    var recentChannelIds by remember {
+        mutableStateOf(favoritePrefs.getString("recent_ids", "").orEmpty()
+            .split("|").filter { it.isNotBlank() }.take(30))
+    }
+    var playerQuickFilter by remember { mutableStateOf("Semua") }
+    var playerSortMode by remember { mutableStateOf("Kategori") }
+    fun toggleFavorite(channelId: String) {
+        val updated = if (channelId in favoriteChannelIds) favoriteChannelIds - channelId
+            else favoriteChannelIds + channelId
+        favoriteChannelIds = updated
+        favoritePrefs.edit().putStringSet("channel_ids", updated).apply()
+        Toast.makeText(context,
+            if (channelId in updated) "Ditambah ke Kegemaran" else "Dibuang daripada Kegemaran",
+            Toast.LENGTH_SHORT).show()
+    }
     var navigationChannelId by remember {
         mutableStateOf(lastPlayedPrefs.getString("last_channel_id", null))
     }
@@ -728,6 +749,8 @@ fun M3UStudioApp() {
         showPlaybackError = false
         showPlayerStatusPopup = true
         playingChannel = channel
+        recentChannelIds = (listOf(channel.id) + recentChannelIds.filter { it != channel.id }).take(30)
+        favoritePrefs.edit().putString("recent_ids", recentChannelIds.joinToString("|")).apply()
         navigationChannelId = channel.id
         // Kekalkan kedudukan/fokus navigasi pada saluran yang sedang dimainkan
         // dalam semua mod paparan.
@@ -1029,25 +1052,42 @@ fun M3UStudioApp() {
     }
 
     val playerChannels = remember(
-        channels,
-        selectedCategoryFilter,
-        debouncedChannelSearch
+        channels, selectedCategoryFilter, debouncedChannelSearch,
+        favoriteChannelIds, recentChannelIds, playerQuickFilter, playerSortMode, streamStatus
     ) {
-        channels.filter { channel ->
+        val filtered = channels.filter { channel ->
             val category = channel.category.ifBlank { "Uncategorized" }
             val matchesCategory = selectedCategoryFilter == "Semua" ||
+                selectedCategoryFilter == "Kegemaran" || selectedCategoryFilter == "Terkini" ||
                 category.equals(selectedCategoryFilter, ignoreCase = true)
+            val matchesMode = when (selectedCategoryFilter) {
+                "Kegemaran" -> channel.id in favoriteChannelIds
+                "Terkini" -> channel.id in recentChannelIds
+                else -> true
+            }
             val matchesSearch = debouncedChannelSearch.isBlank() ||
                 channel.channelNumber.toString().contains(debouncedChannelSearch) ||
                 channel.name.contains(debouncedChannelSearch, ignoreCase = true) ||
                 category.contains(debouncedChannelSearch, ignoreCase = true) ||
                 channel.url.contains(debouncedChannelSearch, ignoreCase = true)
-            matchesCategory && matchesSearch
-        }.sortedWith(
-            compareBy<M3uChannel> {
+            val matchesQuick = when (playerQuickFilter) {
+                "LIVE" -> streamStatus[channel.id] == "LIVE" || streamStatus[channel.id] == "ONLINE"
+                "Ralat" -> streamStatus[channel.id] == "DEAD" || streamStatus[channel.id] == "OFFLINE"
+                "HLS" -> channel.streamType == "HLS"
+                "DRM" -> channel.streamType == "DRM"
+                else -> true
+            }
+            matchesCategory && matchesMode && matchesSearch && matchesQuick
+        }
+        when (playerSortMode) {
+            "Nombor" -> filtered.sortedBy { it.channelNumber }
+            "A-Z" -> filtered.sortedBy { it.name.lowercase() }
+            "Z-A" -> filtered.sortedByDescending { it.name.lowercase() }
+            "Terkini" -> filtered.sortedBy { recentChannelIds.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i } }
+            else -> filtered.sortedWith(compareBy<M3uChannel> {
                 it.category.ifBlank { "Uncategorized" }.lowercase()
-            }.thenBy { it.channelNumber }
-        )
+            }.thenBy { it.channelNumber })
+        }
     }
 
     LaunchedEffect(remoteDigits, remoteInputVersion) {
@@ -3978,6 +4018,41 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 }
                             }
 
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf("Semua", "Kegemaran", "Terkini").forEach { mode ->
+                                    FilterChip(selected = selectedCategoryFilter == mode,
+                                        onClick = { selectedCategoryFilter = mode },
+                                        label = { Text(mode) })
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf("Semua", "LIVE", "Ralat", "HLS", "DRM").forEach { filter ->
+                                    FilterChip(selected = playerQuickFilter == filter,
+                                        onClick = { playerQuickFilter = filter },
+                                        label = { Text(filter) })
+                                }
+                                var showPlayerSortMenu by remember { mutableStateOf(false) }
+                                Box {
+                                    FilterChip(selected = playerSortMode != "Kategori",
+                                        onClick = { showPlayerSortMenu = true },
+                                        label = { Text("Susun: $playerSortMode") })
+                                    DropdownMenu(expanded = showPlayerSortMenu,
+                                        onDismissRequest = { showPlayerSortMenu = false }) {
+                                        listOf("Kategori", "Nombor", "A-Z", "Z-A", "Terkini").forEach { mode ->
+                                            DropdownMenuItem(text = { Text(mode) }, onClick = {
+                                                playerSortMode = mode
+                                                showPlayerSortMenu = false
+                                            })
+                                        }
+                                    }
+                                }
+                            }
                             Text(
                                 "Kategori Saluran",
                                 style = MaterialTheme.typography.titleSmall,
@@ -4113,9 +4188,10 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             }
                                             Column(
                                                 modifier = Modifier.weight(1f)
-                                                    .clickable {
-                                                        playChannel(channel)
-                                                    }
+                                                    .combinedClickable(
+                                                        onClick = { playChannel(channel) },
+                                                        onLongClick = { toggleFavorite(channel.id) }
+                                                    )
                                                     .onFocusChanged { hasTvFocus = it.isFocused }
                                                     .focusable()
                                                     .padding(horizontal = 3.dp, vertical = 2.dp)
