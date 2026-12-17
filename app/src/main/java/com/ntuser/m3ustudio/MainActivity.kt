@@ -492,18 +492,29 @@ fun M3UStudioApp() {
     var showAddDialog by remember { mutableStateOf(false) }
     var editingChannel by remember { mutableStateOf<M3uChannel?>(null) }
 
-    val initialChannels = remember {
-        M3uStorage.load(context).also {
-            M3uStorage.initializeTracking(context, it)
-        }
-    }
     var channels by remember {
-        mutableStateOf(initialChannels.mapIndexed { index, channel ->
-            if (channel.channelNumber > 0) channel else channel.copy(channelNumber = index + 1)
-        })
+        mutableStateOf<List<M3uChannel>>(emptyList())
     }
+    var isInitialDataLoading by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
-        if (initialChannels.any { it.channelNumber <= 0 }) M3uStorage.save(context, channels)
+        val startupData = withContext(Dispatchers.IO) {
+            val loadedChannels = M3uStorage.load(context)
+            M3uStorage.initializeTracking(context, loadedChannels)
+            val loadedPlaylists = M3uStorage.loadPlaylists(context)
+            loadedChannels to loadedPlaylists
+        }
+        val loadedChannels = startupData.first
+        val numberedChannels = loadedChannels.mapIndexed { index, channel ->
+            if (channel.channelNumber > 0) channel else channel.copy(channelNumber = index + 1)
+        }
+        channels = numberedChannels
+        importedPlaylists = startupData.second
+        if (loadedChannels.any { it.channelNumber <= 0 }) {
+            withContext(Dispatchers.IO) {
+                M3uStorage.save(context, numberedChannels)
+            }
+        }
+        isInitialDataLoading = false
     }
     var isProcessingPlaylist by remember { mutableStateOf(false) }
     var playlistProcessingMessage by remember { mutableStateOf("") }
@@ -517,7 +528,7 @@ fun M3UStudioApp() {
     var selectedDriveFiles by remember { mutableStateOf<Set<Uri>>(emptySet()) }
 
     var importedPlaylists by remember {
-        mutableStateOf(M3uStorage.loadPlaylists(context))
+        mutableStateOf<List<M3uImportedPlaylist>>(emptyList())
     }
     var selectedPlaylistId by rememberSaveable {
         mutableStateOf<String?>(null)
