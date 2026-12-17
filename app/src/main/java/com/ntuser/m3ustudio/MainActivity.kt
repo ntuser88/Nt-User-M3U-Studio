@@ -616,7 +616,7 @@ fun M3UStudioApp() {
         navigationPrefs.edit().putString("last_selected_category", selectedCategoryFilter).apply()
     }
     LaunchedEffect(isInitialDataLoading, channels, selectedCategoryFilter) {
-        if (!isInitialDataLoading && selectedCategoryFilter != "Semua") {
+        if (!isInitialDataLoading && selectedCategoryFilter !in listOf("Semua", "Kegemaran", "Terkini")) {
             val categoryStillExists = channels.any { channel ->
                 (channel.category.ifBlank { "Uncategorized" })
                     .equals(selectedCategoryFilter, ignoreCase = true)
