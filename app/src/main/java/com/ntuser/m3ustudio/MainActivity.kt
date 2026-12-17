@@ -29,6 +29,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -694,6 +697,16 @@ fun M3UStudioApp() {
     var showPlayingChannelInfo by remember { mutableStateOf(false) }
     var playerControlsActivity by remember { mutableIntStateOf(0) }
     var activePlayerView by remember { mutableStateOf<PlayerView?>(null) }
+    val fullscreenControlsFocusRequester = remember { FocusRequester() }
+    var fullscreenControlsFocused by remember { mutableStateOf(false) }
+    var pendingFullscreenFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(pendingFullscreenFocus, isFullscreen, showPlayerControls) {
+        if (pendingFullscreenFocus && isFullscreen && showPlayerControls) {
+            delay(80)
+            fullscreenControlsFocusRequester.requestFocus()
+            pendingFullscreenFocus = false
+        }
+    }
     var remoteDigits by remember { mutableStateOf("") }
     var remoteInputVersion by remember { mutableIntStateOf(0) }
 
@@ -1088,7 +1101,24 @@ fun M3UStudioApp() {
                             event.keyCode - KeyEvent.KEYCODE_NUMPAD_0
                         else -> -1
                     }
+                    val isFullscreenNavigationKey = event.keyCode in setOf(
+                        KeyEvent.KEYCODE_DPAD_UP,
+                        KeyEvent.KEYCODE_DPAD_DOWN,
+                        KeyEvent.KEYCODE_DPAD_LEFT,
+                        KeyEvent.KEYCODE_DPAD_RIGHT,
+                        KeyEvent.KEYCODE_DPAD_CENTER,
+                        KeyEvent.KEYCODE_ENTER,
+                        KeyEvent.KEYCODE_NUMPAD_ENTER
+                    )
                     when {
+                        isFullscreen && isFullscreenNavigationKey &&
+                            (!showPlayerControls || !fullscreenControlsFocused) -> {
+                            showPlayerControls = true
+                            playerControlsActivity++
+                            activePlayerView?.showController()
+                            pendingFullscreenFocus = true
+                            true
+                        }
                         digit >= 0 -> {
                             remoteDigits = (remoteDigits + digit.toString()).takeLast(5)
                             remoteInputVersion++
@@ -1481,7 +1511,11 @@ fun M3UStudioApp() {
 
             if (showPlayerControls) {
                 Row(
-                    modifier = Modifier.align(Alignment.TopEnd).padding(3.dp),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(3.dp)
+                        .focusGroup()
+                        .onFocusChanged { fullscreenControlsFocused = it.hasFocus },
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1491,7 +1525,9 @@ fun M3UStudioApp() {
                                 playerControlsActivity++
                                 showTrackDialog(C.TRACK_TYPE_TEXT, "CC")
                             },
-                            modifier = Modifier.height(28.dp),
+                            modifier = Modifier
+                                .height(28.dp)
+                                .focusRequester(fullscreenControlsFocusRequester),
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
                         ) {
                             Text("CC", fontSize = 10.sp, lineHeight = 11.sp)
