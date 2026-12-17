@@ -1887,23 +1887,28 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                     }.focusable()
                                                     .padding(horizontal = 3.dp, vertical = 2.dp)
                                             ) {
-                                                Text(
-                                                    "${channel.channelNumber}",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.primary
-                                                )
-                                                Text(
-                                                    channel.name,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    fontWeight = if (isCurrent)
-                                                        FontWeight.Bold
-                                                    else FontWeight.Medium,
-                                                    color = if (isCurrent)
-                                                        MaterialTheme.colorScheme.primary
-                                                    else MaterialTheme.colorScheme.onSurface,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    Text(
+                                                        "${channel.channelNumber}",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.primary
+                                                    )
+                                                    Text(
+                                                        channel.name,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        fontWeight = if (isCurrent)
+                                                            FontWeight.Bold
+                                                        else FontWeight.Medium,
+                                                        color = if (isCurrent)
+                                                            MaterialTheme.colorScheme.primary
+                                                        else MaterialTheme.colorScheme.onSurface,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
