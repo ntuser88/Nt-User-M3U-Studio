@@ -748,6 +748,10 @@ fun M3UStudioApp() {
     val playlistListState = rememberLazyListState()
     var hasRestoredLastChannel by remember { mutableStateOf(false) }
     var playingChannel by remember { mutableStateOf<M3uChannel?>(null) }
+    var multiViewChannel by remember { mutableStateOf<M3uChannel?>(null) }
+    var multiViewSearch by remember { mutableStateOf("") }
+    var multiViewFilter by remember { mutableStateOf("Semua") }
+    var showMultiViewLayoutMenu by remember { mutableStateOf(false) }
     var showPlaybackError by remember { mutableStateOf(false) }
     var showPlayerStatusPopup by remember { mutableStateOf(false) }
     var showPlayerControls by remember { mutableStateOf(true) }
@@ -1553,7 +1557,9 @@ fun M3UStudioApp() {
     fun VideoPlayerPanel(
         modifier: Modifier = Modifier,
         fullscreen: Boolean = false,
-        showStatusOverlay: Boolean = false
+        showStatusOverlay: Boolean = false,
+        playerOverride: androidx.media3.exoplayer.ExoPlayer? = null,
+        showController: Boolean = true
     ) {
         Box(modifier = modifier.background(Color.Black)) {
             AndroidView(
@@ -1565,26 +1571,25 @@ fun M3UStudioApp() {
                         descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
                         setBackgroundColor(android.graphics.Color.BLACK)
                         setShutterBackgroundColor(android.graphics.Color.BLACK)
-                        player = M3uPlayer.getPlayer(playerContext)
-                        useController = true
+                        player = playerOverride ?: M3uPlayer.getPlayer(playerContext)
+                        useController = showController
                         setControllerShowTimeoutMs(15_000)
                         setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
-                        setControllerVisibilityListener(
-                            PlayerView.ControllerVisibilityListener { visibility: Int ->
-                                showPlayerControls = visibility == View.VISIBLE
-                                if (visibility == View.VISIBLE) {
-                                    playerControlsActivity++
+                        if (showController && playerOverride == null) {
+                            setControllerVisibilityListener(
+                                PlayerView.ControllerVisibilityListener { visibility: Int ->
+                                    showPlayerControls = visibility == View.VISIBLE
+                                    if (visibility == View.VISIBLE) playerControlsActivity++
                                 }
-                            }
-                        )
-                        activePlayerView = this
+                            )
+                            activePlayerView = this
+                        }
                     }
                 },
                 update = { playerView ->
-                    val currentPlayer = M3uPlayer.getPlayer(context)
-                    if (playerView.player !== currentPlayer) {
-                        playerView.player = currentPlayer
-                    }
+                    val currentPlayer = playerOverride ?: M3uPlayer.getPlayer(context)
+                    if (playerView.player !== currentPlayer) playerView.player = currentPlayer
+                    playerView.useController = showController
                     playerView.setBackgroundColor(android.graphics.Color.BLACK)
                     playerView.setShutterBackgroundColor(android.graphics.Color.BLACK)
                 },
@@ -2705,108 +2710,286 @@ fun M3UStudioApp() {
                                 }
                             }
                         } else if (selectedLandscapeMode == "Multi-View") {
-                            // MULTI-VIEW: SATU PLAYER UTAMA + GRID SEMUA LOGO SALURAN
-                            Row(
-                                modifier = Modifier.fillMaxSize().padding(padding)
-                                    .background(Color.Black).padding(10.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier.weight(0.68f).fillMaxHeight()
-                                        .background(Color.Black, RoundedCornerShape(12.dp))
-                                ) {
-                                    VideoPlayerPanel(
-                                        modifier = Modifier.fillMaxSize(),
-                                        showStatusOverlay = true
-                                    )
+                            // MULTI-VIEW: DUA PEMAIN DI KIRI, CARIAN DAN GRID SALURAN DI KANAN.
+                            val multiViewChannels = playerChannels.filter { channel ->
+                                val queryMatch = multiViewSearch.isBlank() ||
+                                    channel.name.contains(multiViewSearch, true) ||
+                                    channel.channelNumber.toString().contains(multiViewSearch) ||
+                                    channel.category.contains(multiViewSearch, true)
+                                val filterMatch = when (multiViewFilter) {
+                                    "Fav" -> channel.id in favoriteChannelIds
+                                    "LIVE" -> streamStatus[channel.id]?.contains("LIVE", true) == true
+                                    else -> true
                                 }
-                                Surface(
-                                    modifier = Modifier.weight(0.32f).fillMaxHeight(),
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                queryMatch && filterMatch
+                            }
+                            Column(
+                                modifier = Modifier.fillMaxSize().padding(padding)
+                                    .background(MaterialTheme.colorScheme.background)
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().height(38.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Column(
-                                        modifier = Modifier.fillMaxSize().padding(10.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    Text(
+                                        "▣  M3U Studio",
+                                        color = MaterialTheme.colorScheme.primary,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Black
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant
                                     ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically
+                                        Text(
+                                            "MULTI-VIEW • 2-VIEW",
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    Spacer(Modifier.weight(1f))
+                                    OutlinedButton(
+                                        onClick = { showExitConfirmation = true },
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 3.dp)
+                                    ) { Text("EXIT") }
+                                    Box {
+                                        OutlinedButton(
+                                            onClick = { showMultiViewLayoutMenu = true },
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 3.dp)
+                                        ) { Text("▦  Layout") }
+                                        DropdownMenu(
+                                            expanded = showMultiViewLayoutMenu,
+                                            onDismissRequest = { showMultiViewLayoutMenu = false }
                                         ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text("MULTI-VIEW",
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    fontWeight = FontWeight.Bold)
-                                                Text("Pilih logo untuk tukar saluran",
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    style = MaterialTheme.typography.labelSmall)
-                                            }
-                                            LandscapeCategorySelector()
-                                            IconButton(onClick = { selectedTab = 2 }) {
-                                                Text("⚙", color = MaterialTheme.colorScheme.primary,
-                                                    style = MaterialTheme.typography.titleLarge)
+                                            landscapeModeOptions.forEach { mode ->
+                                                DropdownMenuItem(
+                                                    text = { Text(mode) },
+                                                    onClick = {
+                                                        selectedLandscapeMode = mode
+                                                        showMultiViewLayoutMenu = false
+                                                    }
+                                                )
                                             }
                                         }
-                                        LazyVerticalGrid(
-                                            columns = GridCells.Fixed(2),
+                                    }
+                                    IconButton(onClick = { selectedTab = 2 }) {
+                                        Text("⚙", color = MaterialTheme.colorScheme.primary,
+                                            style = MaterialTheme.typography.titleLarge)
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(0.66f).fillMaxHeight(),
+                                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                                    ) {
+                                        Surface(
                                             modifier = Modifier.weight(1f).fillMaxWidth(),
-                                            contentPadding = PaddingValues(bottom = 6.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            shape = RoundedCornerShape(13.dp),
+                                            color = Color.Black,
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                                         ) {
-                                            items(playerChannels, key = { it.id }) { channel ->
-                                                Surface(
-                                                    modifier = Modifier.fillMaxWidth()
-                                                        .height(126.dp)
-                                                        .clickable { playChannel(channel) },
-                                                    shape = RoundedCornerShape(10.dp),
-                                                    color = MaterialTheme.colorScheme.surfaceVariant,
-                                                    border = BorderStroke(
-                                                        if (playingChannel?.id == channel.id) 2.dp else 1.dp,
-                                                        if (playingChannel?.id == channel.id) MaterialTheme.colorScheme.secondary
-                                                         else MaterialTheme.colorScheme.outline
-                                                    )
-                                                ) {
-                                                    Column(Modifier.fillMaxSize()) {
+                                            VideoPlayerPanel(
+                                                modifier = Modifier.fillMaxSize(),
+                                                showStatusOverlay = true
+                                            )
+                                        }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().height(104.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(9.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Surface(
+                                                modifier = Modifier.width(235.dp).fillMaxHeight(),
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = Color.Black,
+                                                border = BorderStroke(
+                                                    1.dp,
+                                                    if (multiViewChannel != null) MaterialTheme.colorScheme.primary
+                                                    else MaterialTheme.colorScheme.outline
+                                                )
+                                            ) {
+                                                Box {
+                                                    if (multiViewChannel != null) {
+                                                        VideoPlayerPanel(
+                                                            modifier = Modifier.fillMaxSize(),
+                                                            playerOverride = M3uPlayer.getMultiViewPlayer(context),
+                                                            showController = false
+                                                        )
+                                                    } else {
                                                         Box(
-                                                            modifier = Modifier.weight(1f).fillMaxWidth()
-                                                                .background(Color(0xFF18212B)),
+                                                            Modifier.fillMaxSize().background(Color(0xFF101522)),
                                                             contentAlignment = Alignment.Center
                                                         ) {
-                                                            if (channel.logo.isNotBlank()) {
-                                                                AsyncImage(
-                                                                    model = channel.logo,
-                                                                    contentDescription = "Logo " + channel.name,
-                                                                    modifier = Modifier.fillMaxSize().padding(8.dp),
-                                                                    contentScale = ContentScale.Fit
-                                                                )
-                                                            } else {
-                                                                Text(channel.name.take(2).uppercase(),
-                                                                    color = Color.White.copy(alpha = 0.8f),
-                                                                    style = MaterialTheme.typography.headlineMedium,
-                                                                    fontWeight = FontWeight.Bold)
-                                                            }
+                                                            Text(
+                                                                "Pemain kedua\nTekan lama kad saluran",
+                                                                color = Color.White.copy(alpha = 0.75f),
+                                                                textAlign = TextAlign.Center,
+                                                                style = MaterialTheme.typography.labelMedium
+                                                            )
                                                         }
-                                                        Text(
-                                                            "CH ${channel.channelNumber} • ${channel.name}",
-                                                            modifier = Modifier.fillMaxWidth().padding(6.dp),
-                                                            color = MaterialTheme.colorScheme.onSurface,
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            fontWeight = FontWeight.Bold,
-                                                            maxLines = 2,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
                                                     }
                                                 }
                                             }
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                Text(
+                                                    "VIEW 2",
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                                Text(
+                                                    multiViewChannel?.let { "CH ${it.channelNumber} • ${it.name}" }
+                                                        ?: "Belum dipilih",
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    "Tekan lama kad untuk tukar",
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    style = MaterialTheme.typography.labelSmall
+                                                )
+                                            }
                                         }
-                                        Text(
-                                            "Saluran: ${playerChannels.size}",
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            style = MaterialTheme.typography.labelSmall
-                                        )
+                                    }
+                                    Surface(
+                                        modifier = Modifier.weight(0.34f).fillMaxHeight(),
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = MaterialTheme.colorScheme.surface,
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.fillMaxSize().padding(9.dp),
+                                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                OutlinedTextField(
+                                                    value = multiViewSearch,
+                                                    onValueChange = { multiViewSearch = it },
+                                                    modifier = Modifier.weight(1f).height(45.dp),
+                                                    placeholder = { Text("Cari saluran...", style = MaterialTheme.typography.labelMedium) },
+                                                    leadingIcon = { Text("⌕") },
+                                                    singleLine = true,
+                                                    textStyle = MaterialTheme.typography.bodySmall,
+                                                    shape = RoundedCornerShape(9.dp)
+                                                )
+                                                Spacer(Modifier.width(6.dp))
+                                                LandscapeCategorySelector()
+                                            }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                listOf("Semua", "Fav", "LIVE").forEach { filter ->
+                                                    FilterChip(
+                                                        selected = multiViewFilter == filter,
+                                                        onClick = { multiViewFilter = filter },
+                                                        label = { Text(filter, style = MaterialTheme.typography.labelSmall) }
+                                                    )
+                                                }
+                                            }
+                                            LazyVerticalGrid(
+                                                columns = GridCells.Fixed(2),
+                                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                                contentPadding = PaddingValues(bottom = 5.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                                verticalArrangement = Arrangement.spacedBy(7.dp)
+                                            ) {
+                                                items(multiViewChannels, key = { it.id }) { channel ->
+                                                    val isMain = playingChannel?.id == channel.id
+                                                    val isSecond = multiViewChannel?.id == channel.id
+                                                    Surface(
+                                                        modifier = Modifier.fillMaxWidth()
+                                                            .height(105.dp)
+                                                            .combinedClickable(
+                                                                onClick = { playChannel(channel) },
+                                                                onLongClick = {
+                                                                    multiViewChannel = channel
+                                                                    M3uPlayer.playMultiView(context, channel)
+                                                                }
+                                                            ),
+                                                        shape = RoundedCornerShape(10.dp),
+                                                        color = if (isMain) MaterialTheme.colorScheme.secondaryContainer
+                                                            else MaterialTheme.colorScheme.surfaceVariant,
+                                                        border = BorderStroke(
+                                                            if (isMain || isSecond) 2.dp else 1.dp,
+                                                            if (isMain || isSecond) MaterialTheme.colorScheme.primary
+                                                            else MaterialTheme.colorScheme.outline
+                                                        )
+                                                    ) {
+                                                        Box(Modifier.fillMaxSize()) {
+                                                            Column(Modifier.fillMaxSize()) {
+                                                                Box(
+                                                                    modifier = Modifier.weight(1f).fillMaxWidth()
+                                                                        .background(MaterialTheme.colorScheme.background),
+                                                                    contentAlignment = Alignment.Center
+                                                                ) {
+                                                                    if (channel.logo.isNotBlank()) {
+                                                                        AsyncImage(
+                                                                            model = channel.logo,
+                                                                            contentDescription = "Logo " + channel.name,
+                                                                            modifier = Modifier.fillMaxSize().padding(8.dp),
+                                                                            contentScale = ContentScale.Fit
+                                                                        )
+                                                                    } else {
+                                                                        Text(
+                                                                            channel.name.take(2).uppercase(),
+                                                                            color = MaterialTheme.colorScheme.onSurface,
+                                                                            style = MaterialTheme.typography.headlineSmall,
+                                                                            fontWeight = FontWeight.Bold
+                                                                        )
+                                                                    }
+                                                                }
+                                                                Text(
+                                                                    "CH ${channel.channelNumber} • ${channel.name}",
+                                                                    modifier = Modifier.fillMaxWidth().padding(5.dp),
+                                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                    fontWeight = FontWeight.SemiBold,
+                                                                    maxLines = 1,
+                                                                    overflow = TextOverflow.Ellipsis
+                                                                )
+                                                            }
+                                                            if (isMain || isSecond) {
+                                                                Surface(
+                                                                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
+                                                                    color = Color(0xFF16834B),
+                                                                    shape = RoundedCornerShape(4.dp)
+                                                                ) {
+                                                                    Text(
+                                                                        if (isMain) "MAIN" else "VIEW 2",
+                                                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                                                        color = Color.White,
+                                                                        style = MaterialTheme.typography.labelSmall,
+                                                                        fontWeight = FontWeight.Bold
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            Text(
+                                                "Saluran: ${multiViewChannels.size}  •  Klik: utama  |  Tekan lama: View 2",
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
                                 }
                             }
