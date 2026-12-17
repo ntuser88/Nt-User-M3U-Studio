@@ -1,30 +1,28 @@
 package com.ntuser.m3ustudio
 
 /**
- * Groups different stream URLs that appear to represent the same TV channel.
- * A shared tvg-id is the strongest signal; otherwise use a conservative
- * normalized channel name with common quality/source suffixes removed.
+ * Builds alternative-feed groups once per channel-list update.
+ * UI rows then perform a constant-time lookup instead of rescanning all channels.
  */
 object M3uFeedGroups {
 
-    private val removableLabels = listOf(
+    private val bracketContent = Regex("\\[[^]]*]|\\([^)]*\\)")
+    private val nonAlphaNumeric = Regex("[^a-z0-9]")
+    private val removableLabelPatterns = listOf(
         "4k", "uhd", "fhd", "1080p", "720p", "hd", "sd",
         "backup", "bkp", "alternate", "alternative", "alt",
         "main", "primary", "backup1", "backup2", "backup3",
         "stream1", "stream2", "stream3"
-    )
+    ).map { label ->
+        Regex("(^|[^a-z0-9])" + Regex.escape(label) + "($|[^a-z0-9])")
+    }
 
     private fun normalize(value: String): String {
-        var result = value.lowercase()
-            .replace(Regex("\\[[^]]*]"), " ")
-            .replace(Regex("\\([^)]*\\)"), " ")
-        removableLabels.forEach { label ->
-            result = result.replace(
-                Regex("(^|[^a-z0-9])" + Regex.escape(label) + "($|[^a-z0-9])"),
-                " "
-            )
+        var result = value.lowercase().replace(bracketContent, " ")
+        removableLabelPatterns.forEach { pattern ->
+            result = pattern.replace(result, " ")
         }
-        return result.replace(Regex("[^a-z0-9]"), "")
+        return result.replace(nonAlphaNumeric, "")
     }
 
     private fun groupKey(channel: M3uChannel): String {
@@ -34,19 +32,29 @@ object M3uFeedGroups {
         return if (name.length >= 3) "name:$name" else ""
     }
 
-    fun alternativesFor(
-        channel: M3uChannel,
-        channels: List<M3uChannel>
-    ): List<M3uChannel> {
-        val key = groupKey(channel)
-        if (key.isBlank()) return emptyList()
-        return channels.filter {
-            it.id != channel.id &&
-                it.url.trim() != channel.url.trim() &&
-                groupKey(it) == key
-        }.sortedWith(
-            compareBy<M3uChannel> { it.channelNumber.takeIf { n -> n > 0 } ?: Int.MAX_VALUE }
-                .thenBy { it.name.lowercase() }
-        )
+    fun groupedAlternatives(channels: List<M3uChannel>): Map<String, List<M3uChannel>> {
+        val groups = channels
+            .mapNotNull { channel ->
+                groupKey(channel).takeIf { it.isNotBlank() }?.let { key -> key to channel }
+            }
+            .groupBy({ it.first }, { it.second })
+
+        return buildMap {
+            groups.values.forEach { group ->
+                if (group.size > 1) {
+                    val ordered = group.sortedWith(
+                        compareBy<M3uChannel> {
+                            it.channelNumber.takeIf { number -> number > 0 } ?: Int.MAX_VALUE
+                        }.thenBy { it.name.lowercase() }
+                    )
+                    ordered.forEach { channel ->
+                        val alternatives = ordered.filter {
+                            it.id != channel.id && it.url.trim() != channel.url.trim()
+                        }
+                        if (alternatives.isNotEmpty()) put(channel.id, alternatives)
+                    }
+                }
+            }
+        }
     }
 }
