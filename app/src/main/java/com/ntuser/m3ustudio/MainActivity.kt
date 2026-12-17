@@ -3366,6 +3366,8 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                             ) {
                                 Column(
                                     modifier = Modifier.weight(1f).fillMaxHeight()
+                                        .verticalScroll(rememberScrollState()),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
                                     Text(
                                         "Pilih Tema Warna",
@@ -3394,6 +3396,8 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
 
                                 Column(
                                     modifier = Modifier.weight(1f).fillMaxHeight()
+                                        .verticalScroll(rememberScrollState()),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Text("Mod Paparan Landskap", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                     Text("Pilih susun atur apabila telefon dalam keadaan landskap.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -3417,17 +3421,12 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     FeatureToggleRow("Background Player", "Teruskan audio apabila aplikasi diminimumkan", backgroundPlayerEnabled) { backgroundPlayerEnabled = it }
                                     Spacer(modifier = Modifier.height(5.dp))
                                     Text("Tema Tambahan", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                    LazyColumn(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                                    ) {
-                                        items(studioThemes.drop(6)) { theme ->
-                                            ThemeOption(
-                                                theme = theme,
-                                                selected = selectedTheme == theme,
-                                                onClick = { selectedTheme = theme }
-                                            )
-                                        }
+                                    studioThemes.drop(6).forEach { theme ->
+                                        ThemeOption(
+                                            theme = theme,
+                                            selected = selectedTheme == theme,
+                                            onClick = { selectedTheme = theme }
+                                        )
                                     }
                                     Spacer(modifier = Modifier.height(5.dp))
                                     AppInfoCard(
