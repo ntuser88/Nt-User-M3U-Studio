@@ -1193,7 +1193,7 @@ fun M3UStudioApp() {
     }
 
     LaunchedEffect(remoteDigits, remoteInputVersion) {
-        if (showAuxiliaryOverlays && remoteDigits.isNotBlank()) {
+        if (remoteDigits.isNotBlank()) {
             delay(1200)
             val number = remoteDigits.toIntOrNull()
             val target = playerChannels.firstOrNull { it.channelNumber == number }
