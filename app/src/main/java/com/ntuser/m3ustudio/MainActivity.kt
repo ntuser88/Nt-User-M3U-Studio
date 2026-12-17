@@ -597,20 +597,23 @@ fun M3UStudioApp() {
     BackHandler(enabled = true) {
         when {
             isFullscreen -> {
+                // Back pertama dari fullscreen kembali ke mod paparan saluran.
                 isFullscreen = false
                 showLandscapeMenu = true
                 selectedTab = 0
             }
             isLandscape && selectedTab != 0 -> {
-                // Dari Playlist atau Settings, kembali terus ke Player.
+                // Dari Playlist atau Settings, kembali ke paparan Player.
                 selectedTab = 0
                 showLandscapeMenu = true
             }
-            isLandscape && showLandscapeMenu -> {
-                showLandscapeMenu = false
+            isLandscape -> {
+                // Dalam landskap, Back hanya bertukar antara paparan saluran
+                // dan fullscreen. Keluar aplikasi melalui butang EXIT sahaja.
                 selectedTab = 0
+                showLandscapeMenu = true
+                isFullscreen = true
             }
-            isLandscape && !showLandscapeMenu -> showExitConfirmation = true
             else -> showExitConfirmation = true
         }
     }
@@ -1772,6 +1775,18 @@ fun M3UStudioApp() {
                                 icon = { Text("⚙") },
                                 label = { Text("Settings") }
                             )
+                        }
+                    }
+                },
+                floatingActionButton = {
+                    if (isLandscape && !isFullscreen) {
+                        SmallFloatingActionButton(
+                            onClick = { showExitConfirmation = true },
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer
+                        ) {
+                            Text("EXIT", fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
