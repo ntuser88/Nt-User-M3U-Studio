@@ -4641,31 +4641,56 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                OutlinedTextField(
-                                    value = searchQuery,
-                                    onValueChange = { searchQuery = it },
-                                    modifier = Modifier.weight(1f)
+                                Surface(
+                                    modifier = Modifier.weight(1f).height(46.dp)
                                         .searchDpadNavigation(searchFocusManager),
                                     shape = RoundedCornerShape(12.dp),
-                                    placeholder = { Text("Cari nombor, nama atau kategori...") },
-                                     singleLine = true,
-                                     trailingIcon = {
-                                         if (searchQuery.isNotEmpty()) {
-                                             IconButton(
-                                                 onClick = { searchQuery = "" },
-                                                 modifier = Modifier.size(30.dp)
-                                             ) { Text("✕", style = MaterialTheme.typography.labelSmall) }
-                                         }
-                                     }
-                                )
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxSize().padding(horizontal = 11.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("⌕", style = MaterialTheme.typography.titleLarge,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Spacer(Modifier.width(8.dp))
+                                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                                            BasicTextField(
+                                                value = searchQuery,
+                                                onValueChange = { searchQuery = it },
+                                                singleLine = true,
+                                                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                ),
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                            if (searchQuery.isEmpty()) {
+                                                Text("Cari nombor, nama atau kategori...",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                        }
+                                        if (searchQuery.isNotEmpty()) {
+                                            IconButton(onClick = { searchQuery = "" },
+                                                modifier = Modifier.size(30.dp)) {
+                                                Text("×", style = MaterialTheme.typography.titleMedium)
+                                            }
+                                        }
+                                    }
+                                }
                                 Box {
                                     OutlinedButton(
                                         onClick = { showSortMenu = true },
-                                        contentPadding = PaddingValues(horizontal = 10.dp)
-                                    ) { Text(sortMode) }
+                                        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp),
+                                        modifier = Modifier.height(42.dp)
+                                    ) {
+                                        Text("☷  A-Z", maxLines = 1)
+                                    }
                                     DropdownMenu(
                                         expanded = showSortMenu,
                                         onDismissRequest = { showSortMenu = false }
@@ -4683,33 +4708,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 }
                             }
 
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                        Text("LIVE  $liveCount", color = Color(0xFF27AE60), fontWeight = FontWeight.Bold)
-                                        Text("DEAD  $deadCount", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
-                                    }
-                                    TextButton(onClick = { showDeadList = !showDeadList }) {
-                                        Text(if (showDeadList) "Tutup DEAD" else "Lihat DEAD")
-                                    }
-                                }
-                            }
-                            if (showDeadList) {
-                                DeadChannelsPanel(
-                                    channels = deadChannels,
-                                    onMarkLive = { channel -> updateStreamStatus(channel.id, "LIVE") },
-                                    onDelete = { channel -> deleteChannelsKeepingNavigation(setOf(channel.id)) },
-                                    onDeleteAll = { deleteChannelsKeepingNavigation(deadChannels.map { it.id }.toSet()) }
-                                )
-                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
@@ -4758,6 +4756,40 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     }
                                 }
                             }
+
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                ) {
+                                    Text("LIVE  $liveCount",
+                                        color = Color(0xFF27AE60),
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.labelMedium)
+                                    if (deadCount > 0) {
+                                        Text(
+                                            "DEAD  $deadCount",
+                                            modifier = Modifier.clickable { showDeadList = !showDeadList },
+                                            color = MaterialTheme.colorScheme.error,
+                                            fontWeight = FontWeight.Bold,
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                    }
+                                }
+                            }
+                            if (showDeadList) {
+                                DeadChannelsPanel(
+                                    channels = deadChannels,
+                                    onMarkLive = { channel -> updateStreamStatus(channel.id, "LIVE") },
+                                    onDelete = { channel -> deleteChannelsKeepingNavigation(setOf(channel.id)) },
+                                    onDeleteAll = { deleteChannelsKeepingNavigation(deadChannels.map { it.id }.toSet()) }
+                                )
+                            }
+
 
                             if (selectedPlaylist != null) {
                                 Surface(
