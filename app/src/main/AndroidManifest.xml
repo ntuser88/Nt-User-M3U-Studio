@@ -27,7 +27,7 @@
 
         <service
             android:name="com.ntuser.m3ustudio.M3uPlaybackService"
-            android:exported="false"
+            android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
