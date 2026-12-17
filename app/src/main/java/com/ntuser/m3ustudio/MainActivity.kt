@@ -1074,6 +1074,13 @@ fun M3UStudioApp() {
                 "LIVE" -> streamStatus[channel.id] == "LIVE" || streamStatus[channel.id] == "ONLINE"
                 "Ralat" -> streamStatus[channel.id] == "DEAD" || streamStatus[channel.id] == "OFFLINE"
                 "HLS" -> channel.streamType == "HLS"
+                "DASH" -> channel.streamType == "DASH"
+                "TS" -> channel.streamType == "MPEG-TS"
+                "RTMP" -> channel.streamType == "RTMP"
+                "MP4" -> channel.streamType == "MP4"
+                "MKV" -> channel.streamType == "MKV"
+                "AUDIO" -> channel.streamType == "AUDIO"
+                "OTHER" -> channel.streamType == "OTHER"
                 "DRM" -> channel.streamType == "DRM"
                 else -> true
             }
@@ -4028,28 +4035,50 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         label = { Text(mode) })
                                 }
                             }
+                            Text(
+                                "Penapis Status",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.SemiBold
+                            )
                             Row(
                                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                listOf("Semua", "LIVE", "Ralat", "HLS", "DRM").forEach { filter ->
+                                listOf("Semua", "LIVE", "Ralat").forEach { filter ->
                                     FilterChip(selected = playerQuickFilter == filter,
                                         onClick = { playerQuickFilter = filter },
                                         label = { Text(filter) })
                                 }
-                                var showPlayerSortMenu by remember { mutableStateOf(false) }
-                                Box {
-                                    FilterChip(selected = playerSortMode != "Kategori",
-                                        onClick = { showPlayerSortMenu = true },
-                                        label = { Text("Susun: $playerSortMode") })
-                                    DropdownMenu(expanded = showPlayerSortMenu,
-                                        onDismissRequest = { showPlayerSortMenu = false }) {
-                                        listOf("Kategori", "Nombor", "A-Z", "Z-A", "Terkini").forEach { mode ->
-                                            DropdownMenuItem(text = { Text(mode) }, onClick = {
-                                                playerSortMode = mode
-                                                showPlayerSortMenu = false
-                                            })
-                                        }
+                            }
+                            Text(
+                                "Jenis Strim",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf("HLS", "DASH", "TS", "RTMP", "MP4", "MKV", "AUDIO", "OTHER", "DRM").forEach { filter ->
+                                    FilterChip(selected = playerQuickFilter == filter,
+                                        onClick = { playerQuickFilter = filter },
+                                        label = { Text(filter) })
+                                }
+                            }
+                            var showPlayerSortMenu by remember { mutableStateOf(false) }
+                            Box {
+                                FilterChip(selected = playerSortMode != "Kategori",
+                                    onClick = { showPlayerSortMenu = true },
+                                    label = { Text("Susun: $playerSortMode") })
+                                DropdownMenu(expanded = showPlayerSortMenu,
+                                    onDismissRequest = { showPlayerSortMenu = false }) {
+                                    listOf("Kategori", "Nombor", "A-Z", "Z-A", "Terkini").forEach { mode ->
+                                        DropdownMenuItem(text = { Text(mode) }, onClick = {
+                                            playerSortMode = mode
+                                            showPlayerSortMenu = false
+                                        })
                                     }
                                 }
                             }
