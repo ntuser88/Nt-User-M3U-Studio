@@ -25,6 +25,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
@@ -1699,9 +1700,10 @@ fun M3UStudioApp() {
                             NavigationBarItem(
                                 selected = selectedTab == 0,
                                 onClick = { selectedTab = 0 },
-                                modifier = Modifier.onFocusChanged { playerNavFocused = it.isFocused },
+                                modifier = Modifier.onFocusChanged { playerNavFocused = it.isFocused }
+                                    .then(if (playerNavFocused) Modifier.border(3.dp, Color(0xFFFF1744), RoundedCornerShape(14.dp)) else Modifier),
                                 colors = NavigationBarItemDefaults.colors(
-                                    indicatorColor = if (playerNavFocused) Color(0xFF006B80) else MaterialTheme.colorScheme.secondaryContainer,
+                                    indicatorColor = if (playerNavFocused) Color(0xFF8B0000) else MaterialTheme.colorScheme.secondaryContainer,
                                     selectedIconColor = Color.White,
                                     selectedTextColor = Color.White
                                 ),
@@ -1711,7 +1713,8 @@ fun M3UStudioApp() {
                             NavigationBarItem(
                                 selected = selectedTab == 1,
                                 onClick = { selectedTab = 1 },
-                                modifier = Modifier.onFocusChanged { playlistNavFocused = it.isFocused },
+                                modifier = Modifier.onFocusChanged { playlistNavFocused = it.isFocused }
+                                    .then(if (playlistNavFocused) Modifier.border(3.dp, Color(0xFFFF1744), RoundedCornerShape(14.dp)) else Modifier),
                                 colors = NavigationBarItemDefaults.colors(
                                     indicatorColor = if (playlistNavFocused) Color(0xFF006B80) else MaterialTheme.colorScheme.secondaryContainer,
                                     selectedIconColor = Color.White,
@@ -1723,7 +1726,8 @@ fun M3UStudioApp() {
                             NavigationBarItem(
                                 selected = selectedTab == 2,
                                 onClick = { selectedTab = 2 },
-                                modifier = Modifier.onFocusChanged { settingsNavFocused = it.isFocused },
+                                modifier = Modifier.onFocusChanged { settingsNavFocused = it.isFocused }
+                                    .then(if (settingsNavFocused) Modifier.border(3.dp, Color(0xFFFF1744), RoundedCornerShape(14.dp)) else Modifier),
                                 colors = NavigationBarItemDefaults.colors(
                                     indicatorColor = if (settingsNavFocused) Color(0xFF006B80) else MaterialTheme.colorScheme.secondaryContainer,
                                     selectedIconColor = Color.White,
@@ -5817,7 +5821,7 @@ private fun LandscapeNavRail(
                             selected -> MaterialTheme.colorScheme.secondaryContainer
                             else -> Color.Transparent
                         },
-                        border = if (navFocused) BorderStroke(3.dp, Color(0xFF00E5FF))
+                        border = if (navFocused) BorderStroke(3.dp, Color(0xFFFF1744))
                             else if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null
                     ) {
                         Column(
