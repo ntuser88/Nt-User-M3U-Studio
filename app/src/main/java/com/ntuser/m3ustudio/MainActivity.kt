@@ -4043,6 +4043,16 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     ) { Text("Auto Category") }
 
                                     OutlinedButton(
+                                        onClick = {
+                                            updateChannelsState(channels)
+                                            Toast.makeText(context, "Penomboran saluran telah disusun semula", Toast.LENGTH_SHORT).show()
+                                        },
+                                        enabled = !isProcessingPlaylist && channels.isNotEmpty(),
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentPadding = PaddingValues(6.dp)
+                                    ) { Text("Susun Semula Nombor") }
+
+                                    OutlinedButton(
                                         onClick = { checkAllStreams() },
                                         enabled = !isCheckingAll &&
                                             checkingId == null && channels.isNotEmpty(),
@@ -4373,6 +4383,13 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     onClick = { autoOrganizeCategories() },
                                     enabled = !isProcessingPlaylist && channels.isNotEmpty()
                                 ) { Text(if (isProcessingPlaylist) "Memproses..." else "Auto Category") }
+                                OutlinedButton(
+                                    onClick = {
+                                        updateChannelsState(channels)
+                                        Toast.makeText(context, "Penomboran saluran telah disusun semula", Toast.LENGTH_SHORT).show()
+                                    },
+                                    enabled = !isProcessingPlaylist && channels.isNotEmpty()
+                                ) { Text("Susun Nombor") }
                                 OutlinedButton(
                                     onClick = { checkAllStreams() },
                                     enabled = !isCheckingAll &&
