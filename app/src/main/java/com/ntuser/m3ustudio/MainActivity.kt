@@ -4099,7 +4099,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         }
                                     }
                                 }
-                                listOf("LIVE", "DEAD", "HLS", "DASH", "TS", "RTMP", "MP4", "MKV", "AUDIO", "OTHER", "DRM").forEach { filter ->
+                                listOf("AUDIO", "DASH", "DEAD", "DRM", "HLS", "LIVE", "MKV", "MP4", "RTMP", "TS", "OTHER").forEach { filter ->
                                     FilterChip(
                                         selected = playerQuickFilter == filter,
                                         onClick = { playerQuickFilter = if (playerQuickFilter == filter) "Semua" else filter },
