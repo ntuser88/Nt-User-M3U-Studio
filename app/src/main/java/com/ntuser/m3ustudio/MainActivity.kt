@@ -4029,70 +4029,22 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                listOf("Semua", "Kegemaran", "Terkini").forEach { mode ->
-                                    FilterChip(selected = selectedCategoryFilter == mode,
-                                        onClick = { selectedCategoryFilter = mode },
-                                        label = { Text(mode) })
-                                }
-                            }
-                            Text(
-                                "Penapis Status",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                listOf("Semua", "LIVE", "Ralat").forEach { filter ->
-                                    FilterChip(selected = playerQuickFilter == filter,
-                                        onClick = { playerQuickFilter = filter },
-                                        label = { Text(filter) })
-                                }
-                            }
-                            Text(
-                                "Jenis Strim",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                listOf("HLS", "DASH", "TS", "RTMP", "MP4", "MKV", "AUDIO", "OTHER", "DRM").forEach { filter ->
-                                    FilterChip(selected = playerQuickFilter == filter,
-                                        onClick = { playerQuickFilter = filter },
-                                        label = { Text(filter) })
-                                }
-                            }
-                            var showPlayerSortMenu by remember { mutableStateOf(false) }
-                            Box {
-                                FilterChip(selected = playerSortMode != "Kategori",
-                                    onClick = { showPlayerSortMenu = true },
-                                    label = { Text("Susun: $playerSortMode") })
-                                DropdownMenu(expanded = showPlayerSortMenu,
-                                    onDismissRequest = { showPlayerSortMenu = false }) {
-                                    listOf("Kategori", "Nombor", "A-Z", "Z-A", "Terkini").forEach { mode ->
-                                        DropdownMenuItem(text = { Text(mode) }, onClick = {
-                                            playerSortMode = mode
-                                            showPlayerSortMenu = false
-                                        })
-                                    }
-                                }
-                            }
-                            Text(
-                                "Kategori Saluran",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                allCategoryNames.forEach { category ->
+                                FilterChip(
+                                    selected = selectedCategoryFilter == "Semua",
+                                    onClick = { selectedCategoryFilter = "Semua" },
+                                    label = { Text("Semua") }
+                                )
+                                FilterChip(
+                                    selected = selectedCategoryFilter == "Kegemaran",
+                                    onClick = { selectedCategoryFilter = "Kegemaran" },
+                                    label = { Text("Fav") }
+                                )
+                                FilterChip(
+                                    selected = selectedCategoryFilter == "Terkini",
+                                    onClick = { selectedCategoryFilter = "Terkini" },
+                                    label = { Text("Recent") }
+                                )
+                                allCategoryNames.filterNot { it.equals("Semua", ignoreCase = true) }.forEach { category ->
                                     FilterChip(
                                         selected = selectedCategoryFilter == category,
                                         onClick = { selectedCategoryFilter = category },
@@ -4104,52 +4056,96 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     )
                                 }
                             }
-                            Surface(
-                                modifier = Modifier.fillMaxWidth().height(46.dp)
-                                    .searchDpadNavigation(searchFocusManager),
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                Surface(
+                                    modifier = Modifier.width(154.dp).height(40.dp)
+                                        .searchDpadNavigation(searchFocusManager),
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                                 ) {
-                                    Text(
-                                        "⌕",
-                                        style = MaterialTheme.typography.titleLarge,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Box(
-                                        modifier = Modifier.weight(1f),
-                                        contentAlignment = Alignment.CenterStart
+                                    Row(
+                                        modifier = Modifier.fillMaxSize().padding(horizontal = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        BasicTextField(
-                                            value = channelSearch,
-                                            onValueChange = { channelSearch = it },
-                                            singleLine = true,
-                                            textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            ),
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                        if (channelSearch.isEmpty()) {
-                                            Text(
-                                                "Cari nombor, nama atau kategori...",
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                        Text("⌕", style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Spacer(Modifier.width(6.dp))
+                                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                                            BasicTextField(
+                                                value = channelSearch,
+                                                onValueChange = { channelSearch = it },
+                                                singleLine = true,
+                                                textStyle = MaterialTheme.typography.bodySmall.copy(
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                ),
+                                                modifier = Modifier.fillMaxWidth()
                                             )
+                                            if (channelSearch.isEmpty()) {
+                                                Text("Cari saluran", style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                        }
+                                        if (channelSearch.isNotEmpty()) {
+                                            IconButton(onClick = { channelSearch = "" },
+                                                modifier = Modifier.size(24.dp)) {
+                                                Text("×", style = MaterialTheme.typography.titleSmall)
+                                            }
                                         }
                                     }
-                                    if (channelSearch.isNotEmpty()) {
-                                        IconButton(
-                                            onClick = { channelSearch = "" },
-                                            modifier = Modifier.size(30.dp)
-                                        ) {
-                                            Text("×", style = MaterialTheme.typography.titleMedium)
+                                }
+                                listOf("LIVE", "Ralat", "HLS", "DASH", "TS", "RTMP", "MP4", "MKV", "AUDIO", "OTHER", "DRM").forEach { filter ->
+                                    FilterChip(
+                                        selected = playerQuickFilter == filter,
+                                        onClick = { playerQuickFilter = if (playerQuickFilter == filter) "Semua" else filter },
+                                        label = { Text(if (filter == "Ralat") "Dead" else filter) }
+                                    )
+                                }
+                                var showPlayerAdvancedMenu by remember { mutableStateOf(false) }
+                                Box {
+                                    FilterChip(
+                                        selected = showPlayerAdvancedMenu || playerQuickFilter == "Semua" && playerSortMode != "Kategori",
+                                        onClick = { showPlayerAdvancedMenu = true },
+                                        label = { Text("Penapis Lanjutan") }
+                                    )
+                                    DropdownMenu(
+                                        expanded = showPlayerAdvancedMenu,
+                                        onDismissRequest = { showPlayerAdvancedMenu = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("Semua penapis") },
+                                            onClick = {
+                                                playerQuickFilter = "Semua"
+                                                playerSortMode = "Kategori"
+                                                showPlayerAdvancedMenu = false
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Susun: $playerSortMode") },
+                                            onClick = { showPlayerAdvancedMenu = false }
+                                        )
+                                        listOf("Kategori", "Nombor", "A-Z", "Z-A", "Terkini").forEach { mode ->
+                                            DropdownMenuItem(
+                                                text = { Text("Susun $mode") },
+                                                onClick = {
+                                                    playerSortMode = mode
+                                                    showPlayerAdvancedMenu = false
+                                                }
+                                            )
+                                        }
+                                        listOf("LIVE", "Ralat", "HLS", "DASH", "TS", "RTMP", "MP4", "MKV", "AUDIO", "OTHER", "DRM").forEach { filter ->
+                                            DropdownMenuItem(
+                                                text = { Text("Tapis $filter") },
+                                                onClick = {
+                                                    playerQuickFilter = filter
+                                                    showPlayerAdvancedMenu = false
+                                                }
+                                            )
                                         }
                                     }
                                 }
