@@ -375,7 +375,7 @@ fun M3UStudioApp() {
         mutableStateOf(featurePrefs.getString("landscape_mode", "Classic Split") ?: "Classic Split")
     }
     val landscapeModeOptions = listOf(
-        "Classic Split", "Cinema Mode", "Dashboard Mode", "Channel Focus", "Minimal Floating", "Multi-View", "Rich Center", "Compact Carousel"
+        "Classic Split", "Cinema Mode", "Dashboard Mode", "Channel Focus", "Minimal Floating", "Multi-View", "Rich Center", "Compact Carousel", "Social & Chat Focus"
     )
     val landscapeListWeight = when (selectedLandscapeMode) {
         "Cinema Mode" -> 0.22f
@@ -1785,6 +1785,246 @@ fun M3UStudioApp() {
                                                         }
                                                     }
                                                 }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else if (selectedLandscapeMode == "Social & Chat Focus") {
+                            // SOCIAL & CHAT FOCUS: PLAYER UTAMA + PANEL HUB SALURAN
+                            Row(
+                                modifier = Modifier.fillMaxSize().padding(padding)
+                                    .background(Color(0xFF080E16)).padding(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(0.64f).fillMaxHeight(),
+                                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                                ) {
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth().height(42.dp),
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = Color(0xFF142331),
+                                        border = BorderStroke(1.dp, Color(0xFF2D4659))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                "CHANNEL HUB",
+                                                color = Color(0xFF80CBC4),
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Spacer(Modifier.weight(1f))
+                                            Text(
+                                                playingChannel?.name ?: "Belum memilih saluran",
+                                                color = Color.White,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            IconButton(
+                                                onClick = { selectedTab = 2 },
+                                                modifier = Modifier.size(34.dp)
+                                            ) {
+                                                Text("⚙", color = Color(0xFF80CBC4))
+                                            }
+                                        }
+                                    }
+                                    Box(
+                                        modifier = Modifier.weight(1f).fillMaxWidth()
+                                            .background(Color.Black, RoundedCornerShape(12.dp))
+                                    ) {
+                                        VideoPlayerPanel(
+                                            modifier = Modifier.fillMaxSize(),
+                                            showStatusOverlay = true
+                                        )
+                                    }
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth().height(58.dp),
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = Color(0xFF142331),
+                                        border = BorderStroke(1.dp, Color(0xFF2D4659))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    "SEDANG DITONTON",
+                                                    color = Color(0xFF80CBC4),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                                Text(
+                                                    playingChannel?.name ?: "Pilih saluran di panel kanan",
+                                                    color = Color.White,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = if (M3uPlayer.playbackError.value.isNotBlank())
+                                                    Color(0xFF542B32) else Color(0xFF174536)
+                                            ) {
+                                                Text(
+                                                    if (M3uPlayer.playbackError.value.isNotBlank()) "RALAT"
+                                                    else M3uPlayer.playbackStatus.value.uppercase().take(18),
+                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                                    color = Color.White,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                Surface(
+                                    modifier = Modifier.weight(0.36f).fillMaxHeight(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Color(0xFF111B27),
+                                    border = BorderStroke(1.dp, Color(0xFF2D4659))
+                                ) {
+                                    Column(
+                                        modifier = Modifier.fillMaxSize().padding(9.dp),
+                                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    "SALURAN & KOMUNITI",
+                                                    color = Color(0xFF80CBC4),
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                                Text(
+                                                    "Pilih saluran untuk mula menonton",
+                                                    color = Color.White.copy(alpha = 0.6f),
+                                                    style = MaterialTheme.typography.labelSmall
+                                                )
+                                            }
+                                            Surface(
+                                                shape = RoundedCornerShape(50),
+                                                color = Color(0xFF174536)
+                                            ) {
+                                                Text(
+                                                    "${playerChannels.size}",
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                                    color = Color.White,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        }
+                                        HorizontalDivider(color = Color(0xFF2D4659))
+                                        LazyColumn(
+                                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            items(playerChannels, key = { it.id }) { channel ->
+                                                Surface(
+                                                    modifier = Modifier.fillMaxWidth()
+                                                        .heightIn(min = 52.dp)
+                                                        .clickable { playChannel(channel) },
+                                                    shape = RoundedCornerShape(9.dp),
+                                                    color = if (playingChannel?.id == channel.id)
+                                                        Color(0xFF174C49) else Color(0xFF1A2836),
+                                                    border = BorderStroke(
+                                                        if (playingChannel?.id == channel.id) 1.5.dp else 0.5.dp,
+                                                        if (playingChannel?.id == channel.id)
+                                                            Color(0xFF80CBC4) else Color(0xFF34495B)
+                                                    )
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth().padding(7.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                    ) {
+                                                        if (channel.logo.isNotBlank()) {
+                                                            AsyncImage(
+                                                                model = channel.logo,
+                                                                contentDescription = "Logo " + channel.name,
+                                                                modifier = Modifier.size(34.dp),
+                                                                contentScale = ContentScale.Fit
+                                                            )
+                                                        } else {
+                                                            Box(
+                                                                modifier = Modifier.size(34.dp)
+                                                                    .background(Color(0xFF344454), RoundedCornerShape(6.dp)),
+                                                                contentAlignment = Alignment.Center
+                                                            ) {
+                                                                Text(
+                                                                    channel.name.take(1).uppercase(),
+                                                                    color = Color.White,
+                                                                    fontWeight = FontWeight.Bold
+                                                                )
+                                                            }
+                                                        }
+                                                        Column(modifier = Modifier.weight(1f)) {
+                                                            Text(
+                                                                channel.name,
+                                                                color = Color.White,
+                                                                style = MaterialTheme.typography.labelMedium,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                            Text(
+                                                                "${channel.category.ifBlank { "Uncategorized" }} • CH ${channel.channelNumber}",
+                                                                color = Color(0xFF9CB0C1),
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                        }
+                                                        if (playingChannel?.id == channel.id) {
+                                                            Text("▶", color = Color(0xFF80CBC4))
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        HorizontalDivider(color = Color(0xFF2D4659))
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text("LIVE", color = Color(0xFF80CBC4), style = MaterialTheme.typography.labelSmall)
+                                                Text(
+                                                    "$liveCount",
+                                                    color = Color.White,
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text("DEAD", color = Color(0xFFFFA4AA), style = MaterialTheme.typography.labelSmall)
+                                                Text(
+                                                    "$deadCount",
+                                                    color = Color.White,
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text("JUMLAH", color = Color(0xFF9CB0C1), style = MaterialTheme.typography.labelSmall)
+                                                Text(
+                                                    "${playerChannels.size}",
+                                                    color = Color.White,
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.Bold
+                                                )
                                             }
                                         }
                                     }
