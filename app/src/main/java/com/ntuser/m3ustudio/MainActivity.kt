@@ -1642,10 +1642,10 @@ fun M3UStudioApp() {
                                                 onClick = { selectedTab = 2 },
                                                 modifier = Modifier.size(36.dp)
                                             ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Settings,
-                                                    contentDescription = "Tetapan",
-                                                    tint = MaterialTheme.colorScheme.primary
+                                                Text(
+                                                    "⚙",
+                                                    style = MaterialTheme.typography.titleLarge,
+                                                    color = MaterialTheme.colorScheme.primary
                                                 )
                                             }
                                         }
