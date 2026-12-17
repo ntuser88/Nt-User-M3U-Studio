@@ -28,6 +28,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -1753,6 +1754,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     items(playerChannels, key = { it.id }) { channel ->
                                         val isCurrent = playingChannel?.id == channel.id
                                         val status = streamStatus[channel.id]
+                                        var hasTvFocus by remember(channel.id) { mutableStateOf(false) }
 
                                         SwipeToRevealDelete(
                                             onDelete = {
@@ -1768,9 +1770,9 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                 MaterialTheme.colorScheme.surfaceVariant
                                             else MaterialTheme.colorScheme.surface,
                                             border = BorderStroke(
-                                                if (isCurrent) 1.3.dp else 0.5.dp,
-                                                if (isCurrent)
-                                                    MaterialTheme.colorScheme.primary
+                                                if (hasTvFocus) 2.5.dp else if (isCurrent) 1.3.dp else 0.5.dp,
+                                                if (hasTvFocus) MaterialTheme.colorScheme.primary
+                                                else if (isCurrent) MaterialTheme.colorScheme.primary
                                                 else MaterialTheme.colorScheme.outline
                                             ),
                                             modifier = Modifier.fillMaxWidth()
@@ -1786,6 +1788,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                 Column(
                                                     modifier = Modifier.weight(1f)
                                                         .clickable { playChannel(channel) }
+                                                        .onFocusChanged { hasTvFocus = it.isFocused }
                                                         .focusable()
                                                         .padding(horizontal = 2.dp, vertical = 1.dp)
                                                 ) {
@@ -3801,7 +3804,8 @@ private fun LandscapeNavRail(
                     val selected = selectedTab == item.first
                     Surface(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp)
-                            .clickable { onTabSelected(item.first) },
+                            .clickable { onTabSelected(item.first) }
+                            .focusable(),
                         shape = RoundedCornerShape(10.dp),
                         color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
                     ) {
@@ -3849,7 +3853,7 @@ private fun LandscapeModeOption(
     onClick: () -> Unit
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusable(),
         shape = RoundedCornerShape(8.dp),
         color = if (selected) MaterialTheme.colorScheme.secondaryContainer
             else MaterialTheme.colorScheme.surface,
