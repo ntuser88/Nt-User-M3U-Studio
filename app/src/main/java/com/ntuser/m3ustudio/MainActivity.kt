@@ -91,6 +91,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // Benarkan kandungan landskap menggunakan ruang cutout/notch kamera.
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+
         if (
             Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -1332,6 +1342,11 @@ fun M3UStudioApp() {
             )
         ) {
             Scaffold(
+                contentWindowInsets = if (isLandscape) {
+                    WindowInsets.safeDrawing.exclude(WindowInsets.displayCutout)
+                } else {
+                    WindowInsets.safeDrawing
+                },
                 topBar = {
                     if (!isFullscreen && !isLandscape) {
                         Column {
