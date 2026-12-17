@@ -22,6 +22,16 @@ object M3uStorage {
     private const val KEY_PLAYLISTS = "saved_playlists"
     private const val KEY_MANUAL_IDS = "manual_channel_ids"
     private const val KEY_TRACKING_INITIALIZED = "playlist_tracking_initialized"
+    private const val KEY_SEQUENTIAL_CATEGORY_NUMBERING = "sequential_category_numbering"
+
+    fun isSequentialCategoryNumberingEnabled(context: Context): Boolean =
+        preferences(context).getBoolean(KEY_SEQUENTIAL_CATEGORY_NUMBERING, false)
+
+    fun setSequentialCategoryNumberingEnabled(context: Context, enabled: Boolean) {
+        preferences(context).edit()
+            .putBoolean(KEY_SEQUENTIAL_CATEGORY_NUMBERING, enabled)
+            .apply()
+    }
 
     private fun preferences(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
