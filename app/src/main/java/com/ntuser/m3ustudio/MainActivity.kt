@@ -3940,8 +3940,8 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             MaterialTheme.colorScheme.surfaceVariant
                                         else MaterialTheme.colorScheme.surface,
                                         border = BorderStroke(
-                                            if (hasTvFocus) 3.dp else if (isCurrent) 1.5.dp else 1.dp,
-                                            if (hasTvFocus || isCurrent) Color(0xFFFF1744)
+                                            if (isCurrent) 1.5.dp else 1.dp,
+                                            if (isCurrent) MaterialTheme.colorScheme.secondary
                                             else MaterialTheme.colorScheme.outline
                                         ),
                                         modifier = Modifier.fillMaxWidth()
