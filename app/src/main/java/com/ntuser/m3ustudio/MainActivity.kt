@@ -115,30 +115,50 @@ private fun assignChannelNumbers(
     input: List<M3uChannel>,
     manualChannelIds: Set<String>
 ): List<M3uChannel> {
-    // Nombor bukan-Local dan nombor yang ditetapkan manual tidak disentuh.
     val result = input.toMutableList()
-    val usedNumbers = input
-        .filter { !isLocalNumberingChannel(it) || it.id in manualChannelIds }
-        .mapNotNull { it.channelNumber.takeIf { number -> number > 0 } }
-        .toMutableSet()
+    val mappedNumbers = input.map { AstroChannelNumbers.numberFor(it.name) }
+
+    // Nombor manual dan saluran kategori lain yang tidak berada dalam senarai Astro
+    // menjadi nombor tetap; pemetaan Astro tidak boleh mengambil nombor tersebut.
+    val usedNumbers = input.mapIndexedNotNull { index, channel ->
+        val fixed = channel.id in manualChannelIds ||
+            (mappedNumbers[index] == null && !isLocalNumberingChannel(channel))
+        channel.channelNumber.takeIf { fixed && it > 0 }
+    }.toMutableSet()
 
     var nextNumber = 1
-    input.forEachIndexed { index, channel ->
-        if (!isLocalNumberingChannel(channel) ||
-            channel.id in manualChannelIds
-        ) return@forEachIndexed
-
-        val fromName = extractChannelNumberFromName(channel.name)
-        val preferred = fromName ?: channel.channelNumber.takeIf { it > 0 }
-        val assigned = if (preferred != null && usedNumbers.add(preferred)) {
-            preferred
-        } else {
-            while (nextNumber in usedNumbers) nextNumber++
-            nextNumber.also { usedNumbers.add(it); nextNumber++ }
+    fun allocate(preferred: Int?): Int {
+        if (preferred != null && preferred > 0 && usedNumbers.add(preferred)) {
+            return preferred
         }
+        while (nextNumber in usedNumbers) nextNumber++
+        return nextNumber.also { usedNumbers.add(it); nextNumber++ }
+    }
+
+    // Proses pemetaan rasmi Astro/Malaysia dahulu supaya nombor dalam senarai
+    // kekal tepat walaupun susunan playlist berbeza.
+    input.forEachIndexed { index, channel ->
+        if (channel.id in manualChannelIds) return@forEachIndexed
+        val mapped = mappedNumbers[index] ?: return@forEachIndexed
+        val assigned = allocate(mapped)
         result[index] = if (channel.channelNumber == assigned) channel
         else channel.copy(channelNumber = assigned)
     }
+
+    // Saluran Local yang tiada dalam senarai rasmi menggunakan nombor pada nama
+    // atau nombor sedia ada. Saluran kategori lain tidak diubah.
+    input.forEachIndexed { index, channel ->
+        if (channel.id in manualChannelIds || mappedNumbers[index] != null ||
+            !isLocalNumberingChannel(channel)
+        ) return@forEachIndexed
+
+        val preferred = extractChannelNumberFromName(channel.name)
+            ?: channel.channelNumber.takeIf { it > 0 }
+        val assigned = allocate(preferred)
+        result[index] = if (channel.channelNumber == assigned) channel
+        else channel.copy(channelNumber = assigned)
+    }
+
     return result
 }
 
