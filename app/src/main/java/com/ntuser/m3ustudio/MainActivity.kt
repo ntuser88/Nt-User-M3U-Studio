@@ -5784,12 +5784,20 @@ private fun LandscapeNavRail(
             listOf(Triple(0, "▶", "Player"), Triple(1, "≡", "Playlist"), Triple(2, "⚙", "Setting"))
                 .forEach { item ->
                     val selected = selectedTab == item.first
+                    var navFocused by remember(item.first) { mutableStateOf(false) }
                     Surface(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp)
+                            .onFocusChanged { navFocused = it.isFocused }
                             .clickable { onTabSelected(item.first) }
                             .focusable(),
                         shape = RoundedCornerShape(10.dp),
-                        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+                        color = when {
+                            navFocused -> Color(0xFF006B80)
+                            selected -> MaterialTheme.colorScheme.secondaryContainer
+                            else -> Color.Transparent
+                        },
+                        border = if (navFocused) BorderStroke(3.dp, Color(0xFF00E5FF))
+                            else if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null
                     ) {
                         Column(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 2.dp),
@@ -5797,11 +5805,13 @@ private fun LandscapeNavRail(
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Text(item.second,
-                                color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                                color = if (navFocused) Color.White
+                                else if (selected) MaterialTheme.colorScheme.onSecondaryContainer
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.titleMedium)
                             Text(item.third,
-                                color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                                color = if (navFocused) Color.White
+                                else if (selected) MaterialTheme.colorScheme.onSecondaryContainer
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.labelSmall, maxLines = 1)
                         }
@@ -5809,17 +5819,22 @@ private fun LandscapeNavRail(
                 }
             Spacer(modifier = Modifier.weight(1f))
             if (onFullscreen != null) {
+                var fullscreenNavFocused by remember { mutableStateOf(false) }
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp)
-                        .clickable(onClick = onFullscreen),
+                        .onFocusChanged { fullscreenNavFocused = it.isFocused }
+                        .clickable(onClick = onFullscreen)
+                        .focusable(),
                     shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant
+                    color = if (fullscreenNavFocused) Color(0xFF006B80)
+                        else MaterialTheme.colorScheme.surfaceVariant,
+                    border = if (fullscreenNavFocused) BorderStroke(3.dp, Color(0xFF00E5FF)) else null
                 ) {
                     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("⛶", color = MaterialTheme.colorScheme.primary,
+                        Text("⛶", color = if (fullscreenNavFocused) Color.White else MaterialTheme.colorScheme.primary,
                             style = MaterialTheme.typography.titleMedium)
-                        Text("Full", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Text("Full", color = if (fullscreenNavFocused) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelSmall)
                     }
                 }
