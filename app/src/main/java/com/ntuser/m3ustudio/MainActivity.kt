@@ -495,6 +495,9 @@ fun M3UStudioApp() {
     var channels by remember {
         mutableStateOf<List<M3uChannel>>(emptyList())
     }
+    var importedPlaylists by remember {
+        mutableStateOf<List<M3uImportedPlaylist>>(emptyList())
+    }
     var isInitialDataLoading by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
         val startupData = withContext(Dispatchers.IO) {
@@ -527,9 +530,6 @@ fun M3UStudioApp() {
     var driveFolderFiles by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var selectedDriveFiles by remember { mutableStateOf<Set<Uri>>(emptySet()) }
 
-    var importedPlaylists by remember {
-        mutableStateOf<List<M3uImportedPlaylist>>(emptyList())
-    }
     var selectedPlaylistId by rememberSaveable {
         mutableStateOf<String?>(null)
     }
