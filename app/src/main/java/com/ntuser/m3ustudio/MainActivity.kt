@@ -1464,7 +1464,7 @@ fun M3UStudioApp() {
                 expanded = showLandscapeCategoryMenu,
                 onDismissRequest = { showLandscapeCategoryMenu = false }
             ) {
-                visiblePlayerCategoryNames.forEach { category ->
+                allCategoryNames.forEach { category ->
                     DropdownMenuItem(
                         text = {
                             Text(if (selectedCategoryFilter == category) "✓  $category" else category)
@@ -3413,7 +3413,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             .horizontalScroll(rememberScrollState()),
                                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        allCategoryNames.forEach { category ->
+                                        visiblePlayerCategoryNames.forEach { category ->
                                             FilterChip(
                                                 selected = selectedCategoryFilter == category,
                                                 onClick = { selectedCategoryFilter = category },
