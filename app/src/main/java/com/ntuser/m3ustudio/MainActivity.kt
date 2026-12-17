@@ -2732,20 +2732,6 @@ fun M3UStudioApp() {
                                                             maxLines = 2,
                                                             overflow = TextOverflow.Ellipsis
                                                         )
-                                                        if (qualityTag.isNotBlank()) {
-                                                            Surface(
-                                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                                                                shape = RoundedCornerShape(4.dp)
-                                                            ) {
-                                                                Text(
-                                                                    qualityTag,
-                                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
-                                                                    style = MaterialTheme.typography.labelSmall,
-                                                                    color = MaterialTheme.colorScheme.primary,
-                                                                    fontWeight = FontWeight.Bold
-                                                                )
-                                                            }
-                                                        }
                                                     }
                                                 }
                                             }
@@ -2904,20 +2890,6 @@ fun M3UStudioApp() {
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis
                                                         )
-                                                        if (qualityTag.isNotBlank()) {
-                                                            Surface(
-                                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                                                                shape = RoundedCornerShape(4.dp)
-                                                            ) {
-                                                                Text(
-                                                                    qualityTag,
-                                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
-                                                                    style = MaterialTheme.typography.labelSmall,
-                                                                    color = MaterialTheme.colorScheme.primary,
-                                                                    fontWeight = FontWeight.Bold
-                                                                )
-                                                            }
-                                                        }
                                                     }
                                                 }
                                             }
