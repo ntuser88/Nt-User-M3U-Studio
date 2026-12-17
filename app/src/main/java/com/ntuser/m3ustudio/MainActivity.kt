@@ -371,7 +371,7 @@ fun M3UStudioApp() {
         mutableStateOf(featurePrefs.getString("landscape_mode", "Classic Split") ?: "Classic Split")
     }
     val landscapeModeOptions = listOf(
-        "Classic Split", "Cinema Mode", "Dashboard Mode", "Channel Focus", "Minimal Floating", "Rich Center", "Multi-View", "Compact Carousel", "Social & Chat Focus", "Stats & Teletext HUD"
+        "Classic Split", "Cinema Mode", "Dashboard Mode", "Channel Focus", "Minimal Floating", "Multi-View"
     )
     val landscapeListWeight = when (selectedLandscapeMode) {
         "Cinema Mode" -> 0.22f
