@@ -1092,9 +1092,12 @@ fun M3UStudioApp() {
         M3uFeedGroups.groupedAlternatives(channels)
     }
 
-    LaunchedEffect(navigationChannelId, playerChannels) {
-        val targetIndex = playerChannels.indexOfFirst { it.id == navigationChannelId }
-        if (targetIndex >= 0) playerListState.scrollToItem(targetIndex)
+    LaunchedEffect(playingChannel?.id, navigationChannelId, playerChannels) {
+        val targetId = playingChannel?.id ?: navigationChannelId
+        val targetIndex = playerChannels.indexOfFirst { it.id == targetId }
+        if (targetIndex >= 0) {
+            playerListState.animateScrollToItem(targetIndex)
+        }
     }
 
     LaunchedEffect(navigationChannelId, sortedChannels) {
