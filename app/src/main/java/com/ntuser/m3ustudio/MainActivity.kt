@@ -2116,7 +2116,7 @@ fun M3UStudioApp() {
                                                             }
                                                         }
                                                         Text(
-                                                            channel.name,
+                                                            "CH ${channel.channelNumber} • ${channel.name}",
                                                             modifier = Modifier.fillMaxWidth().padding(6.dp),
                                                             color = MaterialTheme.colorScheme.onSurface,
                                                             style = MaterialTheme.typography.labelSmall,
