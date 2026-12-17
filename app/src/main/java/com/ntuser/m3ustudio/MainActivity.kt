@@ -1072,7 +1072,7 @@ fun M3UStudioApp() {
                 channel.url.contains(debouncedChannelSearch, ignoreCase = true)
             val matchesQuick = when (playerQuickFilter) {
                 "LIVE" -> streamStatus[channel.id] == "LIVE" || streamStatus[channel.id] == "ONLINE"
-                "Ralat" -> streamStatus[channel.id] == "DEAD" || streamStatus[channel.id] == "OFFLINE"
+                "DEAD" -> streamStatus[channel.id] == "DEAD" || streamStatus[channel.id] == "OFFLINE"
                 "HLS" -> channel.streamType == "HLS"
                 "DASH" -> channel.streamType == "DASH"
                 "TS" -> channel.streamType == "MPEG-TS"
@@ -4099,11 +4099,11 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         }
                                     }
                                 }
-                                listOf("LIVE", "Ralat", "HLS", "DASH", "TS", "RTMP", "MP4", "MKV", "AUDIO", "OTHER", "DRM").forEach { filter ->
+                                listOf("LIVE", "DEAD", "HLS", "DASH", "TS", "RTMP", "MP4", "MKV", "AUDIO", "OTHER", "DRM").forEach { filter ->
                                     FilterChip(
                                         selected = playerQuickFilter == filter,
                                         onClick = { playerQuickFilter = if (playerQuickFilter == filter) "Semua" else filter },
-                                        label = { Text(if (filter == "Ralat") "Dead" else filter) }
+                                        label = { Text(filter) }
                                     )
                                 }
                                 var showPlayerAdvancedMenu by remember { mutableStateOf(false) }
@@ -4130,15 +4130,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                 text = { Text("Susun $mode") },
                                                 onClick = {
                                                     playerSortMode = mode
-                                                    showPlayerAdvancedMenu = false
-                                                }
-                                            )
-                                        }
-                                        listOf("LIVE", "Ralat", "HLS", "DASH", "TS", "RTMP", "MP4", "MKV", "AUDIO", "OTHER", "DRM").forEach { filter ->
-                                            DropdownMenuItem(
-                                                text = { Text("Tapis $filter") },
-                                                onClick = {
-                                                    playerQuickFilter = filter
                                                     showPlayerAdvancedMenu = false
                                                 }
                                             )
