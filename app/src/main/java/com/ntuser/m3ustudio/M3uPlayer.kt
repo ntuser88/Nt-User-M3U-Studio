@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.compose.runtime.mutableStateOf
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
@@ -805,7 +806,15 @@ object M3uPlayer {
                 }
             }
 
-            val mediaSource = mediaSourceFactory.createMediaSource(prepared.mediaItem)
+            val mediaItemWithMetadata = prepared.mediaItem.buildUpon()
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(channel.name)
+                        .setArtist("NT-User M3U Studio")
+                        .build()
+                )
+                .build()
+            val mediaSource = mediaSourceFactory.createMediaSource(mediaItemWithMetadata)
 
             exoPlayer.stop()
             exoPlayer.clearMediaItems()
