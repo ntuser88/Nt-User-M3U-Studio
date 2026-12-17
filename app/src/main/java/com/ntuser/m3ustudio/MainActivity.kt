@@ -1114,12 +1114,14 @@ fun M3UStudioApp() {
                         useController = true
                         setControllerShowTimeoutMs(15_000)
                         setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
-                        setControllerVisibilityListener { visibility ->
-                            showPlayerControls = visibility == View.VISIBLE
-                            if (visibility == View.VISIBLE) {
-                                playerControlsActivity++
+                        setControllerVisibilityListener(
+                            PlayerView.ControllerVisibilityListener { visibility: Int ->
+                                showPlayerControls = visibility == View.VISIBLE
+                                if (visibility == View.VISIBLE) {
+                                    playerControlsActivity++
+                                }
                             }
-                        }
+                        )
                         activePlayerView = this
                     }
                 },
