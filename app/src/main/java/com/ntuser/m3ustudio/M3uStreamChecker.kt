@@ -31,12 +31,12 @@ object M3uStreamChecker {
             var receivedHttpResponse = false
             var hadNetworkError = false
 
-            repeat(3) { attempt ->
+            repeat(2) { attempt ->
                 var connection: HttpURLConnection? = null
                 try {
                     connection = (URL(cleanUrl).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 12000
-                        readTimeout = 12000
+                        connectTimeout = 5000
+                        readTimeout = 5000
                         requestMethod = "GET"
                         instanceFollowRedirects = true
                         setRequestProperty("Range", "bytes=0-0")
@@ -68,7 +68,7 @@ object M3uStreamChecker {
                     connection?.disconnect()
                 }
 
-                if (attempt < 2) delay(700)
+                if (attempt < 1) delay(300)
             }
 
             // Hanya tandakan DEAD jika ketiga-tiga cubaan menerima respons HTTP gagal.
