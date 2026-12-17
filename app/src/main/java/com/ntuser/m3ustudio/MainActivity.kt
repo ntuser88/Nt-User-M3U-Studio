@@ -4228,12 +4228,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 }
                             }
                             AppInfoCard(channelCount = channels.size, playlistCount = importedPlaylists.size)
-                            Surface(shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant) {
-                                Text("ⓘ  Ciri tambahan seperti Cloud Backup dan EPG akan dibangunkan dalam kemas kini seterusnya.",
-                                    Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
                         }
                     }
                 }
@@ -5120,32 +5114,65 @@ private fun LandscapeModeOption(
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val preview = when (title) {
+        "Multi-View" -> "▦  ▣  ▦"
+        "Rich Center" -> "▣  ▰  ▣"
+        "Compact Carousel" -> "▣  ▣  ▣"
+        "Social & Chat Focus" -> "☷  ▣  ☷"
+        else -> "▥  ◷  ▤"
+    }
     Surface(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusable(),
-        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier.fillMaxWidth().height(90.dp)
+            .clickable(onClick = onClick).focusable(),
+        shape = RoundedCornerShape(11.dp),
         color = if (selected) MaterialTheme.colorScheme.secondaryContainer
             else MaterialTheme.colorScheme.surface,
         border = BorderStroke(
-            if (selected) 1.5.dp else 0.7.dp,
+            if (selected) 1.8.dp else 1.dp,
             if (selected) MaterialTheme.colorScheme.primary
             else MaterialTheme.colorScheme.outline
         )
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 1.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            RadioButton(selected = selected, onClick = onClick)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(
+                    selected = selected,
+                    onClick = onClick,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(Modifier.weight(1f))
+                if (selected) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primary,
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Text(
+                            "AKTIF",
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+            Text(
+                preview,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
+            )
             Text(
                 title,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
-            if (selected) {
-                Text("AKTIF", color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-            }
         }
     }
 }
