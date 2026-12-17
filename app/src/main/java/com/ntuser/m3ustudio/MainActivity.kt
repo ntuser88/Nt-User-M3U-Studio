@@ -167,6 +167,24 @@ class MainActivity : ComponentActivity() {
     private var mediaControllerFuture: com.google.common.util.concurrent.ListenableFuture<androidx.media3.session.MediaController>? = null
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // Diagnostik sementara: kenal pasti kod sebenar yang dihantar remote Android TV.
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
+            event.keyCode in setOf(
+                KeyEvent.KEYCODE_DPAD_UP,
+                KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_CHANNEL_UP,
+                KeyEvent.KEYCODE_CHANNEL_DOWN
+            )
+        ) {
+            val keyName = KeyEvent.keyCodeToString(event.keyCode)
+                .removePrefix("KEYCODE_")
+            val deviceName = event.device?.name ?: "Unknown"
+            Toast.makeText(
+                this,
+                keyName + " | scan:" + event.scanCode + " | " + deviceName,
+                Toast.LENGTH_LONG
+            ).show()
+        }
         if (remoteKeyHandler?.invoke(event) == true) return true
         return super.dispatchKeyEvent(event)
     }
