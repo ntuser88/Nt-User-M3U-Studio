@@ -1456,51 +1456,19 @@ fun M3UStudioApp() {
                                 .padding(padding).padding(4.dp),
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            // PANEL KIRI: NAVIGASI + MENU SALURAN - 40%
+                            LandscapeNavRail(
+                                selectedTab = selectedTab,
+                                onTabSelected = { selectedTab = it },
+                                onFullscreen = {
+                                    selectedTab = 0
+                                    isFullscreen = true
+                                }
+                            )
+                            // PANEL KIRI: MENU SALURAN
                             Column(
                                 modifier = Modifier.weight(0.40f).fillMaxHeight(),
                                 verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth()
-                                        .background(MaterialTheme.colorScheme.surface)
-                                        .padding(horizontal = 3.dp, vertical = 2.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                ) {
-                                    listOf(
-                                        Triple(0, "▶", "Player"),
-                                        Triple(1, "≡", "Playlist"),
-                                        Triple(2, "⚙", "Settings")
-                                    ).forEach { item ->
-                                        FilterChip(
-                                            selected = selectedTab == item.first,
-                                            onClick = { selectedTab = item.first },
-                                            modifier = Modifier.weight(1f)
-                                                .heightIn(min = 28.dp),
-                                            label = {
-                                                Text(
-                                                    "${item.second} ${item.third}",
-                                                    maxLines = 1,
-                                                    style = MaterialTheme.typography.labelSmall
-                                                )
-                                            }
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            selectedTab = 0
-                                            isFullscreen = true
-                                        },
-                                        modifier = Modifier.size(34.dp)
-                                    ) {
-                                        Text(
-                                            "✕",
-                                            color = MaterialTheme.colorScheme.error,
-                                            style = MaterialTheme.typography.titleMedium
-                                        )
-                                    }
-                                }
-
                                 // BAR LANDSКAP: CARIAN 50% + MAKLUMAT SALURAN 50%
                                 Row(
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 38.dp),
@@ -2115,38 +2083,16 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
 
                 else if (selectedTab == 1) {
                     if (isLandscape) {
-                        Column(
-                            modifier = Modifier.fillMaxSize().padding(padding)
+                        Row(
+                            modifier = Modifier.fillMaxSize().padding(padding),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            LandscapeNavRail(
+                                selectedTab = selectedTab,
+                                onTabSelected = { selectedTab = it }
+                            )
                             Row(
-                                modifier = Modifier.fillMaxWidth()
-                                    .background(MaterialTheme.colorScheme.surface)
-                                    .padding(horizontal = 8.dp, vertical = 3.dp),
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                listOf(
-                                    Triple(0, "▶", "Player"),
-                                    Triple(1, "≡", "Playlist"),
-                                    Triple(2, "⚙", "Settings")
-                                ).forEach { item ->
-                                    FilterChip(
-                                        selected = selectedTab == item.first,
-                                        onClick = { selectedTab = item.first },
-                                        modifier = Modifier.weight(1f)
-                                            .heightIn(min = 28.dp),
-                                        label = {
-                                            Text(
-                                                "${item.second} ${item.third}",
-                                                maxLines = 1,
-                                                style = MaterialTheme.typography.labelSmall
-                                            )
-                                        }
-                                    )
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier.weight(1f).fillMaxWidth()
+                                modifier = Modifier.weight(1f).fillMaxHeight()
                                     .padding(6.dp),
                                 horizontalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
@@ -2820,38 +2766,16 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
 
                 else {
                     if (isLandscape) {
-                        Column(
-                            modifier = Modifier.fillMaxSize().padding(padding)
+                        Row(
+                            modifier = Modifier.fillMaxSize().padding(padding),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            LandscapeNavRail(
+                                selectedTab = selectedTab,
+                                onTabSelected = { selectedTab = it }
+                            )
                             Row(
-                                modifier = Modifier.fillMaxWidth()
-                                    .background(MaterialTheme.colorScheme.surface)
-                                    .padding(horizontal = 8.dp, vertical = 3.dp),
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                listOf(
-                                    Triple(0, "▶", "Player"),
-                                    Triple(1, "≡", "Playlist"),
-                                    Triple(2, "⚙", "Settings")
-                                ).forEach { item ->
-                                    FilterChip(
-                                        selected = selectedTab == item.first,
-                                        onClick = { selectedTab = item.first },
-                                        modifier = Modifier.weight(1f)
-                                            .heightIn(min = 28.dp),
-                                        label = {
-                                            Text(
-                                                "${item.second} ${item.third}",
-                                                maxLines = 1,
-                                                style = MaterialTheme.typography.labelSmall
-                                            )
-                                        }
-                                    )
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier.weight(1f).fillMaxWidth()
+                                modifier = Modifier.weight(1f).fillMaxHeight()
                                     .padding(8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
@@ -3778,6 +3702,72 @@ private fun PlaylistChannelRow(
 
         }
     }
+    }
+}
+
+
+@Composable
+private fun LandscapeNavRail(
+    selectedTab: Int,
+    onTabSelected: (Int) -> Unit,
+    onFullscreen: (() -> Unit)? = null
+) {
+    Surface(
+        modifier = Modifier.width(68.dp).fillMaxHeight(),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Text("NT", color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+            listOf(Triple(0, "▶", "Player"), Triple(1, "≡", "Playlist"), Triple(2, "⚙", "Setting"))
+                .forEach { item ->
+                    val selected = selectedTab == item.first
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp)
+                            .clickable { onTabSelected(item.first) },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 2.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(item.second,
+                                color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.titleMedium)
+                            Text(item.third,
+                                color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        }
+                    }
+                }
+            Spacer(modifier = Modifier.weight(1f))
+            if (onFullscreen != null) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp)
+                        .clickable(onClick = onFullscreen),
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("⛶", color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.titleMedium)
+                        Text("Full", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
     }
 }
 
