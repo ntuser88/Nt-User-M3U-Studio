@@ -1703,7 +1703,30 @@ fun M3UStudioApp() {
                     WindowInsets.safeDrawing
                 },
                 topBar = {
-                    if (!isFullscreen && !isLandscape) {
+                    if (isLandscape && !isFullscreen) {
+                        // Butang EXIT berada di penjuru atas untuk semua paparan landskap.
+                        // OutlinedButton boleh difokus dan diaktifkan menggunakan DPAD/OK remote.
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .height(42.dp)
+                                .padding(end = 8.dp, top = 2.dp),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedButton(
+                                onClick = { showExitConfirmation = true },
+                                modifier = Modifier.height(34.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error
+                                ),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+                            ) {
+                                Text("EXIT", fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    } else if (!isFullscreen && !isLandscape) {
                         Column {
                             TopAppBar(
                                 title = {
@@ -1778,18 +1801,6 @@ fun M3UStudioApp() {
                         }
                     }
                 },
-                floatingActionButton = {
-                    if (isLandscape && !isFullscreen) {
-                        SmallFloatingActionButton(
-                            onClick = { showExitConfirmation = true },
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer
-                        ) {
-                            Text("EXIT", fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                }
             ) { padding ->
 
                 // =================================================
