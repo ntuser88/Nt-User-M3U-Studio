@@ -112,7 +112,12 @@ private fun Modifier.searchDpadNavigation(focusManager: FocusManager): Modifier 
                 Key.DirectionRight -> FocusDirection.Right
                 else -> null
             }
-            direction?.let { focusManager.moveFocus(it) } ?: false
+            if (direction == null) false
+            else {
+                val moved = focusManager.moveFocus(direction)
+                if (!moved) focusManager.clearFocus(force = true)
+                true
+            }
         }
     }
 
@@ -994,12 +999,16 @@ fun M3UStudioApp() {
 
     // Semua paparan menggunakan susunan yang sama:
     // kategori dahulu, kemudian nombor saluran menaik (1, 2, 3...).
-    val sortedChannels = remember(playlistFilteredChannels) {
-        playlistFilteredChannels.sortedWith(
-            compareBy<M3uChannel> {
-                it.category.ifBlank { "Uncategorized" }.lowercase()
-            }.thenBy { it.channelNumber }
-        )
+    val sortedChannels = remember(playlistFilteredChannels, sortMode) {
+        when (sortMode) {
+            "No Channel" -> playlistFilteredChannels.sortedBy { it.channelNumber }
+            "A-Z" -> playlistFilteredChannels.sortedBy { it.name.lowercase() }
+            "Z-A" -> playlistFilteredChannels.sortedByDescending { it.name.lowercase() }
+            else -> playlistFilteredChannels.sortedWith(
+                compareBy<M3uChannel> { it.category.ifBlank { "Uncategorized" }.lowercase() }
+                    .thenBy { it.channelNumber }
+            )
+        }
     }
 
     val playerChannels = remember(
@@ -3184,7 +3193,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                 expanded = showSortMenu,
                                                 onDismissRequest = { showSortMenu = false }
                                             ) {
-                                                listOf("A-Z", "Z-A", "Kategori").forEach { option ->
+                                                listOf("No Channel", "A-Z", "Z-A", "Kategori").forEach { option ->
                                                     DropdownMenuItem(
                                                         text = { Text(option) },
                                                         onClick = {
@@ -3553,7 +3562,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                 expanded = showSortMenu,
                                                 onDismissRequest = { showSortMenu = false }
                                             ) {
-                                                listOf("A-Z", "Z-A", "Kategori").forEach { option ->
+                                                listOf("No Channel", "A-Z", "Z-A", "Kategori").forEach { option ->
                                                     DropdownMenuItem(
                                                         text = { Text(option) },
                                                         onClick = {
@@ -4333,7 +4342,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                 expanded = showSortMenu,
                                                 onDismissRequest = { showSortMenu = false }
                                             ) {
-                                                listOf("A-Z", "Z-A", "Kategori").forEach { option ->
+                                                listOf("No Channel", "A-Z", "Z-A", "Kategori").forEach { option ->
                                                     DropdownMenuItem(
                                                         text = { Text(option) },
                                                         onClick = {
@@ -4541,7 +4550,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         expanded = showSortMenu,
                                         onDismissRequest = { showSortMenu = false }
                                     ) {
-                                        listOf("A-Z", "Z-A", "Kategori").forEach { option ->
+                                        listOf("No Channel", "A-Z", "Z-A", "Kategori").forEach { option ->
                                             DropdownMenuItem(
                                                 text = { Text(option) },
                                                 onClick = {
