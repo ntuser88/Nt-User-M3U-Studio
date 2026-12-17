@@ -767,15 +767,14 @@ fun M3UStudioApp() {
                             remoteInputVersion++
                             true
                         }
-                        event.keyCode == KeyEvent.KEYCODE_CHANNEL_UP ||
-                            event.keyCode == KeyEvent.KEYCODE_DPAD_UP -> {
+                        event.keyCode == KeyEvent.KEYCODE_CHANNEL_UP -> {
                             val ordered = channels.sortedBy { it.channelNumber }
                             val index = ordered.indexOfFirst { it.id == playingChannel?.id }
                             val target = if (index < 0) ordered.firstOrNull() else ordered.getOrNull(index + 1)
                             if (target != null) playChannel(target)
-                            true                        }
-                        event.keyCode == KeyEvent.KEYCODE_CHANNEL_DOWN ||
-                            event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN -> {
+                            true
+                        }
+                        event.keyCode == KeyEvent.KEYCODE_CHANNEL_DOWN -> {
                             val ordered = channels.sortedBy { it.channelNumber }
                             val index = ordered.indexOfFirst { it.id == playingChannel?.id }
                             val target = if (index < 0) ordered.lastOrNull() else ordered.getOrNull(index - 1)
