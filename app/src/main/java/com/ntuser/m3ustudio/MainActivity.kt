@@ -1537,16 +1537,6 @@ fun M3UStudioApp() {
                                     showStatusOverlay = true
                                 )
                                 Surface(
-                                    modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
-                                    shape = RoundedCornerShape(50),
-                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
-                                ) {
-                                    IconButton(onClick = { selectedTab = 2 }, modifier = Modifier.size(44.dp)) {
-                                        Text("⚙", style = MaterialTheme.typography.titleLarge,
-                                            color = MaterialTheme.colorScheme.primary)
-                                    }
-                                }
-                                Surface(
                                     modifier = Modifier.align(Alignment.BottomCenter)
                                         .fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                                     shape = RoundedCornerShape(16.dp),
@@ -1639,10 +1629,26 @@ fun M3UStudioApp() {
                                         Modifier.fillMaxSize().padding(10.dp),
                                         verticalArrangement = Arrangement.spacedBy(7.dp)
                                     ) {
-                                        Text("PILIH SALURAN",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary)
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text("PILIH SALURAN",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary)
+                                            IconButton(
+                                                onClick = { selectedTab = 2 },
+                                                modifier = Modifier.size(36.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Settings,
+                                                    contentDescription = "Tetapan",
+                                                    tint = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                        }
                                         Text("${playerChannels.size} saluran tersedia",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
