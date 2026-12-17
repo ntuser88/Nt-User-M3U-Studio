@@ -1272,13 +1272,11 @@ fun M3UStudioApp() {
                     Surface(
                         modifier = Modifier
                             .align(
-                                if (selectedLandscapeMode == "Rich Center") Alignment.TopEnd
+                                if (selectedLandscapeMode == "Rich Center") Alignment.Center
                                 else Alignment.TopCenter
                             )
                             .padding(
-                                top = if (selectedLandscapeMode == "Rich Center") 40.dp
-                                    else if (isLandscape && selectedLandscapeMode == "Channel Focus") 52.dp else 8.dp,
-                                end = if (selectedLandscapeMode == "Rich Center") 3.dp else 0.dp
+                                top = if (isLandscape && selectedLandscapeMode == "Channel Focus") 52.dp else 8.dp
                             )
                             .widthIn(max = 280.dp),
                         shape = RoundedCornerShape(50),
