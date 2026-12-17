@@ -1472,15 +1472,17 @@ fun M3UStudioApp() {
                                 .padding(padding).padding(4.dp),
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            LandscapeNavRail(
-                                selectedTab = selectedTab,
-                                onTabSelected = { selectedTab = it },
-                                onFullscreen = {
-                                    selectedTab = 0
-                                    isFullscreen = true
-                                },
-                                compact = selectedLandscapeMode == "Minimal Floating"
-                            )
+                            if (selectedLandscapeMode != "Cinema Mode") {
+                                LandscapeNavRail(
+                                    selectedTab = selectedTab,
+                                    onTabSelected = { selectedTab = it },
+                                    onFullscreen = {
+                                        selectedTab = 0
+                                        isFullscreen = true
+                                    },
+                                    compact = selectedLandscapeMode == "Minimal Floating"
+                                )
+                            }
                             // PANEL KIRI: MENU SALURAN
                             Column(
                                 modifier = Modifier.weight(landscapeListWeight).fillMaxHeight(),
@@ -1703,25 +1705,27 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     }
                                 }
 
-                                // KATEGORI
-                                Row(
-                                    modifier = Modifier.fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    allCategoryNames.forEach { category ->
-                                        FilterChip(
-                                            selected = selectedCategoryFilter == category,
-                                            onClick = { selectedCategoryFilter = category },
-                                            modifier = Modifier.heightIn(min = 27.dp),
-                                            label = {
-                                                Text(
-                                                    category,
-                                                    maxLines = 1,
-                                                    style = MaterialTheme.typography.labelSmall
-                                                )
-                                            }
-                                        )
+                                if (selectedLandscapeMode != "Minimal Floating") {
+                                    // KATEGORI
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        allCategoryNames.forEach { category ->
+                                            FilterChip(
+                                                selected = selectedCategoryFilter == category,
+                                                onClick = { selectedCategoryFilter = category },
+                                                modifier = Modifier.heightIn(min = 27.dp),
+                                                label = {
+                                                    Text(
+                                                        category,
+                                                        maxLines = 1,
+                                                        style = MaterialTheme.typography.labelSmall
+                                                    )
+                                                }
+                                            )
+                                        }
                                     }
                                 }
 
