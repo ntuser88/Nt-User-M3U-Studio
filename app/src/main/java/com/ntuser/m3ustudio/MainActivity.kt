@@ -1617,22 +1617,14 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         ) {
                                             Row(
                                                 modifier = Modifier.fillMaxWidth()
-                                                    .padding(
-                                                        horizontal = 3.dp,
-                                                        vertical = 1.dp
-                                                    ),
+                                                    .padding(horizontal = 3.dp, vertical = 1.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Column(
                                                     modifier = Modifier.weight(1f)
-                                                        .clickable {
-                                                            playChannel(channel)
-                                                        }
+                                                        .clickable { playChannel(channel) }
                                                         .focusable()
-                                                        .padding(
-                                                            horizontal = 2.dp,
-                                                            vertical = 1.dp
-                                                        )
+                                                        .padding(horizontal = 2.dp, vertical = 1.dp)
                                                 ) {
                                                     Row(
                                                         verticalAlignment = Alignment.CenterVertically,
@@ -1647,35 +1639,19 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                             channel.name,
                                                             modifier = Modifier.weight(1f),
                                                             style = MaterialTheme.typography.bodySmall,
-                                                            fontWeight = if (isCurrent)
-                                                                FontWeight.Bold
-                                                            else FontWeight.Medium,
-                                                            color = if (isCurrent)
-                                                                MaterialTheme.colorScheme.primary
+                                                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                                                            color = if (isCurrent) MaterialTheme.colorScheme.primary
                                                             else MaterialTheme.colorScheme.onSurface,
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis
                                                         )
-                                                        if (status != null) StatusPill(status)
-                                                        TextButton(
-                                                            onClick = { updateStreamStatus(channel.id, if (status == "LIVE" || status == "ONLINE") "DEAD" else "LIVE") },
-                                                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                                                        ) {
-                                                            Text(if (status == "LIVE" || status == "ONLINE") "DEAD" else "LIVE",
-                                                                style = MaterialTheme.typography.labelSmall)
-                                                        }
                                                         if (isCurrent) {
-                                                            Text(
-                                                                "●",
-                                                                color = MaterialTheme.colorScheme.primary,
-                                                                style = MaterialTheme.typography.labelSmall
-                                                            )
+                                                            Text("●", color = MaterialTheme.colorScheme.primary,
+                                                                style = MaterialTheme.typography.labelSmall)
                                                         }
                                                     }
                                                     Text(
-                                                        channel.category.ifBlank {
-                                                            "Uncategorized"
-                                                        },
+                                                        channel.category.ifBlank { "Uncategorized" },
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                         maxLines = 1,
@@ -1683,31 +1659,43 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                     )
                                                 }
 
-                                                IconButton(
-                                                    onClick = { checkSingleStream(channel) },
-                                                    enabled = checkingId == null &&
-                                                        !isCheckingAll,
-                                                    modifier = Modifier.size(26.dp)
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(1.dp)
                                                 ) {
-                                                    Text(
-                                                        if (checkingId == channel.id) "…" else "✓",
-                                                        color = MaterialTheme.colorScheme.secondary,
-                                                        style = MaterialTheme.typography.labelMedium
-                                                    )
+                                                    if (status != null) StatusPill(status)
+                                                    TextButton(
+                                                        onClick = {
+                                                            updateStreamStatus(channel.id,
+                                                                if (status == "LIVE" || status == "ONLINE") "DEAD" else "LIVE")
+                                                        },
+                                                        contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp),
+                                                        modifier = Modifier.height(28.dp)
+                                                    ) {
+                                                        Text(
+                                                            if (status == "LIVE" || status == "ONLINE") "DEAD" else "LIVE",
+                                                            style = MaterialTheme.typography.labelSmall
+                                                        )
+                                                    }
+                                                    IconButton(
+                                                        onClick = { checkSingleStream(channel) },
+                                                        enabled = checkingId == null && !isCheckingAll,
+                                                        modifier = Modifier.size(26.dp)
+                                                    ) {
+                                                        Text(
+                                                            if (checkingId == channel.id) "…" else "✓",
+                                                            color = MaterialTheme.colorScheme.secondary,
+                                                            style = MaterialTheme.typography.labelMedium
+                                                        )
+                                                    }
+                                                    IconButton(
+                                                        onClick = { editingChannel = channel },
+                                                        modifier = Modifier.size(26.dp)
+                                                    ) {
+                                                        Text("✎", color = MaterialTheme.colorScheme.primary,
+                                                            style = MaterialTheme.typography.labelMedium)
+                                                    }
                                                 }
-
-                                                IconButton(
-                                                    onClick = { editingChannel = channel },
-                                                    modifier = Modifier.size(26.dp)
-                                                ) {
-                                                    Text(
-                                                        "✎",
-                                                        color = MaterialTheme.colorScheme.primary,
-                                                        style = MaterialTheme.typography.labelMedium
-                                                    )
-                                                }
-
-
                                             }
                                         }
                                         }
