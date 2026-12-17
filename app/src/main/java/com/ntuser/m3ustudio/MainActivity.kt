@@ -657,6 +657,7 @@ fun M3UStudioApp() {
         mutableStateOf(lastPlayedPrefs.getString("last_channel_id", null))
     }
     val playerListState = rememberLazyListState()
+    var focusedChannelId by remember { mutableStateOf<String?>(null) }
     val playlistListState = rememberLazyListState()
     var hasRestoredLastChannel by remember { mutableStateOf(false) }
     var playingChannel by remember { mutableStateOf<M3uChannel?>(null) }
@@ -1118,9 +1119,8 @@ fun M3UStudioApp() {
         M3uFeedGroups.groupedAlternatives(channels)
     }
 
-    LaunchedEffect(playingChannel?.id, navigationChannelId, playerChannels) {
-        val targetId = playingChannel?.id ?: navigationChannelId
-        val targetIndex = playerChannels.indexOfFirst { it.id == targetId }
+    LaunchedEffect(focusedChannelId, playerChannels) {
+        val targetIndex = playerChannels.indexOfFirst { it.id == focusedChannelId }
         if (targetIndex >= 0) {
             playerListState.animateScrollToItem(targetIndex)
         }
@@ -1823,7 +1823,7 @@ fun M3UStudioApp() {
                                                 var focused by remember(channel.id) { mutableStateOf(false) }
                                                 Surface(
                                                     modifier = Modifier.width(176.dp).height(58.dp)
-                                                        .onFocusChanged { focused = it.isFocused }
+                                                        .onFocusChanged { focused = it.isFocused; if (it.isFocused) focusedChannelId = channel.id }
                                                         .clickable { playChannel(channel) }
                                                         .focusable(),
                                                     shape = RoundedCornerShape(10.dp),
@@ -2162,6 +2162,7 @@ fun M3UStudioApp() {
                                                 Surface(
                                                     modifier = Modifier.fillMaxWidth()
                                                         .heightIn(min = 52.dp)
+                                                        .onFocusChanged { if (it.isFocused) focusedChannelId = channel.id }
                                                         .clickable { playChannel(channel) },
                                                     shape = RoundedCornerShape(9.dp),
                                                     color = if (playingChannel?.id == channel.id)
@@ -2442,6 +2443,7 @@ fun M3UStudioApp() {
                                             items(playerChannels, key = { it.id }) { channel ->
                                                 Surface(
                                                     modifier = Modifier.fillMaxWidth().heightIn(min = 43.dp)
+                                                        .onFocusChanged { if (it.isFocused) focusedChannelId = channel.id }
                                                         .clickable { playChannel(channel) },
                                                     shape = RoundedCornerShape(5.dp),
                                                     color = if (playingChannel?.id == channel.id) Color(0xFF164D59) else Color(0xFF122433),
@@ -2646,6 +2648,7 @@ fun M3UStudioApp() {
                                                 Surface(
                                                     modifier = Modifier.fillMaxWidth()
                                                         .heightIn(min = 48.dp)
+                                                        .onFocusChanged { if (it.isFocused) focusedChannelId = channel.id }
                                                         .clickable { playChannel(channel) },
                                                     shape = RoundedCornerShape(8.dp),
                                                     color = if (playingChannel?.id == channel.id)
@@ -3334,7 +3337,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                 Column(
                                                     modifier = Modifier.weight(1f)
                                                         .clickable { playChannel(channel) }
-                                                        .onFocusChanged { hasTvFocus = it.isFocused }
+                                                        .onFocusChanged { hasTvFocus = it.isFocused; if (it.isFocused) focusedChannelId = channel.id }
                                                         .focusable()
                                                         .padding(horizontal = 2.dp, vertical = 1.dp)
                                                 ) {
