@@ -4125,10 +4125,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                 showPlayerAdvancedMenu = false
                                             }
                                         )
-                                        DropdownMenuItem(
-                                            text = { Text("Susun: $playerSortMode") },
-                                            onClick = { showPlayerAdvancedMenu = false }
-                                        )
                                         listOf("Kategori", "Nombor", "A-Z", "Z-A", "Terkini").forEach { mode ->
                                             DropdownMenuItem(
                                                 text = { Text("Susun $mode") },
