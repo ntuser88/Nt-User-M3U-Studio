@@ -595,7 +595,6 @@ fun M3UStudioApp() {
     var selectedPlaylistId by rememberSaveable {
         mutableStateOf<String?>(null)
     }
-    var showPlaylistMenu by remember { mutableStateOf(false) }
     var playlistToDelete by remember {
         mutableStateOf<M3uImportedPlaylist?>(null)
     }
@@ -3934,53 +3933,18 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         Text("Playlist", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically
+                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Text("Playlist:", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Spacer(Modifier.width(6.dp))
-                                        Box {
-                                            TextButton(
-                                                onClick = { showPlaylistMenu = true },
-                                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
-                                            ) {
-                                                Text(
-                                                    selectedPlaylist?.let { it.name } ?: "Semua Playlist",
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                Text("  ▾")
-                                            }
-                                            DropdownMenu(
-                                                expanded = showPlaylistMenu,
-                                                onDismissRequest = { showPlaylistMenu = false }
-                                            ) {
-                                                DropdownMenuItem(
-                                                    text = { Text("Semua Playlist (${channels.size})") },
-                                                    onClick = {
-                                                        selectedPlaylistId = null
-                                                        selectedCategoryFilter = "Semua"
-                                                        showPlaylistMenu = false
-                                                    }
-                                                )
-                                                importedPlaylists.forEach { playlist ->
-                                                    DropdownMenuItem(
-                                                        text = { Text("${playlist.name} (${playlist.channelCount})") },
-                                                        onClick = {
-                                                            selectedPlaylistId = playlist.id
-                                                            selectedCategoryFilter = "Semua"
-                                                            showPlaylistMenu = false
-                                                        }
-                                                    )
-                                                }
-                                            }
+                                        FilterChip(selected = selectedPlaylistId == null, onClick = {
+                                            selectedPlaylistId = null; selectedCategoryFilter = "Semua"
+                                        }, label = { Text("Semua Playlist (${channels.size})") })
+                                        importedPlaylists.forEach { playlist ->
+                                            FilterChip(selected = selectedPlaylistId == playlist.id, onClick = {
+                                                selectedPlaylistId = playlist.id; selectedCategoryFilter = "Semua"
+                                            }, label = { Text("${playlist.name} (${playlist.channelCount})", maxLines = 1) })
                                         }
                                     }
-                                    Text(
-                                        "Playlist: ${selectedPlaylist?.name ?: "Semua Playlist"} (${if (selectedPlaylist == null) channels.size else selectedPlaylist.channelCount})",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
                                     if (selectedPlaylist != null) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Text(selectedPlaylist.name, Modifier.weight(1f), maxLines = 1,
@@ -4228,6 +4192,12 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 }
                             }
                             AppInfoCard(channelCount = channels.size, playlistCount = importedPlaylists.size)
+                            Surface(shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant) {
+                                Text("ⓘ  Ciri tambahan seperti Cloud Backup dan EPG akan dibangunkan dalam kemas kini seterusnya.",
+                                    Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }
@@ -5114,65 +5084,32 @@ private fun LandscapeModeOption(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val preview = when (title) {
-        "Multi-View" -> "▦  ▣  ▦"
-        "Rich Center" -> "▣  ▰  ▣"
-        "Compact Carousel" -> "▣  ▣  ▣"
-        "Social & Chat Focus" -> "☷  ▣  ☷"
-        else -> "▥  ◷  ▤"
-    }
     Surface(
-        modifier = Modifier.fillMaxWidth().height(90.dp)
-            .clickable(onClick = onClick).focusable(),
-        shape = RoundedCornerShape(11.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusable(),
+        shape = RoundedCornerShape(8.dp),
         color = if (selected) MaterialTheme.colorScheme.secondaryContainer
             else MaterialTheme.colorScheme.surface,
         border = BorderStroke(
-            if (selected) 1.8.dp else 1.dp,
+            if (selected) 1.5.dp else 0.7.dp,
             if (selected) MaterialTheme.colorScheme.primary
             else MaterialTheme.colorScheme.outline
         )
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 5.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 1.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(
-                    selected = selected,
-                    onClick = onClick,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(Modifier.weight(1f))
-                if (selected) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primary,
-                        shape = RoundedCornerShape(50)
-                    ) {
-                        Text(
-                            "AKTIF",
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-            Text(
-                preview,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold
-            )
+            RadioButton(selected = selected, onClick = onClick)
             Text(
                 title,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
             )
+            if (selected) {
+                Text("AKTIF", color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
