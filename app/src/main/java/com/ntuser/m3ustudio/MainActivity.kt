@@ -1111,13 +1111,25 @@ fun M3UStudioApp() {
                         KeyEvent.KEYCODE_NUMPAD_ENTER
                     )
                     when {
-                        isFullscreen && isFullscreenNavigationKey &&
-                            (!showPlayerControls || !fullscreenControlsFocused) -> {
+                        event.keyCode == KeyEvent.KEYCODE_BACK && isFullscreen -> {
+                            isFullscreen = false
+                            showLandscapeMenu = true
+                            selectedTab = 0
+                            true
+                        }
+                        isFullscreen && isFullscreenNavigationKey && !showPlayerControls -> {
                             showPlayerControls = true
                             playerControlsActivity++
                             activePlayerView?.showController()
                             pendingFullscreenFocus = true
                             true
+                        }
+                        isFullscreen && isFullscreenNavigationKey -> {
+                            // Serahkan DPAD/OK kepada Compose supaya fokus butang
+                            // bergerak dan butang yang difokuskan boleh diaktifkan.
+                            // Reset pemasa supaya panel tidak hilang ketika dinavigasi.
+                            playerControlsActivity++
+                            false
                         }
                         digit >= 0 -> {
                             remoteDigits = (remoteDigits + digit.toString()).takeLast(5)
