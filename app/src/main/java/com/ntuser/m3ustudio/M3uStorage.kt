@@ -178,6 +178,22 @@ object M3uStorage {
             .apply()
     }
 
+    fun loadManualChannelIds(context: Context): Set<String> =
+        loadManualIds(context)
+
+    // Playlist channels bukan saluran manual. Buang ID playlist daripada
+    // rekod manual lama yang mungkin terbentuk semasa tracking mula diperkenalkan.
+    fun reconcileManualChannels(
+        context: Context,
+        playlists: List<M3uImportedPlaylist>
+    ) {
+        val playlistChannelIds = playlists.flatMap { it.channelIds }.toSet()
+        val manualIds = loadManualIds(context)
+        if (manualIds.removeAll(playlistChannelIds)) {
+            saveManualIds(context, manualIds)
+        }
+    }
+
     fun markManualChannel(
         context: Context,
         channelId: String
