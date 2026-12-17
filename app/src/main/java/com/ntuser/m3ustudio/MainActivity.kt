@@ -1013,6 +1013,10 @@ fun M3UStudioApp() {
         }
     }
 
+    val alternativeFeedMap = remember(channels) {
+        M3uFeedGroups.groupedAlternatives(channels)
+    }
+
     LaunchedEffect(navigationChannelId, playerChannels) {
         val targetIndex = playerChannels.indexOfFirst { it.id == navigationChannelId }
         if (targetIndex >= 0) playerListState.scrollToItem(targetIndex)
@@ -3704,9 +3708,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 items(playerChannels, key = { it.id }) { channel ->
                                     val isCurrent = playingChannel?.id == channel.id
                                     val status = streamStatus[channel.id]
-                                    val alternativeFeeds = remember(channel.id, channels) {
-                                        M3uFeedGroups.alternativesFor(channel, channels)
-                                    }
+                                    val alternativeFeeds = alternativeFeedMap[channel.id].orEmpty()
                                     SwipeToRevealDelete(
                                         onDelete = {
                                             deleteChannelsKeepingNavigation(setOf(channel.id))
