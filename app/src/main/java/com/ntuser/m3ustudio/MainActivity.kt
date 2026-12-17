@@ -764,7 +764,7 @@ fun M3UStudioApp() {
     }
 
     fun removeLeadingChannelNumbers() {
-        val numberPrefix = Regex("""^\\s*\\d+(?:\\s+|[-.)|:_]\\s*)""")
+        val numberPrefix = Regex("""^\s*\d+(?:\s+|[-.)|:_]\s*)""")
         var changedCount = 0
         val updated = channels.map { channel ->
             val cleanedName = channel.name.replaceFirst(numberPrefix, "").trim()
