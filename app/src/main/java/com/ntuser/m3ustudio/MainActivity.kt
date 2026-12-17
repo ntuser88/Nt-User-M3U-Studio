@@ -3225,11 +3225,13 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             shape = RoundedCornerShape(
                                                 if (selectedLandscapeMode == "Channel Focus") 10.dp else 7.dp
                                             ),
-                                            color = if (isCurrent)
+                                            color = if (hasTvFocus)
+                                                MaterialTheme.colorScheme.primaryContainer
+                                            else if (isCurrent)
                                                 MaterialTheme.colorScheme.surfaceVariant
                                             else MaterialTheme.colorScheme.surface,
                                             border = BorderStroke(
-                                                if (hasTvFocus) 2.5.dp else if (isCurrent) 1.3.dp else 0.5.dp,
+                                                if (hasTvFocus) 3.dp else if (isCurrent) 1.3.dp else 0.5.dp,
                                                 if (hasTvFocus) MaterialTheme.colorScheme.primary
                                                 else if (isCurrent) MaterialTheme.colorScheme.primary
                                                 else MaterialTheme.colorScheme.outline
@@ -3591,11 +3593,13 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             shape = RoundedCornerShape(
                                                 if (selectedLandscapeMode == "Channel Focus") 10.dp else 7.dp
                                             ),
-                                            color = if (isCurrent)
+                                            color = if (hasTvFocus)
+                                                MaterialTheme.colorScheme.primaryContainer
+                                            else if (isCurrent)
                                                 MaterialTheme.colorScheme.surfaceVariant
                                             else MaterialTheme.colorScheme.surface,
                                             border = BorderStroke(
-                                                if (hasTvFocus) 2.5.dp else if (isCurrent) 1.3.dp else 0.5.dp,
+                                                if (hasTvFocus) 3.dp else if (isCurrent) 1.3.dp else 0.5.dp,
                                                 if (hasTvFocus) MaterialTheme.colorScheme.primary
                                                 else if (isCurrent) MaterialTheme.colorScheme.primary
                                                 else MaterialTheme.colorScheme.outline
@@ -3850,6 +3854,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 items(playerChannels, key = { it.id }) { channel ->
                                     val isCurrent = playingChannel?.id == channel.id
                                     val status = streamStatus[channel.id]
+                                    var hasTvFocus by remember(channel.id) { mutableStateOf(false) }
                                     val alternativeFeeds = alternativeFeedMap[channel.id].orEmpty()
                                     SwipeToRevealDelete(
                                         onDelete = {
@@ -3859,12 +3864,14 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     ) {
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
-                                        color = if (isCurrent)
+                                        color = if (hasTvFocus)
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        else if (isCurrent)
                                             MaterialTheme.colorScheme.surfaceVariant
                                         else MaterialTheme.colorScheme.surface,
                                         border = BorderStroke(
-                                            if (isCurrent) 1.5.dp else 1.dp,
-                                            if (isCurrent)
+                                            if (hasTvFocus) 3.dp else if (isCurrent) 1.5.dp else 1.dp,
+                                            if (hasTvFocus || isCurrent)
                                                 MaterialTheme.colorScheme.primary
                                             else MaterialTheme.colorScheme.outline
                                         ),
@@ -3896,7 +3903,9 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                 modifier = Modifier.weight(1f)
                                                     .clickable {
                                                         playChannel(channel)
-                                                    }.focusable()
+                                                    }
+                                                    .onFocusChanged { hasTvFocus = it.isFocused }
+                                                    .focusable()
                                                     .padding(horizontal = 3.dp, vertical = 2.dp)
                                             ) {
                                                 Row(
