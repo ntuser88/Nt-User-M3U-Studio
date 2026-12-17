@@ -1694,6 +1694,15 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                             style = MaterialTheme.typography.labelSmall
                                                         )
                                                     }
+                                                    Text(
+                                                        channel.streamType,
+                                                        modifier = Modifier
+                                                            .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(5.dp))
+                                                            .padding(horizontal = 5.dp, vertical = 3.dp),
+                                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        maxLines = 1
+                                                    )
                                                     IconButton(
                                                         onClick = { checkSingleStream(channel) },
                                                         enabled = checkingId == null && !isCheckingAll,
@@ -1942,6 +1951,15 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                             else MaterialTheme.colorScheme.onSurfaceVariant,
                                                             style = MaterialTheme.typography.labelSmall)
                                                     }
+                                                    Text(
+                                                        channel.streamType,
+                                                        modifier = Modifier
+                                                            .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(5.dp))
+                                                            .padding(horizontal = 5.dp, vertical = 3.dp),
+                                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        maxLines = 1
+                                                    )
                                                     if (isCurrent) {
                                                         Text(
                                                             "● MAIN",
@@ -3580,6 +3598,15 @@ private fun PlaylistChannelRow(
                     style = MaterialTheme.typography.labelSmall
                 )
             }
+                                                    Text(
+                                                        channel.streamType,
+                                                        modifier = Modifier
+                                                            .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(5.dp))
+                                                            .padding(horizontal = 5.dp, vertical = 3.dp),
+                                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        maxLines = 1
+                                                    )
             IconButton(onClick = onPlay, modifier = Modifier.size(44.dp)) {
                 Text("▶", color = MaterialTheme.colorScheme.primary)
             }
