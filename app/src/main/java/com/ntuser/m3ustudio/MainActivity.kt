@@ -89,6 +89,41 @@ import java.util.UUID
 import java.net.HttpURLConnection
 import java.net.URL
 
+private fun extractChannelNumberFromName(name: String): Int? {
+    val matches = Regex("""\\d{1,6}""").findAll(name)
+    for (match in matches) {
+        val number = match.value.toIntOrNull() ?: continue
+        if (number <= 0) continue
+
+        // Abaikan angka resolusi seperti 4K, 1080p dan 1080i.
+        val suffix = name.getOrNull(match.range.last + 1)
+        if (suffix != null && suffix.lowercaseChar() in setOf('k', 'p', 'i')) continue
+
+        return number
+    }
+    return null
+}
+
+private fun assignChannelNumbers(input: List<M3uChannel>): List<M3uChannel> {
+    val usedNumbers = mutableSetOf<Int>()
+    var nextNumber = 1
+
+    return input.map { channel ->
+        val preferredNumber = extractChannelNumberFromName(channel.name)
+            ?: channel.channelNumber.takeIf { it > 0 }
+
+        val assignedNumber = if (preferredNumber != null && usedNumbers.add(preferredNumber)) {
+            preferredNumber
+        } else {
+            while (nextNumber in usedNumbers) nextNumber++
+            nextNumber.also { usedNumbers.add(it); nextNumber++ }
+        }
+
+        if (channel.channelNumber == assignedNumber) channel
+        else channel.copy(channelNumber = assignedNumber)
+    }
+}
+
 class MainActivity : ComponentActivity() {
     var remoteKeyHandler: ((KeyEvent) -> Boolean)? = null
     private var mediaControllerFuture: com.google.common.util.concurrent.ListenableFuture<androidx.media3.session.MediaController>? = null
@@ -507,9 +542,7 @@ fun M3UStudioApp() {
             loadedChannels to loadedPlaylists
         }
         val loadedChannels = startupData.first
-        val numberedChannels = loadedChannels.mapIndexed { index, channel ->
-            if (channel.channelNumber > 0) channel else channel.copy(channelNumber = index + 1)
-        }
+        val numberedChannels = assignChannelNumbers(loadedChannels)
         channels = numberedChannels
         importedPlaylists = startupData.second
         if (loadedChannels.any { it.channelNumber <= 0 }) {
@@ -620,14 +653,7 @@ fun M3UStudioApp() {
     }
 
     fun updateChannelsState(updated: List<M3uChannel>) {
-        val usedNumbers = updated.mapNotNull { it.channelNumber.takeIf { n -> n > 0 } }.toMutableSet()
-        var nextNumber = 1
-        val numbered = updated.map { channel ->
-            if (channel.channelNumber > 0) channel else {
-                while (nextNumber in usedNumbers) nextNumber++
-                channel.copy(channelNumber = nextNumber).also { usedNumbers.add(nextNumber); nextNumber++ }
-            }
-        }
+        val numbered = assignChannelNumbers(updated)
         channels = numbered
         val validIds = numbered.map { it.id }.toSet()
         selectedIds = selectedIds.intersect(validIds)
