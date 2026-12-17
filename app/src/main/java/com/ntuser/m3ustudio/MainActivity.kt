@@ -3047,7 +3047,16 @@ fun M3UStudioApp() {
                                         selectedTab = 0
                                         isFullscreen = true
                                     },
-                                    compact = true
+                                    compact = true,
+                                    layoutOptions = landscapeModeOptions,
+                                    selectedLayoutMode = selectedLandscapeMode,
+                                    showLayoutMenu = showMultiViewLayoutMenu,
+                                    onLayoutMenuToggle = { showMultiViewLayoutMenu = true },
+                                    onLayoutMenuDismiss = { showMultiViewLayoutMenu = false },
+                                    onLayoutSelected = { mode ->
+                                        selectedLandscapeMode = mode
+                                        showMultiViewLayoutMenu = false
+                                    }
                                 )
                                 Surface(
                                     modifier = Modifier.weight(0.20f).fillMaxHeight(),
