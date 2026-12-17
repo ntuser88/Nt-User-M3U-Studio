@@ -369,11 +369,11 @@ fun M3UStudioApp() {
         "Classic Split", "Cinema Mode", "Dashboard Mode", "Channel Focus", "Minimal Floating"
     )
     val landscapeListWeight = when (selectedLandscapeMode) {
-        "Cinema Mode" -> 0.28f
-        "Dashboard Mode" -> 0.50f
-        "Channel Focus" -> 0.62f
-        "Minimal Floating" -> 0.32f
-        else -> 0.40f
+        "Cinema Mode" -> 0.22f
+        "Dashboard Mode" -> 0.36f
+        "Channel Focus" -> 0.58f
+        "Minimal Floating" -> 0.20f
+        else -> 0.32f
     }
 
     val categoryPrefs = remember {
@@ -1486,6 +1486,57 @@ fun M3UStudioApp() {
                                 modifier = Modifier.weight(landscapeListWeight).fillMaxHeight(),
                                 verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
+                                if (selectedLandscapeMode == "Dashboard Mode") {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Surface(
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = Color(0xFF123B2A)
+                                        ) {
+                                            Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
+                                                Text("LIVE", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9CF2B9))
+                                                Text("$liveCount", style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.Bold, color = Color.White)
+                                            }
+                                        }
+                                        Surface(
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = Color(0xFF48252B)
+                                        ) {
+                                            Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
+                                                Text("DEAD", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFFB6BC))
+                                                Text("$deadCount", style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.Bold, color = Color.White)
+                                            }
+                                        }
+                                        Surface(
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = MaterialTheme.colorScheme.surfaceVariant
+                                        ) {
+                                            Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
+                                                Text("SALURAN", style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Text("${channels.size}", style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSurface)
+                                            }
+                                        }
+                                    }
+                                }
+                                if (selectedLandscapeMode == "Channel Focus") {
+                                    Text(
+                                        "PILIH SALURAN",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+                                    )
+                                }
                                 // BAR LANDSКAP: CARIAN 50% + MAKLUMAT SALURAN 50%
                                 Row(
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 38.dp),
@@ -1706,7 +1757,9 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             }
                                         ) {
                                         Surface(
-                                            shape = RoundedCornerShape(6.dp),
+                                            shape = RoundedCornerShape(
+                                                if (selectedLandscapeMode == "Channel Focus") 10.dp else 7.dp
+                                            ),
                                             color = if (isCurrent)
                                                 MaterialTheme.colorScheme.surfaceVariant
                                             else MaterialTheme.colorScheme.surface,
@@ -1720,7 +1773,10 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         ) {
                                             Row(
                                                 modifier = Modifier.fillMaxWidth()
-                                                    .padding(horizontal = 3.dp, vertical = 1.dp),
+                                                    .padding(
+                                                        horizontal = if (selectedLandscapeMode == "Channel Focus") 8.dp else 4.dp,
+                                                        vertical = if (selectedLandscapeMode == "Channel Focus") 5.dp else 2.dp
+                                                    ),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Column(
@@ -1762,62 +1818,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                     )
                                                 }
 
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(1.dp)
-                                                ) {
-                                                    if (showLiveDeadButton) {
-                                                                                                        TextButton(
-                                                        onClick = {
-                                                            updateStreamStatus(channel.id,
-                                                                if (status == "LIVE" || status == "ONLINE") "DEAD" else "LIVE")
-                                                        },
-                                                        contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp),
-                                                        modifier = Modifier.height(28.dp)
-                                                    ) {
-                                                        Text(
-                                                            status?.let { if (it == "ONLINE") "LIVE" else it } ?: "—",
-                                                            color = if (status == "LIVE" || status == "ONLINE") Color(0xFF35C76F)
-                                                            else if (status == "DEAD" || status == "OFFLINE") MaterialTheme.colorScheme.error
-                                                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                            style = MaterialTheme.typography.labelSmall
-                                                        )
-                                                    }
-                                                    }
-                                                    if (showStreamType) {
-                                                        Text(
-                                                            channel.streamType,
-                                                            modifier = Modifier
-                                                                .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(5.dp))
-                                                                .padding(horizontal = 5.dp, vertical = 3.dp),
-                                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            maxLines = 1
-                                                        )
-                                                    }
-                                                    if (showCheckButton) {
-                                                        IconButton(
-                                                            onClick = { checkSingleStream(channel) },
-                                                            enabled = checkingId == null && !isCheckingAll,
-                                                            modifier = Modifier.size(26.dp)
-                                                        ) {
-                                                            Text(
-                                                                if (checkingId == channel.id) "…" else "✓",
-                                                                color = MaterialTheme.colorScheme.secondary,
-                                                                style = MaterialTheme.typography.labelMedium
-                                                            )
-                                                        }
-                                                    }
-                                                    if (showEditButton) {
-                                                        IconButton(
-                                                            onClick = { editingChannel = channel },
-                                                            modifier = Modifier.size(26.dp)
-                                                        ) {
-                                                            Text("✎", color = MaterialTheme.colorScheme.primary,
-                                                                style = MaterialTheme.typography.labelMedium)
-                                                        }
-                                                    }
-                                                }
                                             }
                                         }
                                         }
