@@ -1193,7 +1193,7 @@ fun M3UStudioApp() {
     }
 
     LaunchedEffect(remoteDigits, remoteInputVersion) {
-        if (remoteDigits.isNotBlank()) {
+        if (showAuxiliaryOverlays && remoteDigits.isNotBlank()) {
             delay(1200)
             val number = remoteDigits.toIntOrNull()
             val target = playerChannels.firstOrNull { it.channelNumber == number }
@@ -1565,7 +1565,8 @@ fun M3UStudioApp() {
         fullscreen: Boolean = false,
         showStatusOverlay: Boolean = false,
         playerOverride: androidx.media3.exoplayer.ExoPlayer? = null,
-        showController: Boolean = true
+        showController: Boolean = true,
+        showAuxiliaryOverlays: Boolean = true
     ) {
         Box(modifier = modifier.background(Color.Black)) {
             AndroidView(
@@ -1603,7 +1604,7 @@ fun M3UStudioApp() {
             )
 
 
-            if (showPlayingChannelInfo && isLandscape && selectedLandscapeMode != "Rich Center") {
+            if (showAuxiliaryOverlays && showPlayingChannelInfo && isLandscape && selectedLandscapeMode != "Rich Center") {
                 playingChannel?.let { channel ->
                     Surface(
                         modifier = Modifier
@@ -1687,7 +1688,7 @@ fun M3UStudioApp() {
                 }
             }
 
-            if (showPlayerControls) {
+            if (showAuxiliaryOverlays && showPlayerControls) {
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -2827,7 +2828,8 @@ fun M3UStudioApp() {
                                                         VideoPlayerPanel(
                                                             modifier = Modifier.fillMaxSize(),
                                                             playerOverride = M3uPlayer.getMultiViewPlayer(context),
-                                                            showController = false
+                                                            showController = false,
+                                                            showAuxiliaryOverlays = false
                                                         )
                                                     } else {
                                                         Box(
