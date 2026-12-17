@@ -727,6 +727,9 @@ fun M3UStudioApp() {
         showPlayerStatusPopup = true
         playingChannel = channel
         navigationChannelId = channel.id
+        // Kekalkan kedudukan/fokus navigasi pada saluran yang sedang dimainkan
+        // dalam semua mod paparan.
+        focusedChannelId = channel.id
         lastPlayedPrefs.edit().putString("last_channel_id", channel.id).apply()
         if (backgroundPlayerEnabled) {
             try {
@@ -1817,6 +1820,7 @@ fun M3UStudioApp() {
                                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
                                         LazyRow(
+                                            state = playerListState,
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                             contentPadding = PaddingValues(vertical = 5.dp)
                                         ) {
@@ -1948,6 +1952,7 @@ fun M3UStudioApp() {
                                             )
                                         }
                                         LazyRow(
+                                            state = playerListState,
                                             modifier = Modifier.fillMaxWidth().weight(1f),
                                             horizontalArrangement = Arrangement.spacedBy(7.dp),
                                             contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp)
