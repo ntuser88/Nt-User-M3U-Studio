@@ -1436,6 +1436,16 @@ fun M3UStudioApp() {
                     }
                     TextButton(onClick = {
                         showExitConfirmation = false
+                        // Hentikan playback dahulu sebelum menutup aplikasi.
+                        M3uPlayer.stop()
+                        val playbackServiceRunning = context.stopService(
+                            Intent(context, M3uPlaybackService::class.java)
+                        )
+                        // Jika servis tidak berjalan, lepaskan pemain secara terus.
+                        // Jika servis berjalan, onDestroy servis akan melepaskannya.
+                        if (!playbackServiceRunning) {
+                            M3uPlayer.release()
+                        }
                         activity?.finish()
                     }) {
                         Text("Ya, keluar")
