@@ -1678,8 +1678,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(1.dp)
                                                 ) {
-                                                    if (status != null) StatusPill(status)
-                                                    TextButton(
+                                                                                                        TextButton(
                                                         onClick = {
                                                             updateStreamStatus(channel.id,
                                                                 if (status == "LIVE" || status == "ONLINE") "DEAD" else "LIVE")
@@ -1688,7 +1687,10 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                         modifier = Modifier.height(28.dp)
                                                     ) {
                                                         Text(
-                                                            if (status == "LIVE" || status == "ONLINE") "DEAD" else "LIVE",
+                                                            status?.let { if (it == "ONLINE") "LIVE" else it } ?: "—",
+                                                            color = if (status == "LIVE" || status == "ONLINE") Color(0xFF35C76F)
+                                                            else if (status == "DEAD" || status == "OFFLINE") MaterialTheme.colorScheme.error
+                                                            else MaterialTheme.colorScheme.onSurfaceVariant,
                                                             style = MaterialTheme.typography.labelSmall
                                                         )
                                                     }
@@ -1930,12 +1932,14 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
-                                                    if (status != null) StatusPill(status)
-                                                    TextButton(
+                                                                                                        TextButton(
                                                         onClick = { updateStreamStatus(channel.id, if (status == "LIVE" || status == "ONLINE") "DEAD" else "LIVE") },
                                                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                                                     ) {
-                                                        Text(if (status == "LIVE" || status == "ONLINE") "DEAD" else "LIVE",
+                                                        Text(status?.let { if (it == "ONLINE") "LIVE" else it } ?: "—",
+                                                            color = if (status == "LIVE" || status == "ONLINE") Color(0xFF35C76F)
+                                                            else if (status == "DEAD" || status == "OFFLINE") MaterialTheme.colorScheme.error
+                                                            else MaterialTheme.colorScheme.onSurfaceVariant,
                                                             style = MaterialTheme.typography.labelSmall)
                                                     }
                                                     if (isCurrent) {
@@ -3427,12 +3431,11 @@ private fun DeadChannelsPanel(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            StatusPill("DEAD")
                             TextButton(
                                 onClick = { onMarkLive(channel) },
                                 contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
                             ) {
-                                Text("LIVE", color = MaterialTheme.colorScheme.primary,
+                                Text("DEAD", color = MaterialTheme.colorScheme.error,
                                     style = MaterialTheme.typography.labelSmall)
                             }
                             IconButton(
@@ -3565,13 +3568,15 @@ private fun PlaylistChannelRow(
                 modifier = Modifier.weight(1f).clickable(onClick = onPlay)
                     .focusable().padding(horizontal = 4.dp, vertical = 10.dp)
             )
-            if (status != null) StatusPill(status)
-            TextButton(
+                        TextButton(
                 onClick = onToggleStatus,
                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
             ) {
                 Text(
-                    if (status == "LIVE" || status == "ONLINE") "DEAD" else "LIVE",
+                    status?.let { if (it == "ONLINE") "LIVE" else it } ?: "—",
+                    color = if (status == "LIVE" || status == "ONLINE") Color(0xFF35C76F)
+                    else if (status == "DEAD" || status == "OFFLINE") MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelSmall
                 )
             }
