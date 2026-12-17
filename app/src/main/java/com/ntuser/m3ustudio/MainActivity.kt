@@ -1267,14 +1267,11 @@ fun M3UStudioApp() {
                 modifier = Modifier.fillMaxSize().background(Color.Black)
             )
 
-            if (showPlayingChannelInfo && isLandscape) {
+            if (showPlayingChannelInfo && isLandscape && selectedLandscapeMode != "Rich Center") {
                 playingChannel?.let { channel ->
                     Surface(
                         modifier = Modifier
-                            .align(
-                                if (selectedLandscapeMode == "Rich Center") Alignment.Center
-                                else Alignment.TopCenter
-                            )
+.align(Alignment.TopCenter)
                             .padding(
                                 top = if (isLandscape && selectedLandscapeMode == "Channel Focus") 52.dp else 8.dp
                             )
@@ -1854,14 +1851,63 @@ fun M3UStudioApp() {
                                         }
                                     }
                                 }
-                                Box(
+                                Column(
                                     modifier = Modifier.weight(0.52f).fillMaxHeight()
                                         .background(Color.Black, RoundedCornerShape(12.dp))
                                 ) {
-                                    VideoPlayerPanel(
-                                        modifier = Modifier.fillMaxSize(),
-                                        showStatusOverlay = true
-                                    )
+                                    if (showPlayingChannelInfo) {
+                                        playingChannel?.let { channel ->
+                                            Box(
+                                                modifier = Modifier.fillMaxWidth()
+                                                    .background(Color(0xFF101923))
+                                                    .padding(vertical = 5.dp, horizontal = 8.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(50),
+                                                    color = Color(0xD9161D29),
+                                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.20f))
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 4.dp),
+                                                        horizontalArrangement = Arrangement.Center,
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Text(
+                                                            text = "CH ${channel.channelNumber}",
+                                                            color = Color(0xFF80CBC4),
+                                                            style = MaterialTheme.typography.labelMedium,
+                                                            fontWeight = FontWeight.Bold,
+                                                            maxLines = 1
+                                                        )
+                                                        Box(
+                                                            modifier = Modifier.padding(horizontal = 7.dp)
+                                                                .width(1.dp).height(14.dp)
+                                                                .background(Color.White.copy(alpha = 0.30f))
+                                                        )
+                                                        Text(
+                                                            text = channel.name,
+                                                            modifier = Modifier.widthIn(max = 240.dp),
+                                                            color = Color.White,
+                                                            style = MaterialTheme.typography.labelMedium,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Box(
+                                        modifier = Modifier.weight(1f).fillMaxWidth()
+                                            .background(Color.Black, RoundedCornerShape(12.dp))
+                                    ) {
+                                        VideoPlayerPanel(
+                                            modifier = Modifier.fillMaxSize(),
+                                            showStatusOverlay = true
+                                        )
+                                    }
                                 }
                                 Surface(
                                     modifier = Modifier.weight(0.25f).fillMaxHeight(),
