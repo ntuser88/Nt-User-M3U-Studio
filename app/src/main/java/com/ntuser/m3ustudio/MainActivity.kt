@@ -644,15 +644,6 @@ fun M3UStudioApp() {
         }
         isInitialDataLoading = false
     }
-    LaunchedEffect(isInitialDataLoading, channels, selectedCategoryFilter) {
-        if (!isInitialDataLoading && selectedCategoryFilter != "Semua") {
-            val categoryStillExists = channels.any { channel ->
-                (channel.category.ifBlank { "Uncategorized" })
-                    .equals(selectedCategoryFilter, ignoreCase = true)
-            }
-            if (!categoryStillExists) selectedCategoryFilter = "Semua"
-        }
-    }
     var isProcessingPlaylist by remember { mutableStateOf(false) }
     var playlistProcessingMessage by remember { mutableStateOf("") }
     var playlistProcessingTitle by remember { mutableStateOf("Sedang Memproses") }
@@ -685,6 +676,15 @@ fun M3UStudioApp() {
     }
     LaunchedEffect(selectedCategoryFilter) {
         navigationPrefs.edit().putString("last_selected_category", selectedCategoryFilter).apply()
+    }
+    LaunchedEffect(isInitialDataLoading, channels, selectedCategoryFilter) {
+        if (!isInitialDataLoading && selectedCategoryFilter != "Semua") {
+            val categoryStillExists = channels.any { channel ->
+                (channel.category.ifBlank { "Uncategorized" })
+                    .equals(selectedCategoryFilter, ignoreCase = true)
+            }
+            if (!categoryStillExists) selectedCategoryFilter = "Semua"
+        }
     }
     var channelSearch by remember { mutableStateOf("") }
     var debouncedChannelSearch by remember { mutableStateOf("") }
