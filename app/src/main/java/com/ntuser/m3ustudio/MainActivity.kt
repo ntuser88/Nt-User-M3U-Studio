@@ -398,6 +398,10 @@ fun M3UStudioApp() {
     val configuration = LocalConfiguration.current
     val isLandscape =
         configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    // Android TV biasanya mempunyai sumber memori dan keupayaan decoder yang lebih terhad.
+    val isAndroidTv = remember(context) {
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+    }
 
     val themePrefs = remember {
         context.getSharedPreferences(
@@ -744,7 +748,10 @@ fun M3UStudioApp() {
             val lastId = navigationChannelId
             val lastChannel = channels.firstOrNull { it.id == lastId }
             if (lastChannel != null) {
-                playChannel(lastChannel)
+                // Telefon kekal menyambung semula saluran terakhir secara automatik.
+                // Di Android TV, tunggu pilihan pengguna supaya decoder video tidak
+                // dimulakan serentak dengan pembinaan paparan utama.
+                if (!isAndroidTv) playChannel(lastChannel)
             } else if (lastId != null) {
                 navigationChannelId = null
                 lastPlayedPrefs.edit().remove("last_channel_id").apply()
