@@ -118,6 +118,23 @@ private fun assignChannelNumbers(
     input: List<M3uChannel>,
     manualChannelIds: Set<String>
 ): List<M3uChannel> {
+    // Setiap kategori mempunyai ruang nombor sendiri bermula daripada 1.
+    val numberedById = input
+        .groupBy { channel ->
+            M3uCategory.normalizeCategory(channel.category).ifBlank { "Uncategorized" }
+        }
+        .values
+        .flatMap { categoryChannels ->
+            assignChannelNumbersWithinCategory(categoryChannels, manualChannelIds)
+        }
+        .associateBy { it.id }
+    return input.map { numberedById[it.id] ?: it }
+}
+
+private fun assignChannelNumbersWithinCategory(
+    input: List<M3uChannel>,
+    manualChannelIds: Set<String>
+): List<M3uChannel> {
     val result = input.toMutableList()
     val mappedNumbers = input.map { AstroChannelNumbers.numberFor(it.name) }
     val usedNumbers = mutableSetOf<Int>()
@@ -627,6 +644,15 @@ fun M3UStudioApp() {
         }
         isInitialDataLoading = false
     }
+    LaunchedEffect(isInitialDataLoading, channels, selectedCategoryFilter) {
+        if (!isInitialDataLoading && selectedCategoryFilter != "Semua") {
+            val categoryStillExists = channels.any { channel ->
+                (channel.category.ifBlank { "Uncategorized" })
+                    .equals(selectedCategoryFilter, ignoreCase = true)
+            }
+            if (!categoryStillExists) selectedCategoryFilter = "Semua"
+        }
+    }
     var isProcessingPlaylist by remember { mutableStateOf(false) }
     var playlistProcessingMessage by remember { mutableStateOf("") }
     var playlistProcessingTitle by remember { mutableStateOf("Sedang Memproses") }
@@ -651,7 +677,15 @@ fun M3UStudioApp() {
 
     var searchQuery by remember { mutableStateOf("") }
     var debouncedSearchQuery by remember { mutableStateOf("") }
-    var selectedCategoryFilter by remember { mutableStateOf("Semua") }
+    val navigationPrefs = remember {
+        context.getSharedPreferences("m3u_studio_navigation", android.content.Context.MODE_PRIVATE)
+    }
+    var selectedCategoryFilter by remember {
+        mutableStateOf(navigationPrefs.getString("last_selected_category", "Semua") ?: "Semua")
+    }
+    LaunchedEffect(selectedCategoryFilter) {
+        navigationPrefs.edit().putString("last_selected_category", selectedCategoryFilter).apply()
+    }
     var channelSearch by remember { mutableStateOf("") }
     var debouncedChannelSearch by remember { mutableStateOf("") }
     var showChannelSearch by remember { mutableStateOf(true) }
@@ -1491,7 +1525,7 @@ fun M3UStudioApp() {
 
             if (remoteDigits.isNotBlank()) {
                 val typedNumber = remoteDigits.toIntOrNull()
-                val remoteTarget = channels.firstOrNull {
+                val remoteTarget = playerChannels.firstOrNull {
                     it.channelNumber == typedNumber
                 }
                 Surface(
