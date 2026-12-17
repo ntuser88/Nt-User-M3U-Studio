@@ -1837,6 +1837,23 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     modifier = Modifier.fillMaxSize(),
                                     showStatusOverlay = true
                                 )
+                                Surface(
+                                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+                                ) {
+                                    IconButton(
+                                        onClick = { selectedTab = 2 },
+                                        modifier = Modifier.size(38.dp)
+                                    ) {
+                                        Text(
+                                            "⚙",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
                             }
                         }
                     } else {
