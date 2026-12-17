@@ -1373,24 +1373,24 @@ fun M3UStudioApp() {
                     showLandscapeCategoryMenu = true
                 }.focusable(),
                 shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f))
+                color = MaterialTheme.colorScheme.primary,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Text("☷", color = MaterialTheme.colorScheme.primary,
+                    Text("☷", color = MaterialTheme.colorScheme.onPrimary,
                         fontWeight = FontWeight.Bold)
                     Text(
                         selectedCategoryFilter,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        color = MaterialTheme.colorScheme.onPrimary,
                         style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text("▾", color = MaterialTheme.colorScheme.primary)
+                    Text("▾", color = MaterialTheme.colorScheme.onPrimary)
                 }
             }
             DropdownMenu(
