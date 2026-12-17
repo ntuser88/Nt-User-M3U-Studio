@@ -967,53 +967,36 @@ fun M3UStudioApp() {
         }
     }
 
-    val sortedChannels = remember(playlistFilteredChannels, sortMode) {
-        when (sortMode) {
-            "Z-A" -> playlistFilteredChannels.sortedByDescending {
-                it.name.lowercase()
-            }
-            "Kategori" -> playlistFilteredChannels.sortedWith(
-                compareBy<M3uChannel> {
-                    it.category.ifBlank { "Uncategorized" }.lowercase()
-                }.thenBy { it.name.lowercase() }
-            )
-            else -> playlistFilteredChannels.sortedBy {
-                it.name.lowercase()
-            }
-        }
+    // Semua paparan menggunakan susunan yang sama:
+    // kategori dahulu, kemudian nombor saluran menaik (1, 2, 3...).
+    val sortedChannels = remember(playlistFilteredChannels) {
+        playlistFilteredChannels.sortedWith(
+            compareBy<M3uChannel> {
+                it.category.ifBlank { "Uncategorized" }.lowercase()
+            }.thenBy { it.channelNumber }
+        )
     }
 
     val playerChannels = remember(
         channels,
         selectedCategoryFilter,
-        debouncedChannelSearch,
-        sortMode
+        debouncedChannelSearch
     ) {
-        val filtered = channels.filter { channel ->
+        channels.filter { channel ->
             val category = channel.category.ifBlank { "Uncategorized" }
             val matchesCategory = selectedCategoryFilter == "Semua" ||
                 category.equals(selectedCategoryFilter, ignoreCase = true)
             val matchesSearch = debouncedChannelSearch.isBlank() ||
-                channel.channelNumber.toString().contains(debouncedChannelSearch) ||
+                channel.channelNumber.toString().contains(debouncedSearchQuery = debouncedChannelSearch) ||
                 channel.name.contains(debouncedChannelSearch, ignoreCase = true) ||
                 category.contains(debouncedChannelSearch, ignoreCase = true) ||
                 channel.url.contains(debouncedChannelSearch, ignoreCase = true)
             matchesCategory && matchesSearch
-        }
-
-        when (sortMode) {
-            "Z-A" -> filtered.sortedByDescending {
-                it.name.lowercase()
-            }
-            "Kategori" -> filtered.sortedWith(
-                compareBy<M3uChannel> {
-                    it.category.ifBlank { "Uncategorized" }.lowercase()
-                }.thenBy { it.name.lowercase() }
-            )
-            else -> filtered.sortedBy {
-                it.name.lowercase()
-            }
-        }
+        }.sortedWith(
+            compareBy<M3uChannel> {
+                it.category.ifBlank { "Uncategorized" }.lowercase()
+            }.thenBy { it.channelNumber }
+        )
     }
 
     LaunchedEffect(remoteDigits, remoteInputVersion) {
