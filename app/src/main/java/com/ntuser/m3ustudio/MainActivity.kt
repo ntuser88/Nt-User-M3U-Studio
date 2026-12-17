@@ -336,6 +336,14 @@ fun M3UStudioApp() {
             themePrefs.getString("selected_theme", "Dark Ocean") ?: "Dark Ocean"
         )
     }
+    val featurePrefs = remember {
+        context.getSharedPreferences("m3u_studio_features", android.content.Context.MODE_PRIVATE)
+    }
+    var showLiveDeadButton by remember { mutableStateOf(featurePrefs.getBoolean("show_live_dead", true)) }
+    var showStreamType by remember { mutableStateOf(featurePrefs.getBoolean("show_stream_type", true)) }
+    var showCheckButton by remember { mutableStateOf(featurePrefs.getBoolean("show_check", true)) }
+    var showEditButton by remember { mutableStateOf(featurePrefs.getBoolean("show_edit", true)) }
+    var backgroundPlayerEnabled by remember { mutableStateOf(featurePrefs.getBoolean("background_player", true)) }
 
     val categoryPrefs = remember {
         context.getSharedPreferences("m3u_studio_category_order", android.content.Context.MODE_PRIVATE)
@@ -364,6 +372,15 @@ fun M3UStudioApp() {
 
     LaunchedEffect(selectedTheme) {
         themePrefs.edit().putString("selected_theme", selectedTheme).apply()
+    }
+    LaunchedEffect(showLiveDeadButton, showStreamType, showCheckButton, showEditButton, backgroundPlayerEnabled) {
+        featurePrefs.edit()
+            .putBoolean("show_live_dead", showLiveDeadButton)
+            .putBoolean("show_stream_type", showStreamType)
+            .putBoolean("show_check", showCheckButton)
+            .putBoolean("show_edit", showEditButton)
+            .putBoolean("background_player", backgroundPlayerEnabled)
+            .apply()
     }
 
     LaunchedEffect(isFullscreen) {
@@ -561,12 +578,14 @@ fun M3UStudioApp() {
         playingChannel = channel
         navigationChannelId = channel.id
         lastPlayedPrefs.edit().putString("last_channel_id", channel.id).apply()
-        try {
-            context.startForegroundService(
-                Intent(context, M3uPlaybackService::class.java)
-            )
-        } catch (_: Exception) {
-            Toast.makeText(context, "Perkhidmatan main latar tidak dapat dimulakan", Toast.LENGTH_SHORT).show()
+        if (backgroundPlayerEnabled) {
+            try {
+                context.startForegroundService(
+                    Intent(context, M3uPlaybackService::class.java)
+                )
+            } catch (_: Exception) {
+                Toast.makeText(context, "Perkhidmatan main latar tidak dapat dimulakan", Toast.LENGTH_SHORT).show()
+            }
         }
         M3uPlayer.play(context, channel)
         showPlayerControls = true
@@ -1739,6 +1758,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(1.dp)
                                                 ) {
+                                                    if (showLiveDeadButton) {
                                                                                                         TextButton(
                                                         onClick = {
                                                             updateStreamStatus(channel.id,
@@ -1755,32 +1775,39 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                             style = MaterialTheme.typography.labelSmall
                                                         )
                                                     }
-                                                    Text(
-                                                        channel.streamType,
-                                                        modifier = Modifier
-                                                            .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(5.dp))
-                                                            .padding(horizontal = 5.dp, vertical = 3.dp),
-                                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        maxLines = 1
-                                                    )
-                                                    IconButton(
-                                                        onClick = { checkSingleStream(channel) },
-                                                        enabled = checkingId == null && !isCheckingAll,
-                                                        modifier = Modifier.size(26.dp)
-                                                    ) {
+                                                    }
+                                                    if (showStreamType) {
                                                         Text(
-                                                            if (checkingId == channel.id) "…" else "✓",
-                                                            color = MaterialTheme.colorScheme.secondary,
-                                                            style = MaterialTheme.typography.labelMedium
+                                                            channel.streamType,
+                                                            modifier = Modifier
+                                                                .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(5.dp))
+                                                                .padding(horizontal = 5.dp, vertical = 3.dp),
+                                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            maxLines = 1
                                                         )
                                                     }
-                                                    IconButton(
-                                                        onClick = { editingChannel = channel },
-                                                        modifier = Modifier.size(26.dp)
-                                                    ) {
-                                                        Text("✎", color = MaterialTheme.colorScheme.primary,
-                                                            style = MaterialTheme.typography.labelMedium)
+                                                    if (showCheckButton) {
+                                                        IconButton(
+                                                            onClick = { checkSingleStream(channel) },
+                                                            enabled = checkingId == null && !isCheckingAll,
+                                                            modifier = Modifier.size(26.dp)
+                                                        ) {
+                                                            Text(
+                                                                if (checkingId == channel.id) "…" else "✓",
+                                                                color = MaterialTheme.colorScheme.secondary,
+                                                                style = MaterialTheme.typography.labelMedium
+                                                            )
+                                                        }
+                                                    }
+                                                    if (showEditButton) {
+                                                        IconButton(
+                                                            onClick = { editingChannel = channel },
+                                                            modifier = Modifier.size(26.dp)
+                                                        ) {
+                                                            Text("✎", color = MaterialTheme.colorScheme.primary,
+                                                                style = MaterialTheme.typography.labelMedium)
+                                                        }
                                                     }
                                                 }
                                             }
@@ -2002,25 +2029,29 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
-                                                                                                        TextButton(
-                                                        onClick = { updateStreamStatus(channel.id, if (status == "LIVE" || status == "ONLINE") "DEAD" else "LIVE") },
-                                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                                                    ) {
-                                                        Text(status?.let { if (it == "ONLINE") "LIVE" else it } ?: "—",
-                                                            color = if (status == "LIVE" || status == "ONLINE") Color(0xFF35C76F)
-                                                            else if (status == "DEAD" || status == "OFFLINE") MaterialTheme.colorScheme.error
-                                                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                            style = MaterialTheme.typography.labelSmall)
+                                                                                                        if (showLiveDeadButton) {
+                                                        TextButton(
+                                                            onClick = { updateStreamStatus(channel.id, if (status == "LIVE" || status == "ONLINE") "DEAD" else "LIVE") },
+                                                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                                                        ) {
+                                                            Text(status?.let { if (it == "ONLINE") "LIVE" else it } ?: "—",
+                                                                color = if (status == "LIVE" || status == "ONLINE") Color(0xFF35C76F)
+                                                                else if (status == "DEAD" || status == "OFFLINE") MaterialTheme.colorScheme.error
+                                                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                style = MaterialTheme.typography.labelSmall)
+                                                        }
                                                     }
-                                                    Text(
-                                                        channel.streamType,
-                                                        modifier = Modifier
-                                                            .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(5.dp))
-                                                            .padding(horizontal = 5.dp, vertical = 3.dp),
-                                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        maxLines = 1
-                                                    )
+                                                    if (showStreamType) {
+                                                        Text(
+                                                            channel.streamType,
+                                                            modifier = Modifier
+                                                                .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(5.dp))
+                                                                .padding(horizontal = 5.dp, vertical = 3.dp),
+                                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            maxLines = 1
+                                                        )
+                                                    }
                                                     if (isCurrent) {
                                                         Text(
                                                             "● MAIN",
@@ -2031,15 +2062,19 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                     }
                                                 }
                                             }
-                                            IconButton(
-                                                onClick = { checkSingleStream(channel) },
-                                                enabled = checkingId == null && !isCheckingAll,
-                                                modifier = Modifier.size(34.dp)
-                                            ) {
-                                                Text("✓", color = MaterialTheme.colorScheme.secondary)
+                                            if (showCheckButton) {
+                                                IconButton(
+                                                    onClick = { checkSingleStream(channel) },
+                                                    enabled = checkingId == null && !isCheckingAll,
+                                                    modifier = Modifier.size(34.dp)
+                                                ) {
+                                                    Text("✓", color = MaterialTheme.colorScheme.secondary)
+                                                }
                                             }
-                                            IconButton(onClick = { editingChannel = channel }, modifier = Modifier.size(34.dp)) {
-                                                Text("✎", color = MaterialTheme.colorScheme.primary)
+                                            if (showEditButton) {
+                                                IconButton(onClick = { editingChannel = channel }, modifier = Modifier.size(34.dp)) {
+                                                    Text("✎", color = MaterialTheme.colorScheme.primary)
+                                                }
                                             }
 
                                         }
@@ -2399,6 +2434,10 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                 checking = checkingId == channel.id,
                                                 status = streamStatus[channel.id],
                                                 onToggleStatus = { updateStreamStatus(channel.id, if (streamStatus[channel.id] == "LIVE" || streamStatus[channel.id] == "ONLINE") "DEAD" else "LIVE") },
+                                                showLiveDeadButton = showLiveDeadButton,
+                                                showStreamType = showStreamType,
+                                                showCheckButton = showCheckButton,
+                                                showEditButton = showEditButton,
                                                 onSelectionChange = { checked ->
                                                     selectedIds =
                                                         if (checked) selectedIds + channel.id
@@ -2715,6 +2754,10 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         checking = checkingId == channel.id,
                                         status = streamStatus[channel.id],
                                         onToggleStatus = { updateStreamStatus(channel.id, if (streamStatus[channel.id] == "LIVE" || streamStatus[channel.id] == "ONLINE") "DEAD" else "LIVE") },
+                                                showLiveDeadButton = showLiveDeadButton,
+                                                showStreamType = showStreamType,
+                                                showCheckButton = showCheckButton,
+                                                showEditButton = showEditButton,
                                         onSelectionChange = { checked ->
                                             selectedIds =
                                                 if (checked) selectedIds + channel.id
@@ -2820,14 +2863,17 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 Column(
                                     modifier = Modifier.weight(1f).fillMaxHeight()
                                 ) {
-                                    Text(
-                                        "Tema Tambahan",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
+                                    Text("Kawalan Paparan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    FeatureToggleRow("Butang LIVE/DEAD", "Papar kawalan status saluran", showLiveDeadButton) { showLiveDeadButton = it }
+                                    FeatureToggleRow("Jenis saluran", "Papar HLS, DASH, MP4 dan lain-lain", showStreamType) { showStreamType = it }
+                                    FeatureToggleRow("Butang Semak", "Papar fungsi semak saluran", showCheckButton) { showCheckButton = it }
+                                    FeatureToggleRow("Butang Edit", "Papar fungsi edit saluran", showEditButton) { showEditButton = it }
+                                    FeatureToggleRow("Background Player", "Teruskan audio apabila aplikasi diminimumkan", backgroundPlayerEnabled) { backgroundPlayerEnabled = it }
                                     Spacer(modifier = Modifier.height(5.dp))
+                                    Text("Tema Tambahan", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                     LazyColumn(
-                                        modifier = Modifier.weight(1f),                                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
                                         items(studioThemes.drop(6)) { theme ->
                                             ThemeOption(
@@ -2865,6 +2911,16 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                            item {
+                                Text("Kawalan Paparan", style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold)
+                            }
+                            item { FeatureToggleRow("Butang LIVE/DEAD", "Papar kawalan status saluran", showLiveDeadButton) { showLiveDeadButton = it } }
+                            item { FeatureToggleRow("Jenis saluran", "Papar HLS, DASH, MP4 dan lain-lain", showStreamType) { showStreamType = it } }
+                            item { FeatureToggleRow("Butang Semak", "Papar fungsi semak saluran", showCheckButton) { showCheckButton = it } }
+                            item { FeatureToggleRow("Butang Edit", "Papar fungsi edit saluran", showEditButton) { showEditButton = it } }
+                            item { FeatureToggleRow("Background Player", "Teruskan audio apabila aplikasi diminimumkan", backgroundPlayerEnabled) { backgroundPlayerEnabled = it } }
+                            item { Text("Pilihan Tema", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
                             items(studioThemes) { theme ->
                                 ThemeOption(
                                     theme = theme,
@@ -3609,6 +3665,10 @@ private fun PlaylistChannelRow(
     checking: Boolean,
     status: String?,
     onToggleStatus: () -> Unit,
+    showLiveDeadButton: Boolean,
+    showStreamType: Boolean,
+    showCheckButton: Boolean,
+    showEditButton: Boolean,
     onSelectionChange: (Boolean) -> Unit,
     onPlay: () -> Unit,
     onCheck: () -> Unit,
@@ -3647,46 +3707,81 @@ private fun PlaylistChannelRow(
                 modifier = Modifier.weight(1f).clickable(onClick = onPlay)
                     .focusable().padding(horizontal = 4.dp, vertical = 10.dp)
             )
-                        TextButton(
-                onClick = onToggleStatus,
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-            ) {
+                        if (showLiveDeadButton) {
+                TextButton(
+                    onClick = onToggleStatus,
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                ) {
+                    Text(
+                        status?.let { if (it == "ONLINE") "LIVE" else it } ?: "—",
+                        color = if (status == "LIVE" || status == "ONLINE") Color(0xFF35C76F)
+                        else if (status == "DEAD" || status == "OFFLINE") MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+            }
+            if (showStreamType) {
                 Text(
-                    status?.let { if (it == "ONLINE") "LIVE" else it } ?: "—",
-                    color = if (status == "LIVE" || status == "ONLINE") Color(0xFF35C76F)
-                    else if (status == "DEAD" || status == "OFFLINE") MaterialTheme.colorScheme.error
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelSmall
+                    channel.streamType,
+                    modifier = Modifier
+                        .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(5.dp))
+                        .padding(horizontal = 5.dp, vertical = 3.dp),
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1
                 )
             }
-                                                    Text(
-                                                        channel.streamType,
-                                                        modifier = Modifier
-                                                            .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(5.dp))
-                                                            .padding(horizontal = 5.dp, vertical = 3.dp),
-                                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        maxLines = 1
-                                                    )
             IconButton(onClick = onPlay, modifier = Modifier.size(44.dp)) {
                 Text("▶", color = MaterialTheme.colorScheme.primary)
             }
-            IconButton(
-                onClick = onCheck,
-                enabled = !checking,
-                modifier = Modifier.size(44.dp)
-            ) {
-                Text(
-                    if (checking) "…" else "✓",
-                    color = MaterialTheme.colorScheme.secondary
-                )
+            if (showCheckButton) {
+                IconButton(
+                    onClick = onCheck,
+                    enabled = !checking,
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Text(
+                        if (checking) "…" else "✓",
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
             }
-            IconButton(onClick = onEdit, modifier = Modifier.size(44.dp)) {
-                Text("✎", color = MaterialTheme.colorScheme.primary)
+            if (showEditButton) {
+                IconButton(onClick = onEdit, modifier = Modifier.size(44.dp)) {
+                    Text("✎", color = MaterialTheme.colorScheme.primary)
+                }
             }
 
         }
     }
+    }
+}
+
+@Composable
+private fun FeatureToggleRow(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(9.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Text(description, style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked = checked, onCheckedChange = onCheckedChange)
+        }
     }
 }
 
@@ -3711,25 +3806,25 @@ private fun ThemeOption(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusable()
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Surface(
-                shape = RoundedCornerShape(9.dp),
+                shape = RoundedCornerShape(7.dp),
                 color = themePreviewColor(theme),
-                modifier = Modifier.size(40.dp)
+                modifier = Modifier.size(28.dp)
             ) {}
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     theme,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
                 )
                 Text(
-                    if (selected) "Tema sedang digunakan"
-                    else "Tekan untuk gunakan tema ini",
-                    style = MaterialTheme.typography.bodySmall,
+                    if (selected) "Digunakan" else "Pilih tema",
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
