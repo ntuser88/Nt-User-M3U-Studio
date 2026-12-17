@@ -1037,23 +1037,32 @@ fun M3UStudioApp() {
         scope.launch {
             isCheckingAll = true
             try {
-                for (channel in channels) {
-                    checkingId = channel.id
-                    val result = try {
-                        M3uStreamChecker.check(channel)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        null
+                // Semak lima saluran serentak supaya proses lebih pantas.
+                for (batch in channels.chunked(5)) {
+                    val results = kotlinx.coroutines.coroutineScope {
+                        batch.map { channel ->
+                            kotlinx.coroutines.async {
+                                val result = try {
+                                    M3uStreamChecker.check(channel)
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    null
+                                }
+                                channel.id to result
+                            }
+                        }.awaitAll()
                     }
-                    updateStreamStatus(
-                        channel.id,
-                        when (result) {
-                            true -> "LIVE"
-                            false -> "DEAD"
-                            null -> null
-                        }
-                    )
+                    results.forEach { (channelId, result) ->
+                        updateStreamStatus(
+                            channelId,
+                            when (result) {
+                                true -> "LIVE"
+                                false -> "DEAD"
+                                null -> null
+                            }
+                        )
+                    }
                 }
                 val finalLive = streamStatus.values.count { it == "LIVE" || it == "ONLINE" }
                 val finalDead = streamStatus.values.count { it == "DEAD" || it == "OFFLINE" }
