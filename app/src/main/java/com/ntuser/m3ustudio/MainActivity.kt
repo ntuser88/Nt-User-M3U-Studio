@@ -4998,70 +4998,105 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                     } else {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize().padding(padding)
-                                .padding(16.dp),
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             item {
-                                Text(
-                                    "Pilih Tema Warna",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        "Pilih Tema & Tetapan",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        "Ubahsuai paparan dan pilihan aplikasi anda",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
+
                             item {
-                                Text(
-                                    "Tukar warna paparan aplikasi mengikut pilihan anda.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(
+                                        "Mod Paparan Landskap",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        "Pilih susun atur apabila telefon dalam keadaan landskap.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
-                            item {
-                                Text("Mod Paparan Landskap", style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold)
-                                Text("Pilih susun atur apabila telefon dalam keadaan landskap.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            items(landscapeModeOptions) { mode ->
-                                LandscapeModeOption(
-                                    title = mode,
-                                    selected = selectedLandscapeMode == mode,
-                                    onClick = {
+                            items(landscapeModeOptions.chunked(2)) { modes ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    modes.forEach { mode ->
+                                        SettingsModeCard(
+                                            title = mode,
+                                            selected = selectedLandscapeMode == mode,
+                                            modifier = Modifier.weight(1f),
+                                            onClick = {
                                                 selectedLandscapeMode = mode
                                                 selectedTab = 0
                                                 showLandscapeMenu = true
                                             }
+                                        )
+                                    }
+                                    if (modes.size == 1) Spacer(Modifier.weight(1f))
+                                }
+                            }
+
+                            item {
+                                Text(
+                                    "Kawalan Paparan",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                             item {
-                                Text("Kawalan Paparan", style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold)
+                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    FeatureToggleRow("Butang LIVE/DEAD", "Papar kawalan status saluran", showLiveDeadButton) { showLiveDeadButton = it }
+                                    FeatureToggleRow("Jenis Saluran", "Papar HLS, DASH, MP4 dan lain-lain", showStreamType) { showStreamType = it }
+                                    FeatureToggleRow("Butang Semak", "Papar fungsi semak saluran", showCheckButton) { showCheckButton = it }
+                                    FeatureToggleRow("Butang Edit", "Papar fungsi edit saluran", showEditButton) { showEditButton = it }
+                                    FeatureToggleRow("Background Player", "Teruskan audio apabila aplikasi diminimumkan", backgroundPlayerEnabled) { backgroundPlayerEnabled = it }
+                                }
                             }
-                            item { FeatureToggleRow("Butang LIVE/DEAD", "Papar kawalan status saluran", showLiveDeadButton) { showLiveDeadButton = it } }
-                            item { FeatureToggleRow("Jenis saluran", "Papar HLS, DASH, MP4 dan lain-lain", showStreamType) { showStreamType = it } }
-                            item { FeatureToggleRow("Butang Semak", "Papar fungsi semak saluran", showCheckButton) { showCheckButton = it } }
-                            item { FeatureToggleRow("Butang Edit", "Papar fungsi edit saluran", showEditButton) { showEditButton = it } }
-                            item { FeatureToggleRow("Background Player", "Teruskan audio apabila aplikasi diminimumkan", backgroundPlayerEnabled) { backgroundPlayerEnabled = it } }
-                            item { Text("Pilihan Tema", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
-                            items(studioThemes) { theme ->
-                                ThemeOption(
-                                    theme = theme,
-                                    selected = selectedTheme == theme,
-                                    onClick = { selectedTheme = theme }
-                                )
+
+                            item {
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(
+                                        "Pilihan Tema Warna",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        "Tukar warna paparan aplikasi mengikut pilihan anda.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
-                            item { HorizontalDivider() }
+                            items(studioThemes.chunked(2)) { themes ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    themes.forEach { theme ->
+                                        Box(Modifier.weight(1f)) {
+                                            ThemeOption(
+                                                theme = theme,
+                                                selected = selectedTheme == theme,
+                                                onClick = { selectedTheme = theme }
+                                            )
+                                        }
+                                    }
+                                    if (themes.size == 1) Spacer(Modifier.weight(1f))
+                                }
+                            }
                             item {
                                 AppInfoCard(
                                     channelCount = channels.size,
                                     playlistCount = importedPlaylists.size
-                                )
-                            }
-                            item {
-                                Text(
-                                    "Ciri tambahan seperti Cloud Backup dan EPG akan dibangunkan dalam kemas kini seterusnya.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -5940,6 +5975,75 @@ private fun LandscapeNavRail(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SettingsModeCard(
+    title: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val preview = when (title) {
+        "Multi-View" -> "▦   ▣   ▦"
+        "Rich Center" -> "▣   ▰   ▣"
+        "Compact Carousel" -> "▣   ▣   ▣"
+        "Social & Chat Focus" -> "☷   ▣   ☷"
+        else -> "▥   ◷   ▤"
+    }
+    Surface(
+        modifier = modifier.height(94.dp).clickable(onClick = onClick).focusable(),
+        shape = RoundedCornerShape(11.dp),
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer
+            else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            if (selected) 1.8.dp else 1.dp,
+            if (selected) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.outline
+        )
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 7.dp, vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(
+                    selected = selected,
+                    onClick = onClick,
+                    modifier = Modifier.size(25.dp)
+                )
+                Spacer(Modifier.weight(1f))
+                if (selected) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primary,
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Text(
+                            "AKTIF",
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+            Text(
+                preview,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                title,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
