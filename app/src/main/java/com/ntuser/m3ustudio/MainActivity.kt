@@ -1362,6 +1362,57 @@ fun M3UStudioApp() {
     }
 
     // =====================================================
+    // PEMILIH KATEGORI DALAM PANEL SALURAN LANDSKAP
+    // =====================================================
+
+    @Composable
+    fun LandscapeCategorySelector() {
+        Box {
+            Surface(
+                modifier = Modifier.clickable {
+                    showLandscapeCategoryMenu = true
+                }.focusable(),
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text("☷", color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold)
+                    Text(
+                        selectedCategoryFilter,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text("▾", color = MaterialTheme.colorScheme.primary)
+                }
+            }
+            DropdownMenu(
+                expanded = showLandscapeCategoryMenu,
+                onDismissRequest = { showLandscapeCategoryMenu = false }
+            ) {
+                allCategoryNames.forEach { category ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(if (selectedCategoryFilter == category) "✓  $category" else category)
+                        },
+                        onClick = {
+                            selectedCategoryFilter = category
+                            showLandscapeCategoryMenu = false
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    // =====================================================
     // KOMPONEN VIDEO PLAYER
     // =====================================================
 
@@ -1407,57 +1458,6 @@ fun M3UStudioApp() {
                 modifier = Modifier.fillMaxSize().background(Color.Black)
             )
 
-            if (isLandscape && !fullscreen) {
-                Box(
-                    modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)
-                ) {
-                    Surface(
-                        modifier = Modifier.clickable {
-                            showLandscapeCategoryMenu = true
-                        },
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            Text(
-                                "☷",
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                selectedCategoryFilter,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                style = MaterialTheme.typography.labelMedium,
-                                maxLines = 1
-                            )
-                            Text("▾", color = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                    DropdownMenu(
-                        expanded = showLandscapeCategoryMenu,
-                        onDismissRequest = { showLandscapeCategoryMenu = false }
-                    ) {
-                        allCategoryNames.forEach { category ->
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        if (selectedCategoryFilter == category) "✓  $category" else category
-                                    )
-                                },
-                                onClick = {
-                                    selectedCategoryFilter = category
-                                    showLandscapeCategoryMenu = false
-                                }
-                            )
-                        }
-                    }
-                }
-            }
 
             if (showPlayingChannelInfo && isLandscape && selectedLandscapeMode != "Rich Center") {
                 playingChannel?.let { channel ->
@@ -1998,6 +1998,7 @@ fun M3UStudioApp() {
                                                 fontWeight = FontWeight.Bold
                                             )
                                             Spacer(Modifier.weight(1f))
+                                            LandscapeCategorySelector()
                                             Text(
                                                 "${playerChannels.size} saluran",
                                                 color = Color.White.copy(alpha = 0.65f),
@@ -2199,6 +2200,7 @@ fun M3UStudioApp() {
                                                     style = MaterialTheme.typography.labelSmall
                                                 )
                                             }
+                                            LandscapeCategorySelector()
                                             Surface(
                                                 shape = RoundedCornerShape(50),
                                                 color = Color(0xFF174536)
@@ -2487,12 +2489,19 @@ fun M3UStudioApp() {
                                                 Text("${playerChannels.size}", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
                                             }
                                         }
-                                        Text(
-                                            "CHANNEL DIRECTORY",
-                                            color = Color(0xFFFFD166),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold
-                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                "CHANNEL DIRECTORY",
+                                                modifier = Modifier.weight(1f),
+                                                color = Color(0xFFFFD166),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            LandscapeCategorySelector()
+                                        }
                                         HorizontalDivider(color = Color(0xFF1D7890))
                                         LazyColumn(
                                             state = playerListState,
@@ -2601,6 +2610,7 @@ fun M3UStudioApp() {
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     style = MaterialTheme.typography.labelSmall)
                                             }
+                                            LandscapeCategorySelector()
                                             IconButton(onClick = { selectedTab = 2 }) {
                                                 Text("⚙", color = MaterialTheme.colorScheme.primary,
                                                     style = MaterialTheme.typography.titleLarge)
@@ -2690,13 +2700,21 @@ fun M3UStudioApp() {
                                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                                 ) {
                                     Column(Modifier.fillMaxSize().padding(7.dp)) {
-                                        Text("SALURAN",
-                                            color = MaterialTheme.colorScheme.primary,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold)
-                                        Text("${playerChannels.size} tersedia",
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            style = MaterialTheme.typography.labelSmall)
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text("SALURAN",
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold)
+                                                Text("${playerChannels.size} tersedia",
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    style = MaterialTheme.typography.labelSmall)
+                                            }
+                                            LandscapeCategorySelector()
+                                        }
                                         Spacer(Modifier.height(6.dp))
                                         LazyColumn(
                                             state = playerListState,
