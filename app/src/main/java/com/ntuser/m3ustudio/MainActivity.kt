@@ -4566,12 +4566,36 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                             }
                         }
                     } else {
-                        // PORTRAIT: SUSUN ATUR ASAL
+                        // PORTRAIT: REKA BENTUK PLAYLIST DIKEMASKINI
                         Column(
                             modifier = Modifier.fillMaxSize().padding(padding)
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "Pengurusan Playlist",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        "${channels.size} saluran • ${importedPlaylists.size} playlist",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                TextButton(onClick = {
+                                    selectionMode = !selectionMode
+                                    selectedIds = emptySet()
+                                }) {
+                                    Text(if (selectionMode) "Batal" else "Pilih")
+                                }
+                            }
+
                             Row(
                                 modifier = Modifier.fillMaxWidth()
                                     .horizontalScroll(rememberScrollState()),
@@ -4612,12 +4636,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             "Menyemak $checkedCount/${channels.size}"
                                         else "Semak Semua"
                                     )
-                                }
-                                OutlinedButton(onClick = {
-                                    selectionMode = !selectionMode
-                                    selectedIds = emptySet()
-                                }) {
-                                    Text(if (selectionMode) "Batal" else "Select")
                                 }
                             }
 
@@ -4665,13 +4683,24 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 }
                             }
 
-                            Text(
-                                "LIVE: $liveCount | DEAD: $deadCount",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            TextButton(onClick = { showDeadList = !showDeadList }) {
-                                Text(if (showDeadList) "Tutup Senarai DEAD" else "Senarai DEAD ($deadCount)")
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                        Text("LIVE  $liveCount", color = Color(0xFF27AE60), fontWeight = FontWeight.Bold)
+                                        Text("DEAD  $deadCount", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                                    }
+                                    TextButton(onClick = { showDeadList = !showDeadList }) {
+                                        Text(if (showDeadList) "Tutup DEAD" else "Lihat DEAD")
+                                    }
+                                }
                             }
                             if (showDeadList) {
                                 DeadChannelsPanel(
@@ -4681,39 +4710,52 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     onDeleteAll = { deleteChannelsKeepingNavigation(deadChannels.map { it.id }.toSet()) }
                                 )
                             }
-                            Text(
-                                "Playlist (${importedPlaylists.size})",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-
                             Row(
-                                modifier = Modifier.fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                FilterChip(
-                                    selected = selectedPlaylistId == null,
-                                    onClick = {
-                                        selectedPlaylistId = null
-                                        selectedCategoryFilter = "Semua"
-                                    },
-                                    label = { Text("Semua Playlist") }
+                                Text(
+                                    "Playlist:",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
                                 )
-                                importedPlaylists.forEach { playlist ->
-                                    FilterChip(
-                                        selected = selectedPlaylistId == playlist.id,
-                                        onClick = {
-                                            selectedPlaylistId = playlist.id
-                                            selectedCategoryFilter = "Semua"
-                                        },
-                                        label = {
-                                            Text(
-                                                "${playlist.name} (${playlist.channelCount})",
-                                                maxLines = 1
+                                Spacer(Modifier.width(8.dp))
+                                var playlistMenuExpanded by remember { mutableStateOf(false) }
+                                Box {
+                                    OutlinedButton(
+                                        onClick = { playlistMenuExpanded = true },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                                    ) {
+                                        Text(
+                                            selectedPlaylist?.name ?: "Semua Playlist",
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text("  ▾")
+                                    }
+                                    DropdownMenu(
+                                        expanded = playlistMenuExpanded,
+                                        onDismissRequest = { playlistMenuExpanded = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("Semua Playlist (${channels.size})") },
+                                            onClick = {
+                                                selectedPlaylistId = null
+                                                selectedCategoryFilter = "Semua"
+                                                playlistMenuExpanded = false
+                                            }
+                                        )
+                                        importedPlaylists.forEach { playlist ->
+                                            DropdownMenuItem(
+                                                text = { Text("${playlist.name} (${playlist.channelCount})") },
+                                                onClick = {
+                                                    selectedPlaylistId = playlist.id
+                                                    selectedCategoryFilter = "Semua"
+                                                    playlistMenuExpanded = false
+                                                }
                                             )
                                         }
-                                    )
+                                    }
                                 }
                             }
 
@@ -4751,7 +4793,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 }
                             }
 
-                            if (playlistCategoryNames.size > 1) {
+                            if (playlistCategoryNames.isNotEmpty()) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically
