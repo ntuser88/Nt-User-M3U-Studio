@@ -1407,6 +1407,43 @@ fun M3UStudioApp() {
                 }
             }
 
+            if (remoteDigits.isNotBlank()) {
+                val typedNumber = remoteDigits.toIntOrNull()
+                val remoteTarget = channels.firstOrNull {
+                    it.channelNumber == typedNumber
+                }
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = if (showPlayingChannelInfo) 42.dp else 10.dp)
+                        .widthIn(max = 340.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xE6192433),
+                    border = BorderStroke(1.dp, Color(0xFF80CBC4)),
+                    shadowElevation = 6.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "CH $remoteDigits",
+                            color = Color(0xFF80CBC4),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = remoteTarget?.name ?: "Saluran tidak ditemui",
+                            color = Color.White,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
             if (showPlayerControls) {
                 Row(
                     modifier = Modifier.align(Alignment.TopEnd).padding(3.dp),
