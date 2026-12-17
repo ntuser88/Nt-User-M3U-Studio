@@ -1265,8 +1265,13 @@ fun M3UStudioApp() {
                 playingChannel?.let { channel ->
                     Surface(
                         modifier = Modifier
-                            .align(Alignment.TopCenter)
+                            .align(
+                                if (isLandscape && selectedLandscapeMode == "Minimal Floating")
+                                    Alignment.BottomEnd else Alignment.TopCenter
+                            )
                             .padding(
+                                end = if (isLandscape && selectedLandscapeMode == "Minimal Floating") 14.dp else 0.dp,
+                                bottom = if (isLandscape && selectedLandscapeMode == "Minimal Floating") 10.dp else 0.dp,
                                 top = if (isLandscape && selectedLandscapeMode == "Channel Focus") 52.dp else 8.dp
                             )
                             .widthIn(max = 280.dp),
