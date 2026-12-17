@@ -117,14 +117,8 @@ private fun assignChannelNumbers(
 ): List<M3uChannel> {
     val result = input.toMutableList()
     val mappedNumbers = input.map { AstroChannelNumbers.numberFor(it.name) }
-
-    // Nombor manual dan saluran kategori lain yang tidak berada dalam senarai Astro
-    // menjadi nombor tetap; pemetaan Astro tidak boleh mengambil nombor tersebut.
-    val usedNumbers = input.mapIndexedNotNull { index, channel ->
-        val fixed = channel.id in manualChannelIds ||
-            (mappedNumbers[index] == null && !isLocalNumberingChannel(channel))
-        channel.channelNumber.takeIf { fixed && it > 0 }
-    }.toMutableSet()
+    val usedNumbers = mutableSetOf<Int>()
+    val assigned = BooleanArray(input.size)
 
     var nextNumber = 1
     fun allocate(preferred: Int?): Int {
@@ -132,31 +126,50 @@ private fun assignChannelNumbers(
             return preferred
         }
         while (nextNumber in usedNumbers) nextNumber++
-        return nextNumber.also { usedNumbers.add(it); nextNumber++ }
+        return nextNumber.also {
+            usedNumbers.add(it)
+            nextNumber++
+        }
     }
 
-    // Proses pemetaan rasmi Astro/Malaysia dahulu supaya nombor dalam senarai
-    // kekal tepat walaupun susunan playlist berbeza.
-    input.forEachIndexed { index, channel ->
-        if (channel.id in manualChannelIds) return@forEachIndexed
-        val mapped = mappedNumbers[index] ?: return@forEachIndexed
-        val assigned = allocate(mapped)
-        result[index] = if (channel.channelNumber == assigned) channel
-        else channel.copy(channelNumber = assigned)
+    fun assign(index: Int, preferred: Int?) {
+        val channel = input[index]
+        val number = allocate(preferred)
+        result[index] = if (channel.channelNumber == number) channel
+            else channel.copy(channelNumber = number)
+        assigned[index] = true
     }
 
-    // Saluran Local yang tiada dalam senarai rasmi menggunakan nombor pada nama
-    // atau nombor sedia ada. Saluran kategori lain tidak diubah.
-    input.forEachIndexed { index, channel ->
-        if (channel.id in manualChannelIds || mappedNumbers[index] != null ||
-            !isLocalNumberingChannel(channel)
-        ) return@forEachIndexed
+    // Utamakan nombor yang ditetapkan secara manual.
+    input.indices.filter { input[it].id in manualChannelIds }.forEach { index ->
+        assign(index, input[index].channelNumber.takeIf { it > 0 })
+    }
 
-        val preferred = extractChannelNumberFromName(channel.name)
-            ?: channel.channelNumber.takeIf { it > 0 }
-        val assigned = allocate(preferred)
-        result[index] = if (channel.channelNumber == assigned) channel
-        else channel.copy(channelNumber = assigned)
+    // Kekalkan nombor sedia ada bagi saluran bukan kategori Local.
+    input.indices.filter {
+        !assigned[it] && mappedNumbers[it] == null &&
+            !isLocalNumberingChannel(input[it])
+    }.forEach { index ->
+        assign(index, input[index].channelNumber.takeIf { it > 0 })
+    }
+
+    // Pemetaan rasmi Astro/Malaysia diberi keutamaan seterusnya.
+    input.indices.filter { !assigned[it] && mappedNumbers[it] != null }.forEach { index ->
+        assign(index, mappedNumbers[index])
+    }
+
+    // Saluran Local lain menggunakan nombor pada nama atau nombor asal.
+    input.indices.filter {
+        !assigned[it] && isLocalNumberingChannel(input[it])
+    }.forEach { index ->
+        val preferred = extractChannelNumberFromName(input[index].name)
+            ?: input[index].channelNumber.takeIf { it > 0 }
+        assign(index, preferred)
+    }
+
+    // Pastikan semua saluran mempunyai nombor positif dan unik.
+    input.indices.filter { !assigned[it] }.forEach { index ->
+        assign(index, null)
     }
 
     return result
@@ -742,13 +755,13 @@ fun M3UStudioApp() {
         if (remoteDigits.isNotBlank()) {
             delay(1200)
             val number = remoteDigits.toIntOrNull()
-            val target = channels.firstOrNull { it.channelNumber == number }
+            val target = playerChannels.firstOrNull { it.channelNumber == number }
             if (target != null) playChannel(target)
             remoteDigits = ""
         }
     }
 
-    DisposableEffect(activity, selectedTab) {
+    DisposableEffect(activity, selectedTab, playerChannels) {
         val host = activity as? MainActivity
         if (host != null) {
             host.remoteKeyHandler = { event ->
@@ -768,14 +781,14 @@ fun M3UStudioApp() {
                             true
                         }
                         event.keyCode == KeyEvent.KEYCODE_CHANNEL_UP -> {
-                            val ordered = channels.sortedBy { it.channelNumber }
+                            val ordered = playerChannels.sortedBy { it.channelNumber }
                             val index = ordered.indexOfFirst { it.id == playingChannel?.id }
                             val target = if (index < 0) ordered.firstOrNull() else ordered.getOrNull(index + 1)
                             if (target != null) playChannel(target)
                             true
                         }
                         event.keyCode == KeyEvent.KEYCODE_CHANNEL_DOWN -> {
-                            val ordered = channels.sortedBy { it.channelNumber }
+                            val ordered = playerChannels.sortedBy { it.channelNumber }
                             val index = ordered.indexOfFirst { it.id == playingChannel?.id }
                             val target = if (index < 0) ordered.lastOrNull() else ordered.getOrNull(index - 1)
                             if (target != null) playChannel(target)
@@ -787,305 +800,6 @@ fun M3UStudioApp() {
             }
         }
         onDispose { if (host != null) host.remoteKeyHandler = null }
-    }
-
-    LaunchedEffect(playerControlsActivity) {
-        showPlayerControls = true
-        delay(15_000)
-        showPlayerControls = false
-    }
-
-    LaunchedEffect(playerControlsActivity, playingChannel?.id) {
-        showPlayingChannelInfo = playingChannel != null
-        if (playingChannel != null) {
-            delay(15_000)
-            showPlayingChannelInfo = false
-        }
-    }
-
-    fun getPlaylistFileName(uri: Uri): String {
-        var fileName = ""
-        context.contentResolver.query(
-            uri,
-            arrayOf(OpenableColumns.DISPLAY_NAME),
-            null, null, null
-        )?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (index >= 0) fileName = cursor.getString(index).orEmpty()
-            }
-        }
-        return fileName.ifBlank { "Playlist M3U" }
-    }
-
-    suspend fun processPlaylistContentInternal(
-        fileName: String, content: String, mergeMode: Boolean,
-        existingChannels: List<M3uChannel>, oldCount: Int
-    ) {
-        playlistProcessingMessage = "Menganalisis saluran dalam playlist..."
-        val imported = withContext(Dispatchers.Default) { M3uParser.parse(content) }
-        if (imported.isEmpty()) {
-            Toast.makeText(context, "Tiada saluran sah ditemui dalam sumber import", Toast.LENGTH_LONG).show()
-            return
-        }
-        playlistProcessingMessage = "Menyusun dan menggabungkan saluran..."
-        val merged = withContext(Dispatchers.Default) {
-            M3uMerger.mergeAndOrganize(listOf(existingChannels, imported))
-        }
-        playlistProcessingMessage = "Menyimpan playlist..."
-        val playlists = withContext(Dispatchers.IO) {
-            M3uStorage.registerImportedPlaylist(context, fileName, imported, merged)
-            M3uStorage.save(context, merged)
-            M3uStorage.loadPlaylists(context)
-        }
-        updateChannelsState(merged)
-        importedPlaylists = playlists
-        selectedPlaylistId = playlists.lastOrNull()?.id
-        selectedCategoryFilter = "Semua"
-        searchQuery = ""
-        selectionMode = false
-        val message = if (mergeMode) "${merged.size - oldCount} saluran baharu berjaya digabungkan"
-            else "${imported.size} saluran berjaya diimport"
-        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-    }
-
-    fun processPlaylistFiles(uris: List<Uri>, mergeMode: Boolean) {
-        if (isProcessingPlaylist || uris.isEmpty()) return
-        scope.launch {
-            isProcessingPlaylist = true
-            isMergingPlaylist = mergeMode
-            playlistProcessingTitle = if (mergeMode) "Sedang Merge Playlist" else "Sedang Import Playlist"
-            playlistProcessingMessage = "Membaca fail playlist..."
-            try {
-                val existingChannels = channels.toList()
-                val oldCount = existingChannels.size
-                val fileDetails = withContext(Dispatchers.IO) {
-                    val items = uris.map { uri ->
-                        getPlaylistFileName(uri) to M3uFileManager.readFromUri(context, uri)
-                    }
-                    val label = if (items.size == 1) items.first().first else "Google Drive Folder (${items.size} fail)"
-                    label to items.joinToString("\n") { it.second }
-                }
-                processPlaylistContentInternal(fileDetails.first, fileDetails.second, mergeMode, existingChannels, oldCount)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Toast.makeText(context, "Gagal membaca playlist: ${e.message}", Toast.LENGTH_LONG).show()
-            } finally {
-                isProcessingPlaylist = false
-                playlistProcessingMessage = ""
-                playlistProcessingTitle = "Sedang Memproses"
-                isMergingPlaylist = false
-            }
-        }
-    }
-
-    fun processPlaylistFile(uri: Uri, mergeMode: Boolean) {
-        processPlaylistFiles(listOf(uri), mergeMode)
-    }
-
-    fun processPlaylistUrl(rawUrl: String, mergeMode: Boolean) {
-        val cleanUrl = rawUrl.trim()
-        if (!(cleanUrl.startsWith("https://", true) || cleanUrl.startsWith("http://", true))) {
-            Toast.makeText(context, "Sila masukkan URL http:// atau https:// yang sah", Toast.LENGTH_LONG).show()
-            return
-        }
-        if (isProcessingPlaylist) return
-        scope.launch {
-            isProcessingPlaylist = true
-            isMergingPlaylist = mergeMode
-            playlistProcessingTitle = if (mergeMode) "Sedang Merge Playlist" else "Sedang Import Playlist"
-            playlistProcessingMessage = "Memuat turun playlist daripada URL..."
-            try {
-                val downloaded = withContext(Dispatchers.IO) {
-                    val connection = (URL(cleanUrl).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 15000
-                        readTimeout = 30000
-                        requestMethod = "GET"
-                        setRequestProperty("User-Agent", "NT-User-M3U-Studio/1.0")
-                        instanceFollowRedirects = true
-                    }
-                    try {
-                        val code = connection.responseCode
-                        if (code !in 200..299) error("HTTP $code")
-                        connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                    } finally { connection.disconnect() }
-                }
-                val existing = channels.toList()
-                processPlaylistContentInternal("Playlist URL", downloaded, mergeMode, existing, existing.size)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Toast.makeText(context, "Gagal memuat turun URL: ${e.message}", Toast.LENGTH_LONG).show()
-            } finally {
-                isProcessingPlaylist = false
-                playlistProcessingMessage = ""
-                playlistProcessingTitle = "Sedang Memproses"
-                isMergingPlaylist = false
-            }
-        }
-    }
-
-    fun findM3uFiles(folder: DocumentFile): List<Uri> {
-        val found = mutableListOf<Uri>()
-        fun scan(directory: DocumentFile) {
-            directory.listFiles().forEach { child ->
-                if (child.isDirectory) scan(child)
-                else {
-                    val name = child.name.orEmpty().lowercase()
-                    if (name.endsWith(".m3u") || name.endsWith(".m3u8")) found.add(child.uri)
-                }
-            }
-        }
-        scan(folder)
-        return found
-    }
-
-    fun autoOrganizeCategories() {
-        if (isProcessingPlaylist || channels.isEmpty()) return
-
-        scope.launch {
-            isProcessingPlaylist = true
-            playlistProcessingTitle = "Sedang Auto Category"
-            playlistProcessingMessage = "Menganalisis dan mengelaskan saluran..."
-            try {
-                val currentChannels = channels.toList()
-                val result = withContext(Dispatchers.Default) {
-                    M3uCategory.organizeWithReport(currentChannels)
-                }
-                val updated = result.first
-                val report = result.second
-
-                withContext(Dispatchers.IO) {
-                    M3uStorage.save(context, updated)
-                }
-                updateChannelsState(updated)
-
-                val message = "Auto Category selesai\n" +
-                    "Kategori diubah: ${report.changed}\n" +
-                    "Tidak berubah: ${report.unchanged}\n" +
-                    "Tidak dikenal pasti (Others): ${report.others}"
-
-                Toast.makeText(
-                    context, message, Toast.LENGTH_LONG
-                ).show()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Toast.makeText(
-                    context, "Gagal mengemas kini kategori: ${e.message}",
-                    Toast.LENGTH_LONG
-                ).show()
-            } finally {
-                isProcessingPlaylist = false
-                playlistProcessingMessage = ""
-                playlistProcessingTitle = "Sedang Memproses"
-            }
-        }
-    }
-
-    val availableCategoryNames = remember(channels) {
-        channels.map { it.category.ifBlank { "Uncategorized" } }
-            .distinct().sortedBy { it.lowercase() }
-    }
-    val orderedCategoryNames = remember(
-        availableCategoryNames, categoryOrderMode, manualCategoryOrder
-    ) {
-        if (categoryOrderMode == "A-Z") availableCategoryNames
-        else manualCategoryOrder.filter { it in availableCategoryNames } +
-            availableCategoryNames.filter { it !in manualCategoryOrder }
-    }
-    val allCategoryNames = listOf("Semua") + orderedCategoryNames
-
-    val selectedPlaylist = importedPlaylists.firstOrNull {
-        it.id == selectedPlaylistId
-    }
-
-    val playlistBaseChannels = remember(
-        channels, importedPlaylists, selectedPlaylistId
-    ) {
-        if (selectedPlaylistId == null) channels
-        else {
-            val ids = selectedPlaylist?.channelIds.orEmpty()
-            channels.filter { it.id in ids }
-        }
-    }
-
-    val playlistCategorySet = remember(playlistBaseChannels) {
-        playlistBaseChannels.map { it.category.ifBlank { "Uncategorized" } }.toSet()
-    }
-    val playlistCategoryNames = listOf("Semua") +
-        orderedCategoryNames.filter { it in playlistCategorySet }
-
-    // =====================================================
-    // PENAPISAN DAN SUSUNAN SALURAN - DIKIRA SEMULA APABILA PERLU
-    // =====================================================
-
-    val playlistFilteredChannels = remember(
-        playlistBaseChannels,
-        selectedCategoryFilter,
-        debouncedSearchQuery
-    ) {
-        playlistBaseChannels.filter { channel ->
-            val catName = channel.category.ifBlank { "Uncategorized" }
-            val matchCat = selectedCategoryFilter == "Semua" ||
-                catName.equals(selectedCategoryFilter, ignoreCase = true)
-            val matchQuery = debouncedSearchQuery.isBlank() ||
-                channel.channelNumber.toString().contains(debouncedSearchQuery) ||
-                channel.name.contains(debouncedSearchQuery, ignoreCase = true) ||
-                catName.contains(debouncedSearchQuery, ignoreCase = true) ||
-                channel.url.contains(debouncedSearchQuery, ignoreCase = true)
-            matchCat && matchQuery
-        }
-    }
-
-    val sortedChannels = remember(playlistFilteredChannels, sortMode) {
-        when (sortMode) {
-            "Z-A" -> playlistFilteredChannels.sortedByDescending {
-                it.name.lowercase()
-            }
-            "Kategori" -> playlistFilteredChannels.sortedWith(
-                compareBy<M3uChannel> {
-                    it.category.ifBlank { "Uncategorized" }.lowercase()
-                }.thenBy { it.name.lowercase() }
-            )
-            else -> playlistFilteredChannels.sortedBy {
-                it.name.lowercase()
-            }
-        }
-    }
-
-    val playerChannels = remember(
-        channels,
-        selectedCategoryFilter,
-        debouncedChannelSearch,
-        sortMode
-    ) {
-        val filtered = channels.filter { channel ->
-            val category = channel.category.ifBlank { "Uncategorized" }
-            val matchesCategory = selectedCategoryFilter == "Semua" ||
-                category.equals(selectedCategoryFilter, ignoreCase = true)
-            val matchesSearch = debouncedChannelSearch.isBlank() ||
-                channel.channelNumber.toString().contains(debouncedChannelSearch) ||
-                channel.name.contains(debouncedChannelSearch, ignoreCase = true) ||
-                category.contains(debouncedChannelSearch, ignoreCase = true) ||
-                channel.url.contains(debouncedChannelSearch, ignoreCase = true)
-            matchesCategory && matchesSearch
-        }
-
-        when (sortMode) {
-            "Z-A" -> filtered.sortedByDescending {
-                it.name.lowercase()
-            }
-            "Kategori" -> filtered.sortedWith(
-                compareBy<M3uChannel> {
-                    it.category.ifBlank { "Uncategorized" }.lowercase()
-                }.thenBy { it.name.lowercase() }
-            )
-            else -> filtered.sortedBy {
-                it.name.lowercase()
-            }
-        }
     }
 
     val alternativeFeedMap = remember(channels) {
