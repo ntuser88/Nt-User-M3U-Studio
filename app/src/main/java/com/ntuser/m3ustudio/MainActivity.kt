@@ -123,6 +123,14 @@ class MainActivity : ComponentActivity() {
         setContent { M3UStudioApp() }
     }
 
+    override fun onStop() {
+        super.onStop()
+        val features = getSharedPreferences("m3u_studio_features", MODE_PRIVATE)
+        if (!features.getBoolean("background_player", true)) {
+            M3uPlayer.getPlayer(applicationContext).pause()
+        }
+    }
+
     override fun onDestroy() {
         mediaControllerFuture?.let {
             androidx.media3.session.MediaController.releaseFuture(it)
