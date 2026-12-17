@@ -1251,6 +1251,52 @@ fun M3UStudioApp() {
                 modifier = Modifier.fillMaxSize().background(Color.Black)
             )
 
+            playingChannel?.let { channel ->
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 12.dp)
+                        .fillMaxWidth(0.82f)
+                        .widthIn(max = 420.dp),
+                    shape = RoundedCornerShape(50),
+                    color = Color(0xD9161D29),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+                    shadowElevation = 6.dp
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "CH ${channel.channelNumber}",
+                            color = Color(0xFF80CBC4),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                        Box(
+                            modifier = Modifier
+                                .padding(horizontal = 10.dp)
+                                .width(1.dp)
+                                .height(17.dp)
+                                .background(Color.White.copy(alpha = 0.35f))
+                        )
+                        Text(
+                            text = channel.name,
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+
             if (showPlayerControls) {
                 Row(
                     modifier = Modifier.align(Alignment.TopEnd).padding(5.dp),
