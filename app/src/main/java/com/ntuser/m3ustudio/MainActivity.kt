@@ -595,6 +595,7 @@ fun M3UStudioApp() {
     var selectedPlaylistId by rememberSaveable {
         mutableStateOf<String?>(null)
     }
+    var showPlaylistMenu by remember { mutableStateOf(false) }
     var playlistToDelete by remember {
         mutableStateOf<M3uImportedPlaylist?>(null)
     }
@@ -3933,18 +3934,53 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         Text("Playlist", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     Row(
-                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        FilterChip(selected = selectedPlaylistId == null, onClick = {
-                                            selectedPlaylistId = null; selectedCategoryFilter = "Semua"
-                                        }, label = { Text("Semua Playlist (${channels.size})") })
-                                        importedPlaylists.forEach { playlist ->
-                                            FilterChip(selected = selectedPlaylistId == playlist.id, onClick = {
-                                                selectedPlaylistId = playlist.id; selectedCategoryFilter = "Semua"
-                                            }, label = { Text("${playlist.name} (${playlist.channelCount})", maxLines = 1) })
+                                        Text("Playlist:", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Spacer(Modifier.width(6.dp))
+                                        Box {
+                                            TextButton(
+                                                onClick = { showPlaylistMenu = true },
+                                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                                            ) {
+                                                Text(
+                                                    selectedPlaylist?.let { it.name } ?: "Semua Playlist",
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text("  ▾")
+                                            }
+                                            DropdownMenu(
+                                                expanded = showPlaylistMenu,
+                                                onDismissRequest = { showPlaylistMenu = false }
+                                            ) {
+                                                DropdownMenuItem(
+                                                    text = { Text("Semua Playlist (${channels.size})") },
+                                                    onClick = {
+                                                        selectedPlaylistId = null
+                                                        selectedCategoryFilter = "Semua"
+                                                        showPlaylistMenu = false
+                                                    }
+                                                )
+                                                importedPlaylists.forEach { playlist ->
+                                                    DropdownMenuItem(
+                                                        text = { Text("${playlist.name} (${playlist.channelCount})") },
+                                                        onClick = {
+                                                            selectedPlaylistId = playlist.id
+                                                            selectedCategoryFilter = "Semua"
+                                                            showPlaylistMenu = false
+                                                        }
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
+                                    Text(
+                                        "Playlist: ${selectedPlaylist?.name ?: "Semua Playlist"} (${if (selectedPlaylist == null) channels.size else selectedPlaylist.channelCount})",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                     if (selectedPlaylist != null) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Text(selectedPlaylist.name, Modifier.weight(1f), maxLines = 1,
