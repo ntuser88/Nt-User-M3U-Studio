@@ -52,6 +52,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -369,7 +371,7 @@ fun M3UStudioApp() {
         mutableStateOf(featurePrefs.getString("landscape_mode", "Classic Split") ?: "Classic Split")
     }
     val landscapeModeOptions = listOf(
-        "Classic Split", "Cinema Mode", "Dashboard Mode", "Channel Focus", "Minimal Floating"
+        "Classic Split", "Cinema Mode", "Dashboard Mode", "Channel Focus", "Minimal Floating", "Rich Center", "Multi-View", "Compact Carousel", "Social & Chat Focus", "Stats & Teletext HUD"
     )
     val landscapeListWeight = when (selectedLandscapeMode) {
         "Cinema Mode" -> 0.22f
@@ -1608,6 +1610,66 @@ fun M3UStudioApp() {
                                                             style = MaterialTheme.typography.labelSmall,
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                             maxLines = 1)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else if (selectedLandscapeMode == "Multi-View") {
+                            // MULTI-VIEW: GRID GAMBAR/LOGO SALURAN, BUKAN VIDEO SERENTAK
+                            Column(
+                                modifier = Modifier.fillMaxSize().padding(padding)
+                                    .background(Color.Black).padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("MULTI-VIEW · PILIH SALURAN", color = Color.White,
+                                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.weight(1f))
+                                    IconButton(onClick = { selectedTab = 2 }) {
+                                        Text("⚙", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge)
+                                    }
+                                }
+                                val multiViewChannels = playerChannels.take(4)
+                                Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    for (rowIndex in 0..1) {
+                                        Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            for (columnIndex in 0..1) {
+                                                val channelIndex = rowIndex * 2 + columnIndex
+                                                val channel = multiViewChannels.getOrNull(channelIndex)
+                                                Surface(
+                                                    modifier = Modifier.weight(1f).fillMaxHeight().then(
+                                                        if (channel != null) Modifier.clickable { playChannel(channel) } else Modifier
+                                                    ),
+                                                    shape = RoundedCornerShape(14.dp),
+                                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                                ) {
+                                                    if (channel != null) {
+                                                        Column(Modifier.fillMaxSize()) {
+                                                            Box(modifier = Modifier.weight(1f).fillMaxWidth().background(Color(0xFF18212B)), contentAlignment = Alignment.Center) {
+                                                                if (channel.logo.isNotBlank()) {
+                                                                    AsyncImage(model = channel.logo, contentDescription = "Logo " + channel.name,
+                                                                        modifier = Modifier.fillMaxSize().padding(12.dp), contentScale = ContentScale.Fit)
+                                                                } else {
+                                                                    Text(channel.name.take(2).uppercase(), color = Color.White.copy(alpha = 0.8f),
+                                                                        style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
+                                                                }
+                                                            }
+                                                            Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                                                                Text(channel.channelNumber.toString() + ". " + channel.name,
+                                                                    color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold,
+                                                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                                Text(channel.category, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                    style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                                                            }
+                                                        }
+                                                    } else {
+                                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                                            Text("Tiada saluran", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                        }
                                                     }
                                                 }
                                             }
