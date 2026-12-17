@@ -32,6 +32,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -1468,6 +1469,168 @@ fun M3UStudioApp() {
                             )
                         }
                     } else if (isLandscape && showLandscapeMenu) {
+                        if (selectedLandscapeMode == "Cinema Mode") {
+                            // CINEMA: VIDEO PENUH DENGAN PILIHAN SALURAN MELINTANG DI BAWAH
+                            Box(
+                                modifier = Modifier.fillMaxSize().padding(padding)
+                                    .background(Color.Black)
+                            ) {
+                                VideoPlayerPanel(
+                                    modifier = Modifier.fillMaxSize(),
+                                    showStatusOverlay = true
+                                )
+                                Surface(
+                                    modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                                ) {
+                                    IconButton(onClick = { selectedTab = 2 }, modifier = Modifier.size(44.dp)) {
+                                        Text("⚙", style = MaterialTheme.typography.titleLarge,
+                                            color = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
+                                Surface(
+                                    modifier = Modifier.align(Alignment.BottomCenter)
+                                        .fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                ) {
+                                    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text("SALURAN", fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                style = MaterialTheme.typography.labelLarge)
+                                            Spacer(Modifier.weight(1f))
+                                            Text(playingChannel?.name ?: "Pilih saluran",
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                        LazyRow(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            contentPadding = PaddingValues(vertical = 5.dp)
+                                        ) {
+                                            items(playerChannels, key = { it.id }) { channel ->
+                                                var focused by remember(channel.id) { mutableStateOf(false) }
+                                                Surface(
+                                                    modifier = Modifier.width(176.dp).height(58.dp)
+                                                        .onFocusChanged { focused = it.isFocused }
+                                                        .clickable { playChannel(channel) }
+                                                        .focusable(),
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    color = if (focused || playingChannel?.id == channel.id)
+                                                        MaterialTheme.colorScheme.secondaryContainer
+                                                    else MaterialTheme.colorScheme.surfaceVariant,
+                                                    border = BorderStroke(
+                                                        if (focused) 2.dp else 1.dp,
+                                                        if (focused || playingChannel?.id == channel.id)
+                                                            MaterialTheme.colorScheme.primary
+                                                        else MaterialTheme.colorScheme.outline
+                                                    )
+                                                ) {
+                                                    Column(
+                                                        Modifier.fillMaxSize().padding(horizontal = 9.dp, vertical = 6.dp),
+                                                        verticalArrangement = Arrangement.Center
+                                                    ) {
+                                                        Text("${channel.channelNumber}. ${channel.name}",
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = MaterialTheme.colorScheme.onSurface,
+                                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                        Text(channel.category.ifBlank { "Uncategorized" },
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            maxLines = 1)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else if (selectedLandscapeMode == "Minimal Floating") {
+                            // MINIMAL FLOATING: PLAYER PENUH DENGAN PANEL SALURAN TERAPUNG DI SISI
+                            Box(
+                                modifier = Modifier.fillMaxSize().padding(padding)
+                                    .background(Color.Black)
+                            ) {
+                                VideoPlayerPanel(
+                                    modifier = Modifier.fillMaxSize(),
+                                    showStatusOverlay = true
+                                )
+                                Surface(
+                                    modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                                ) {
+                                    IconButton(onClick = { selectedTab = 2 }, modifier = Modifier.size(44.dp)) {
+                                        Text("⚙", style = MaterialTheme.typography.titleLarge,
+                                            color = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
+                                Surface(
+                                    modifier = Modifier.align(Alignment.CenterEnd)
+                                        .padding(end = 14.dp).width(270.dp).fillMaxHeight(0.82f),
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                ) {
+                                    Column(
+                                        Modifier.fillMaxSize().padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                                    ) {
+                                        Text("PILIH SALURAN",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary)
+                                        Text("${playerChannels.size} saluran tersedia",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        LazyColumn(
+                                            modifier = Modifier.fillMaxSize(),
+                                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            items(playerChannels, key = { it.id }) { channel ->
+                                                var focused by remember(channel.id) { mutableStateOf(false) }
+                                                Surface(
+                                                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                                                        .onFocusChanged { focused = it.isFocused }
+                                                        .clickable { playChannel(channel) }
+                                                        .focusable(),
+                                                    shape = RoundedCornerShape(9.dp),
+                                                    color = if (focused || playingChannel?.id == channel.id)
+                                                        MaterialTheme.colorScheme.secondaryContainer
+                                                    else MaterialTheme.colorScheme.surfaceVariant,
+                                                    border = BorderStroke(
+                                                        if (focused) 2.dp else 0.7.dp,
+                                                        if (focused || playingChannel?.id == channel.id)
+                                                            MaterialTheme.colorScheme.primary
+                                                        else MaterialTheme.colorScheme.outline
+                                                    )
+                                                ) {
+                                                    Row(
+                                                        Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp),
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Text("${channel.channelNumber}",
+                                                            color = MaterialTheme.colorScheme.primary,
+                                                            fontWeight = FontWeight.Bold)
+                                                        Spacer(Modifier.width(8.dp))
+                                                        Text(channel.name,
+                                                            color = MaterialTheme.colorScheme.onSurface,
+                                                            fontWeight = FontWeight.Medium,
+                                                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
                         Row(
                             modifier = Modifier.fillMaxSize()
                                 .padding(padding).padding(4.dp),
@@ -1858,6 +2021,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     }
                                 }
                             }
+                        }
                         }
                     } else {
                         // PORTRAIT: SUSUN ATUR ASAL
