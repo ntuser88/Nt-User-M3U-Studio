@@ -116,8 +116,21 @@ private fun isLocalNumberingChannel(channel: M3uChannel): Boolean {
 
 private fun assignChannelNumbers(
     input: List<M3uChannel>,
-    manualChannelIds: Set<String>
+    manualChannelIds: Set<String>,
+    forceSequentialByCategory: Boolean = false
 ): List<M3uChannel> {
+    if (forceSequentialByCategory) {
+        val counters = mutableMapOf<String, Int>()
+        return input.map { channel ->
+            val category = M3uCategory.normalizeCategory(channel.category)
+                .ifBlank { "Uncategorized" }
+            val number = (counters[category] ?: 0) + 1
+            counters[category] = number
+            if (channel.channelNumber == number) channel
+            else channel.copy(channelNumber = number)
+        }
+    }
+
     // Setiap kategori mempunyai ruang nombor sendiri bermula daripada 1.
     val numberedById = input
         .groupBy { channel ->
@@ -637,7 +650,11 @@ fun M3UStudioApp() {
             loadedChannels to loadedPlaylists
         }
         val loadedChannels = startupData.first
-        val numberedChannels = assignChannelNumbers(loadedChannels, M3uStorage.loadManualChannelIds(context))
+        val numberedChannels = assignChannelNumbers(
+            loadedChannels,
+            M3uStorage.loadManualChannelIds(context),
+            M3uStorage.isSequentialCategoryNumberingEnabled(context)
+        )
         channels = numberedChannels
         importedPlaylists = startupData.second
         if (loadedChannels != numberedChannels) {
@@ -775,7 +792,11 @@ fun M3UStudioApp() {
     }
 
     fun updateChannelsState(updated: List<M3uChannel>) {
-        val numbered = assignChannelNumbers(updated, M3uStorage.loadManualChannelIds(context))
+        val numbered = assignChannelNumbers(
+            updated,
+            M3uStorage.loadManualChannelIds(context),
+            M3uStorage.isSequentialCategoryNumberingEnabled(context)
+        )
         channels = numbered
         val validIds = numbered.map { it.id }.toSet()
         selectedIds = selectedIds.intersect(validIds)
@@ -4237,8 +4258,9 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
 
                                     OutlinedButton(
                                         onClick = {
+                                            M3uStorage.setSequentialCategoryNumberingEnabled(context, true)
                                             updateChannelsState(channels)
-                                            Toast.makeText(context, "Penomboran saluran telah disusun semula", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, "Nombor saluran disusun 1, 2, 3 mengikut kategori", Toast.LENGTH_SHORT).show()
                                         },
                                         enabled = !isProcessingPlaylist && channels.isNotEmpty(),
                                         modifier = Modifier.fillMaxWidth(),
@@ -4578,8 +4600,9 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 ) { Text(if (isProcessingPlaylist) "Memproses..." else "Auto Category") }
                                 OutlinedButton(
                                     onClick = {
+                                        M3uStorage.setSequentialCategoryNumberingEnabled(context, true)
                                         updateChannelsState(channels)
-                                        Toast.makeText(context, "Penomboran saluran telah disusun semula", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Nombor saluran disusun 1, 2, 3 mengikut kategori", Toast.LENGTH_SHORT).show()
                                     },
                                     enabled = !isProcessingPlaylist && channels.isNotEmpty()
                                 ) { Text("Susun Nombor") }
@@ -5401,6 +5424,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     )
 
                                     if (newChannelNumber != original.channelNumber) {
+                                        M3uStorage.setSequentialCategoryNumberingEnabled(context, false)
                                         M3uStorage.markManualChannel(context, original.id)
                                     }
                                     saveChannels(
