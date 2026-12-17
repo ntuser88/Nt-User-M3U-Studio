@@ -3402,7 +3402,16 @@ fun M3UStudioApp() {
                                         selectedTab = 0
                                         isFullscreen = true
                                     },
-                                    compact = selectedLandscapeMode == "Minimal Floating"
+                                    compact = selectedLandscapeMode == "Minimal Floating",
+                                    layoutOptions = landscapeModeOptions,
+                                    selectedLayoutMode = selectedLandscapeMode,
+                                    showLayoutMenu = showMultiViewLayoutMenu,
+                                    onLayoutMenuToggle = { showMultiViewLayoutMenu = true },
+                                    onLayoutMenuDismiss = { showMultiViewLayoutMenu = false },
+                                    onLayoutSelected = { mode ->
+                                        selectedLandscapeMode = mode
+                                        showMultiViewLayoutMenu = false
+                                    }
                                 )
                             }
                             if (selectedLandscapeMode == "Dashboard Mode") {
@@ -6526,7 +6535,13 @@ private fun LandscapeNavRail(
     selectedTab: Int,
     onTabSelected: (Int) -> Unit,
     onFullscreen: (() -> Unit)? = null,
-    compact: Boolean = false
+    compact: Boolean = false,
+    layoutOptions: List<String>,
+    selectedLayoutMode: String,
+    showLayoutMenu: Boolean,
+    onLayoutMenuToggle: () -> Unit,
+    onLayoutMenuDismiss: () -> Unit,
+    onLayoutSelected: (String) -> Unit
 ) {
     Surface(
         modifier = Modifier.width(if (compact) 52.dp else 68.dp).fillMaxHeight(),
@@ -6576,6 +6591,47 @@ private fun LandscapeNavRail(
                         }
                     }
                 }
+            Box {
+                var layoutFocused by remember { mutableStateOf(false) }
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp)
+                        .onFocusChanged { layoutFocused = it.isFocused }
+                        .clickable(onClick = onLayoutMenuToggle)
+                        .focusable(),
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (layoutFocused || showLayoutMenu) Color(0xFF006B80)
+                        else Color.Transparent
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Text("▦", color = if (layoutFocused || showLayoutMenu) Color.White
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+                DropdownMenu(
+                    expanded = showLayoutMenu,
+                    onDismissRequest = onLayoutMenuDismiss
+                ) {
+                    layoutOptions.forEach { mode ->
+                        DropdownMenuItem(
+                            text = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(mode, modifier = Modifier.weight(1f))
+                                    if (mode == selectedLayoutMode) {
+                                        Text("✓", color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            },
+                            onClick = { onLayoutSelected(mode) }
+                        )
+                    }
+                }
+            }
             Spacer(modifier = Modifier.weight(1f))
             if (onFullscreen != null) {
                 var fullscreenNavFocused by remember { mutableStateOf(false) }
