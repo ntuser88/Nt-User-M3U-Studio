@@ -144,9 +144,9 @@ object AstroChannelNumbers {
         "Go Xuan" to 877
     )
 
-    private val qualityTags = Regex("""\\b(?:uhd|fhd|hd|sd|4k|8k|1080p|1080i|720p|720i)\\b""")
-    private val leadingChannelNumber = Regex("""^\\s*\\d{1,4}\\s*(?:(?:uhd|hd|fhd|sd)\\s*)?[-:|.]?\\s*""")
-    private val parentheticalText = Regex("""\\([^)]*\\)""")
+    private val qualityTags = Regex("""\b(?:uhd|fhd|hd|sd|4k|8k|1080p|1080i|720p|720i)\b""")
+    private val leadingChannelNumber = Regex("""^\s*\d{1,4}\s*(?:(?:uhd|hd|fhd|sd)\s*)?[-:|.]?\s*""")
+    private val parentheticalText = Regex("""\([^)]*\)""")
     private val nonAlphaNumeric = Regex("""[^a-z0-9]+""")
 
     private fun normalize(name: String): String =
