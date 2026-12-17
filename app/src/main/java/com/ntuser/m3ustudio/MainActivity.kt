@@ -375,7 +375,7 @@ fun M3UStudioApp() {
         mutableStateOf(featurePrefs.getString("landscape_mode", "Classic Split") ?: "Classic Split")
     }
     val landscapeModeOptions = listOf(
-        "Classic Split", "Cinema Mode", "Dashboard Mode", "Channel Focus", "Minimal Floating", "Multi-View", "Rich Center"
+        "Classic Split", "Cinema Mode", "Dashboard Mode", "Channel Focus", "Minimal Floating", "Multi-View", "Rich Center", "Compact Carousel"
     )
     val landscapeListWeight = when (selectedLandscapeMode) {
         "Cinema Mode" -> 0.22f
@@ -1642,6 +1642,146 @@ fun M3UStudioApp() {
                                                             style = MaterialTheme.typography.labelSmall,
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                             maxLines = 1)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else if (selectedLandscapeMode == "Compact Carousel") {
+                            // COMPACT CAROUSEL: PLAYER UTAMA + JALUR KAD SALURAN DI BAWAH
+                            Column(
+                                modifier = Modifier.fillMaxSize().padding(padding)
+                                    .background(Color.Black).padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().height(34.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        "COMPACT CAROUSEL",
+                                        color = Color(0xFF80CBC4),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Spacer(Modifier.weight(1f))
+                                    Text(
+                                        playingChannel?.name ?: "Pilih saluran",
+                                        modifier = Modifier.weight(1f),
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
+                                        textAlign = TextAlign.End,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    IconButton(
+                                        onClick = { selectedTab = 2 },
+                                        modifier = Modifier.size(36.dp)
+                                    ) {
+                                        Text("⚙", color = Color(0xFF80CBC4))
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier.weight(1f).fillMaxWidth()
+                                        .background(Color.Black, RoundedCornerShape(12.dp))
+                                ) {
+                                    VideoPlayerPanel(
+                                        modifier = Modifier.fillMaxSize(),
+                                        showStatusOverlay = true
+                                    )
+                                }
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth().height(100.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Color(0xFF111A24),
+                                    border = BorderStroke(1.dp, Color(0xFF344454))
+                                ) {
+                                    Column(
+                                        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 5.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                "SALURAN",
+                                                color = Color(0xFF80CBC4),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Spacer(Modifier.weight(1f))
+                                            Text(
+                                                "${playerChannels.size} saluran",
+                                                color = Color.White.copy(alpha = 0.65f),
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                        }
+                                        LazyRow(
+                                            modifier = Modifier.fillMaxWidth().weight(1f),
+                                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp)
+                                        ) {
+                                            items(playerChannels, key = { it.id }) { channel ->
+                                                Surface(
+                                                    modifier = Modifier.width(154.dp).fillMaxHeight()
+                                                        .clickable { playChannel(channel) }
+                                                        .focusable(),
+                                                    shape = RoundedCornerShape(9.dp),
+                                                    color = if (playingChannel?.id == channel.id)
+                                                        Color(0xFF174C49) else Color(0xFF202C39),
+                                                    border = BorderStroke(
+                                                        if (playingChannel?.id == channel.id) 2.dp else 1.dp,
+                                                        if (playingChannel?.id == channel.id)
+                                                            Color(0xFF80CBC4) else Color(0xFF455565)
+                                                    )
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxSize().padding(horizontal = 7.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                                    ) {
+                                                        if (channel.logo.isNotBlank()) {
+                                                            AsyncImage(
+                                                                model = channel.logo,
+                                                                contentDescription = "Logo " + channel.name,
+                                                                modifier = Modifier.size(36.dp),
+                                                                contentScale = ContentScale.Fit
+                                                            )
+                                                        } else {
+                                                            Box(
+                                                                modifier = Modifier.size(36.dp)
+                                                                    .background(Color(0xFF344454), RoundedCornerShape(6.dp)),
+                                                                contentAlignment = Alignment.Center
+                                                            ) {
+                                                                Text(
+                                                                    channel.name.take(1).uppercase(),
+                                                                    color = Color.White,
+                                                                    fontWeight = FontWeight.Bold
+                                                                )
+                                                            }
+                                                        }
+                                                        Column(
+                                                            modifier = Modifier.weight(1f),
+                                                            verticalArrangement = Arrangement.Center
+                                                        ) {
+                                                            Text(
+                                                                channel.name,
+                                                                color = Color.White,
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                maxLines = 2,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                            Text(
+                                                                "CH ${channel.channelNumber}",
+                                                                color = Color(0xFF80CBC4),
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                maxLines = 1
+                                                            )
                                                         }
                                                     }
                                                 }
