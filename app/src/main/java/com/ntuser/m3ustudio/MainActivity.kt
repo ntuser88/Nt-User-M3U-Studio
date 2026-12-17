@@ -123,6 +123,19 @@ private fun Modifier.searchDpadNavigation(focusManager: FocusManager): Modifier 
         }
     }
 
+private val channelQualityRegex = Regex("""(?i)(?<![A-Z0-9])(4K|8K|UHD|FHD|FULL\\s*HD|1080P|1080I|HD|720P|576P|SD|480P|HEVC|H\\.?265)(?![A-Z0-9])""")
+
+private fun channelNameParts(rawName: String): Pair<String, String> {
+    val match = channelQualityRegex.find(rawName) ?: return rawName.trim() to ""
+    val quality = match.value.uppercase().replace(Regex("""\\s+"""), " ")
+    val clean = (rawName.substring(0, match.range.first) + " " +
+        rawName.substring(match.range.last + 1))
+        .replace(Regex("""[\\[\\](){}|•_-]+"""), " ")
+        .replace(Regex("""\\s{2,}"""), " ")
+        .trim(' ', '-', '_', '|', '•')
+    return (clean.ifBlank { rawName.trim() }) to quality
+}
+
 private fun assignChannelNumbers(input: List<M3uChannel>): List<M3uChannel> {
     // Semua kategori menggunakan penomboran turutan tersendiri bermula 1.
     // Susunan asal senarai dikekalkan; nombor nama saluran dan nombor lama diabaikan.
@@ -452,6 +465,11 @@ fun M3UStudioApp() {
             .split("\n").filter { it.isNotBlank() })
     }
     var showCategoryOrderDialog by remember { mutableStateOf(false) }
+    var showCategoryVisibilityDialog by remember { mutableStateOf(false) }
+    var hiddenPlayerCategories by remember {
+        mutableStateOf(categoryPrefs.getString("hidden_player_categories", "").orEmpty()
+            .split("\n").filter { it.isNotBlank() }.toSet())
+    }
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showLandscapeMenu by rememberSaveable { mutableStateOf(true) }
@@ -994,6 +1012,7 @@ fun M3UStudioApp() {
             availableCategoryNames.filter { it !in manualCategoryOrder }
     }
     val allCategoryNames = listOf("Semua") + orderedCategoryNames
+    val visiblePlayerCategoryNames = orderedCategoryNames.filterNot { it in hiddenPlayerCategories }
 
     val selectedPlaylist = importedPlaylists.firstOrNull {
         it.id == selectedPlaylistId
@@ -1445,7 +1464,7 @@ fun M3UStudioApp() {
                 expanded = showLandscapeCategoryMenu,
                 onDismissRequest = { showLandscapeCategoryMenu = false }
             ) {
-                allCategoryNames.forEach { category ->
+                visiblePlayerCategoryNames.forEach { category ->
                     DropdownMenuItem(
                         text = {
                             Text(if (selectedCategoryFilter == category) "✓  $category" else category)
@@ -2713,6 +2732,20 @@ fun M3UStudioApp() {
                                                             maxLines = 2,
                                                             overflow = TextOverflow.Ellipsis
                                                         )
+                                                        if (qualityTag.isNotBlank()) {
+                                                            Surface(
+                                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                                                shape = RoundedCornerShape(4.dp)
+                                                            ) {
+                                                                Text(
+                                                                    qualityTag,
+                                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                    color = MaterialTheme.colorScheme.primary,
+                                                                    fontWeight = FontWeight.Bold
+                                                                )
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }
@@ -2871,6 +2904,20 @@ fun M3UStudioApp() {
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis
                                                         )
+                                                        if (qualityTag.isNotBlank()) {
+                                                            Surface(
+                                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                                                shape = RoundedCornerShape(4.dp)
+                                                            ) {
+                                                                Text(
+                                                                    qualityTag,
+                                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                    color = MaterialTheme.colorScheme.primary,
+                                                                    fontWeight = FontWeight.Bold
+                                                                )
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }
@@ -3381,6 +3428,10 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             )
                                         }
                                     }
+                                    TextButton(
+                                        onClick = { showCategoryVisibilityDialog = true },
+                                        contentPadding = PaddingValues(horizontal = 5.dp)
+                                    ) { Text("👁") }
                                 }
 
                                 Text(
@@ -3472,9 +3523,12 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                             style = MaterialTheme.typography.labelSmall,
                                                             color = MaterialTheme.colorScheme.primary
                                                         )
+                                                        val (cleanChannelName, qualityTag) = remember(channel.name) {
+                                                            channelNameParts(channel.name)
+                                                        }
                                                         Text(
-                                                            channel.name,
-                                                            modifier = Modifier.weight(1f),
+                                                            cleanChannelName,
+                                                            modifier = Modifier.weight(1f, fill = qualityTag.isBlank()),
                                                             style = MaterialTheme.typography.bodySmall,
                                                             fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                                                             color = if (isCurrent) MaterialTheme.colorScheme.primary
@@ -3482,6 +3536,20 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis
                                                         )
+                                                        if (qualityTag.isNotBlank()) {
+                                                            Surface(
+                                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                                                shape = RoundedCornerShape(4.dp)
+                                                            ) {
+                                                                Text(
+                                                                    qualityTag,
+                                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                    color = MaterialTheme.colorScheme.primary,
+                                                                    fontWeight = FontWeight.Bold
+                                                                )
+                                                            }
+                                                        }
                                                         if (isCurrent) {
                                                             Text("●", color = MaterialTheme.colorScheme.primary,
                                                                 style = MaterialTheme.typography.labelSmall)
@@ -3840,9 +3908,12 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                             style = MaterialTheme.typography.labelSmall,
                                                             color = MaterialTheme.colorScheme.primary
                                                         )
+                                                        val (cleanChannelName, qualityTag) = remember(channel.name) {
+                                                            channelNameParts(channel.name)
+                                                        }
                                                         Text(
-                                                            channel.name,
-                                                            modifier = Modifier.weight(1f),
+                                                            cleanChannelName,
+                                                            modifier = Modifier.weight(1f, fill = qualityTag.isBlank()),
                                                             style = MaterialTheme.typography.bodySmall,
                                                             fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                                                             color = if (isCurrent) MaterialTheme.colorScheme.primary
@@ -3850,6 +3921,20 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis
                                                         )
+                                                        if (qualityTag.isNotBlank()) {
+                                                            Surface(
+                                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                                                shape = RoundedCornerShape(4.dp)
+                                                            ) {
+                                                                Text(
+                                                                    qualityTag,
+                                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                    color = MaterialTheme.colorScheme.primary,
+                                                                    fontWeight = FontWeight.Bold
+                                                                )
+                                                            }
+                                                        }
                                                         if (isCurrent) {
                                                             Text("●", color = MaterialTheme.colorScheme.primary,
                                                                 style = MaterialTheme.typography.labelSmall)
@@ -4044,7 +4129,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     onClick = { selectedCategoryFilter = "Terkini" },
                                     label = { Text("Recent") }
                                 )
-                                allCategoryNames.filterNot { it.equals("Semua", ignoreCase = true) }.forEach { category ->
+                                visiblePlayerCategoryNames.forEach { category ->
                                     FilterChip(
                                         selected = selectedCategoryFilter == category,
                                         onClick = { selectedCategoryFilter = category },
@@ -4055,6 +4140,10 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         label = { Text(category, maxLines = 1) }
                                     )
                                 }
+                                TextButton(
+                                    onClick = { showCategoryVisibilityDialog = true },
+                                    contentPadding = PaddingValues(horizontal = 5.dp)
+                                ) { Text("👁") }
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -5758,6 +5847,64 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                 showCategoryOrderDialog = false
             },
             onDismiss = { showCategoryOrderDialog = false }
+        )
+    }
+
+    if (showCategoryVisibilityDialog) {
+        AlertDialog(
+            onDismissRequest = { showCategoryVisibilityDialog = false },
+            title = { Text("Papar / Sembunyi Kategori") },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        "Tandakan kategori yang mahu dipaparkan. Kategori dan saluran tidak dipadam.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    orderedCategoryNames.forEach { category ->
+                        val isVisible = category !in hiddenPlayerCategories
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                val updated = hiddenPlayerCategories.toMutableSet()
+                                if (isVisible) updated.add(category) else updated.remove(category)
+                                hiddenPlayerCategories = updated
+                                categoryPrefs.edit().putString("hidden_player_categories", updated.joinToString("\n")).apply()
+                                if (!isVisible && selectedCategoryFilter == category) selectedCategoryFilter = "Semua"
+                            }.padding(vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = isVisible,
+                                onCheckedChange = { checked ->
+                                    val updated = hiddenPlayerCategories.toMutableSet()
+                                    if (checked) updated.remove(category) else updated.add(category)
+                                    hiddenPlayerCategories = updated
+                                    categoryPrefs.edit().putString("hidden_player_categories", updated.joinToString("\n")).apply()
+                                    if (!checked && selectedCategoryFilter == category) selectedCategoryFilter = "Semua"
+                                }
+                            )
+                            Text(category, modifier = Modifier.weight(1f))
+                            Text(if (isVisible) "Papar" else "Sembunyi",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showCategoryVisibilityDialog = false }) { Text("Selesai") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    hiddenPlayerCategories = emptySet()
+                    categoryPrefs.edit().remove("hidden_player_categories").apply()
+                    selectedCategoryFilter = "Semua"
+                }) { Text("Papar Semua") }
+            }
         )
     }
 
