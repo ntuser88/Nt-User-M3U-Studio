@@ -3874,9 +3874,19 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     modifier = Modifier.padding(8.dp),
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
+                                    val currentPlayerIndex = playerChannels.indexOfFirst {
+                                        it.id == playingChannel?.id
+                                    }
+                                    val nextPlayerChannel = when {
+                                        playerChannels.isEmpty() -> null
+                                        currentPlayerIndex >= 0 && currentPlayerIndex < playerChannels.lastIndex ->
+                                            playerChannels[currentPlayerIndex + 1]
+                                        currentPlayerIndex == playerChannels.lastIndex -> playerChannels.first()
+                                        else -> playerChannels.first()
+                                    }
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
@@ -3887,11 +3897,33 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
                                         )
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = Color(0xFF1E8E3E).copy(alpha = 0.16f)
+                                        ) {
+                                            Text(
+                                                "LIVE",
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFF34A853)
+                                            )
+                                        }
                                         Text(
                                             M3uPlayer.playbackStatus.value,
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1
                                         )
+                                        IconButton(
+                                            onClick = { nextPlayerChannel?.let { playChannel(it) } },
+                                            enabled = nextPlayerChannel != null,
+                                            modifier = Modifier.size(30.dp)
+                                        ) {
+                                            Text("⏭", style = MaterialTheme.typography.titleSmall,
+                                                color = if (nextPlayerChannel != null) MaterialTheme.colorScheme.primary
+                                                else MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
                                     }
                                     if (M3uPlayer.playbackError.value.isNotBlank()) {
                                         Row(
@@ -3968,23 +4000,56 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     )
                                 }
                             }
-                            OutlinedTextField(
-                                value = channelSearch,
-                                onValueChange = { channelSearch = it },
-                                modifier = Modifier.fillMaxWidth()
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().height(46.dp)
                                     .searchDpadNavigation(searchFocusManager),
-                                shape = RoundedCornerShape(12.dp),
-                                placeholder = { Text("Cari nombor, nama atau kategori...") },
-                                 singleLine = true,
-                                 trailingIcon = {
-                                     if (channelSearch.isNotEmpty()) {
-                                         IconButton(
-                                             onClick = { channelSearch = "" },
-                                             modifier = Modifier.size(30.dp)
-                                         ) { Text("✕", style = MaterialTheme.typography.labelSmall) }
-                                     }
-                                 }
-                            )
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        "⌕",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Box(
+                                        modifier = Modifier.weight(1f),
+                                        contentAlignment = Alignment.CenterStart
+                                    ) {
+                                        BasicTextField(
+                                            value = channelSearch,
+                                            onValueChange = { channelSearch = it },
+                                            singleLine = true,
+                                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            ),
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        if (channelSearch.isEmpty()) {
+                                            Text(
+                                                "Cari nombor, nama atau kategori...",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                    if (channelSearch.isNotEmpty()) {
+                                        IconButton(
+                                            onClick = { channelSearch = "" },
+                                            modifier = Modifier.size(30.dp)
+                                        ) {
+                                            Text("×", style = MaterialTheme.typography.titleMedium)
+                                        }
+                                    }
+                                }
+                            }
                             LazyColumn(
                                             state = playerListState,
                                 modifier = Modifier.fillMaxWidth().weight(1f),
