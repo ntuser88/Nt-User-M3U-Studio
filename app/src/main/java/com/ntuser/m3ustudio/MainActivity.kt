@@ -1265,13 +1265,8 @@ fun M3UStudioApp() {
                 playingChannel?.let { channel ->
                     Surface(
                         modifier = Modifier
-                            .align(
-                                if (isLandscape && selectedLandscapeMode == "Minimal Floating")
-                                    Alignment.BottomEnd else Alignment.TopCenter
-                            )
+                            .align(Alignment.TopCenter)
                             .padding(
-                                end = if (isLandscape && selectedLandscapeMode == "Minimal Floating") 14.dp else 0.dp,
-                                bottom = if (isLandscape && selectedLandscapeMode == "Minimal Floating") 10.dp else 0.dp,
                                 top = if (isLandscape && selectedLandscapeMode == "Channel Focus") 52.dp else 8.dp
                             )
                             .widthIn(max = 280.dp),
@@ -1634,8 +1629,8 @@ fun M3UStudioApp() {
                                     }
                                 }
                                 Surface(
-                                    modifier = Modifier.align(Alignment.CenterEnd)
-                                        .padding(end = 14.dp).width(270.dp).fillMaxHeight(0.82f),
+                                    modifier = Modifier.align(Alignment.CenterStart)
+                                        .padding(start = 14.dp).width(270.dp).fillMaxHeight(0.82f),
                                     shape = RoundedCornerShape(18.dp),
                                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
