@@ -1838,7 +1838,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     showStatusOverlay = true
                                 )
                                 Surface(
-                                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
                                     shape = RoundedCornerShape(50),
                                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
                                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
@@ -2854,7 +2854,11 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         LandscapeModeOption(
                                             title = mode,
                                             selected = selectedLandscapeMode == mode,
-                                            onClick = { selectedLandscapeMode = mode }
+                                            onClick = {
+                                                selectedLandscapeMode = mode
+                                                selectedTab = 0
+                                                showLandscapeMenu = true
+                                            }
                                         )
                                     }
                                     Spacer(modifier = Modifier.height(4.dp))
@@ -2917,7 +2921,11 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 LandscapeModeOption(
                                     title = mode,
                                     selected = selectedLandscapeMode == mode,
-                                    onClick = { selectedLandscapeMode = mode }
+                                    onClick = {
+                                                selectedLandscapeMode = mode
+                                                selectedTab = 0
+                                                showLandscapeMenu = true
+                                            }
                                 )
                             }
                             item {
