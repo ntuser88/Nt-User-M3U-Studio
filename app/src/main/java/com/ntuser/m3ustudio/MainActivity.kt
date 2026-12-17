@@ -3536,20 +3536,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis
                                                         )
-                                                        if (qualityTag.isNotBlank()) {
-                                                            Surface(
-                                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                                                                shape = RoundedCornerShape(4.dp)
-                                                            ) {
-                                                                Text(
-                                                                    qualityTag,
-                                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
-                                                                    style = MaterialTheme.typography.labelSmall,
-                                                                    color = MaterialTheme.colorScheme.primary,
-                                                                    fontWeight = FontWeight.Bold
-                                                                )
-                                                            }
-                                                        }
                                                         if (isCurrent) {
                                                             Text("●", color = MaterialTheme.colorScheme.primary,
                                                                 style = MaterialTheme.typography.labelSmall)
@@ -3921,20 +3907,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis
                                                         )
-                                                        if (qualityTag.isNotBlank()) {
-                                                            Surface(
-                                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                                                                shape = RoundedCornerShape(4.dp)
-                                                            ) {
-                                                                Text(
-                                                                    qualityTag,
-                                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
-                                                                    style = MaterialTheme.typography.labelSmall,
-                                                                    color = MaterialTheme.colorScheme.primary,
-                                                                    fontWeight = FontWeight.Bold
-                                                                )
-                                                            }
-                                                        }
                                                         if (isCurrent) {
                                                             Text("●", color = MaterialTheme.colorScheme.primary,
                                                                 style = MaterialTheme.typography.labelSmall)
