@@ -71,6 +71,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import java.util.UUID
 import java.net.HttpURLConnection
 import java.net.URL
@@ -1040,9 +1042,9 @@ fun M3UStudioApp() {
             try {
                 // Semak lima saluran serentak supaya proses lebih pantas.
                 for (batch in channels.chunked(5)) {
-                    val results = kotlinx.coroutines.coroutineScope {
+                    val results = coroutineScope {
                         batch.map { channel ->
-                            kotlinx.coroutines.async {
+                            async {
                                 val result = try {
                                     M3uStreamChecker.check(channel)
                                 } catch (e: CancellationException) {
