@@ -107,7 +107,7 @@ private fun extractChannelNumberFromName(name: String): Int? {
 private fun isLocalNumberingChannel(channel: M3uChannel): Boolean {
     if (M3uCategory.normalizeCategory(channel.category) == "Local") return true
     // Sesetengah saluran Astro/Malaysia dikesan sebagai Sports atau News.
-    return Regex("""\\b(?:astro|rtm|tv1|tv2|tv3|tv6|tv9|tvs|8tv|ntv7|bernama|okei)\\b|tv\\s*okey|didik\\s*tv|tv\\s*alhijrah""")
+    return Regex("""\b(?:astro|rtm|tv1|tv2|tv3|tv6|tv9|tvs|8tv|ntv7|bernama|okei)\b|tv\s*okey|didik\s*tv|tv\s*alhijrah""")
         .containsMatchIn(channel.name.lowercase())
 }
 
