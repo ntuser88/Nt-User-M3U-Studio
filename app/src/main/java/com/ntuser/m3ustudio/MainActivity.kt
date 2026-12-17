@@ -6343,7 +6343,6 @@ private fun MinimalEmptyState(message: String) {
 // DIALOG SUSUNAN KATEGORI
 // =====================================================
 
-@Composable
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CategoryOrderDialog(
