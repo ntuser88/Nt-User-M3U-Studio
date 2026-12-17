@@ -1263,14 +1263,27 @@ fun M3UStudioApp() {
     if (showExitConfirmation) {
         AlertDialog(
             onDismissRequest = { showExitConfirmation = false },
-            title = { Text("Tutup aplikasi?") },
-            text = { Text("Adakah anda pasti mahu keluar daripada aplikasi?") },
+            title = { Text("Keluar daripada aplikasi?") },
+            text = {
+                Text("Pilih sama ada mahu menutup aplikasi atau minimize supaya main balik boleh diteruskan di latar belakang.")
+            },
             confirmButton = {
-                TextButton(onClick = {
-                    showExitConfirmation = false
-                    activity?.finish()
-                }) {
-                    Text("Ya, keluar")
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = {
+                        showExitConfirmation = false
+                        activity?.moveTaskToBack(true)
+                    }) {
+                        Text("Minimize")
+                    }
+                    TextButton(onClick = {
+                        showExitConfirmation = false
+                        activity?.finish()
+                    }) {
+                        Text("Ya, keluar")
+                    }
                 }
             },
             dismissButton = {
