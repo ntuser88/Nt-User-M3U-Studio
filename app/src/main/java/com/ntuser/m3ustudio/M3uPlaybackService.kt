@@ -1,5 +1,6 @@
 package com.ntuser.m3ustudio
 
+import android.content.Intent
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -19,6 +20,15 @@ class M3uPlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
         return mediaSession
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // Jangan hentikan sesi media apabila pengguna menutup paparan aplikasi
+        // atau membuang task daripada senarai Recent Apps ketika audio sedang dimainkan.
+        if (mediaSession?.player?.isPlaying == true) {
+            return
+        }
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {
