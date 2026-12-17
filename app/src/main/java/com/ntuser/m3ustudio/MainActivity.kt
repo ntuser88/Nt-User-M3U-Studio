@@ -362,6 +362,19 @@ fun M3UStudioApp() {
     var showCheckButton by remember { mutableStateOf(featurePrefs.getBoolean("show_check", true)) }
     var showEditButton by remember { mutableStateOf(featurePrefs.getBoolean("show_edit", true)) }
     var backgroundPlayerEnabled by remember { mutableStateOf(featurePrefs.getBoolean("background_player", true)) }
+    var selectedLandscapeMode by remember {
+        mutableStateOf(featurePrefs.getString("landscape_mode", "Classic Split") ?: "Classic Split")
+    }
+    val landscapeModeOptions = listOf(
+        "Classic Split", "Cinema Mode", "Dashboard Mode", "Channel Focus", "Minimal Floating"
+    )
+    val landscapeListWeight = when (selectedLandscapeMode) {
+        "Cinema Mode" -> 0.28f
+        "Dashboard Mode" -> 0.50f
+        "Channel Focus" -> 0.62f
+        "Minimal Floating" -> 0.32f
+        else -> 0.40f
+    }
 
     val categoryPrefs = remember {
         context.getSharedPreferences("m3u_studio_category_order", android.content.Context.MODE_PRIVATE)
@@ -399,6 +412,9 @@ fun M3UStudioApp() {
             .putBoolean("show_edit", showEditButton)
             .putBoolean("background_player", backgroundPlayerEnabled)
             .apply()
+    }
+    LaunchedEffect(selectedLandscapeMode) {
+        featurePrefs.edit().putString("landscape_mode", selectedLandscapeMode).apply()
     }
 
     LaunchedEffect(isFullscreen) {
@@ -1462,11 +1478,12 @@ fun M3UStudioApp() {
                                 onFullscreen = {
                                     selectedTab = 0
                                     isFullscreen = true
-                                }
+                                },
+                                compact = selectedLandscapeMode == "Minimal Floating"
                             )
                             // PANEL KIRI: MENU SALURAN
                             Column(
-                                modifier = Modifier.weight(0.40f).fillMaxHeight(),
+                                modifier = Modifier.weight(landscapeListWeight).fillMaxHeight(),
                                 verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
                                 // BAR LANDSКAP: CARIAN 50% + MAKLUMAT SALURAN 50%
@@ -1809,7 +1826,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                             }
                             // PANEL KANAN: VIDEO PLAYER - 60%
                             Box(
-                                modifier = Modifier.weight(0.60f).fillMaxHeight()
+                                modifier = Modifier.weight(1f - landscapeListWeight).fillMaxHeight()
                                     .background(Color.Black)
                             ) {
                                 VideoPlayerPanel(
@@ -2810,6 +2827,16 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 Column(
                                     modifier = Modifier.weight(1f).fillMaxHeight()
                                 ) {
+                                    Text("Mod Paparan Landskap", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    Text("Pilih susun atur apabila telefon dalam keadaan landskap.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    landscapeModeOptions.forEach { mode ->
+                                        LandscapeModeOption(
+                                            title = mode,
+                                            selected = selectedLandscapeMode == mode,
+                                            onClick = { selectedLandscapeMode = mode }
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
                                     Text("Kawalan Paparan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                     FeatureToggleRow("Butang LIVE/DEAD", "Papar kawalan status saluran", showLiveDeadButton) { showLiveDeadButton = it }
                                     FeatureToggleRow("Jenis saluran", "Papar HLS, DASH, MP4 dan lain-lain", showStreamType) { showStreamType = it }
@@ -2856,6 +2883,20 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     "Tukar warna paparan aplikasi mengikut pilihan anda.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            item {
+                                Text("Mod Paparan Landskap", style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold)
+                                Text("Pilih susun atur apabila telefon dalam keadaan landskap.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            items(landscapeModeOptions) { mode ->
+                                LandscapeModeOption(
+                                    title = mode,
+                                    selected = selectedLandscapeMode == mode,
+                                    onClick = { selectedLandscapeMode = mode }
                                 )
                             }
                             item {
@@ -3710,10 +3751,11 @@ private fun PlaylistChannelRow(
 private fun LandscapeNavRail(
     selectedTab: Int,
     onTabSelected: (Int) -> Unit,
-    onFullscreen: (() -> Unit)? = null
+    onFullscreen: (() -> Unit)? = null,
+    compact: Boolean = false
 ) {
     Surface(
-        modifier = Modifier.width(68.dp).fillMaxHeight(),
+        modifier = Modifier.width(if (compact) 52.dp else 68.dp).fillMaxHeight(),
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
@@ -3766,6 +3808,42 @@ private fun LandscapeNavRail(
                             style = MaterialTheme.typography.labelSmall)
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LandscapeModeOption(
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(8.dp),
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer
+            else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            if (selected) 1.5.dp else 0.7.dp,
+            if (selected) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.outline
+        )
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 1.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            RadioButton(selected = selected, onClick = onClick)
+            Text(
+                title,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+            )
+            if (selected) {
+                Text("AKTIF", color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
             }
         }
     }
