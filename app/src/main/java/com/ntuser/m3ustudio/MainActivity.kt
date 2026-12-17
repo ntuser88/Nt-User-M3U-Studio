@@ -229,7 +229,8 @@ private val studioThemes = listOf(
     "Ocean Blue", "Emerald Green", "Royal Purple",
     "Sunset Orange", "Rose Pink", "Midnight Dark",
     "Ocean Neon", "Emerald Glow", "Royal Neon",
-    "Sunset Glow", "Rose Neon", "Midnight Gold"
+    "Sunset Glow", "Rose Neon", "Midnight Gold",
+    "Velvet Studio", "Midnight Cyan", "Graphite Emerald"
 )
 
 private fun studioColorScheme(theme: String): ColorScheme {
@@ -335,6 +336,42 @@ private fun studioColorScheme(theme: String): ColorScheme {
             onSurfaceVariant = Color(0xFFD9C99C), outline = Color(0xFF625333)
         )
 
+        "Velvet Studio" -> darkColorScheme(
+            primary = Color(0xFFA855F7), onPrimary = Color(0xFF240B3A),
+            primaryContainer = Color(0xFF9333EA), onPrimaryContainer = Color(0xFFE9D5FF),
+            secondary = Color(0xFF9333EA), onSecondary = Color(0xFFE9D5FF),
+            secondaryContainer = Color(0xFFA855F7), onSecondaryContainer = Color(0xFF1B0B2B),
+            background = Color(0xFF0C0814), surface = Color(0xFF171026),
+            surfaceVariant = Color(0xFF2B1F42),
+            onBackground = Color(0xFFF3E8FF), onSurface = Color(0xFFF3E8FF),
+            onSurfaceVariant = Color(0xFFC4B5D8), outline = Color(0xFF2B1F42),
+            error = Color(0xFFF87171), onError = Color(0xFF2B0B0B)
+        )
+
+        "Midnight Cyan" -> darkColorScheme(
+            primary = Color(0xFF22D3EE), onPrimary = Color(0xFF00313A),
+            primaryContainer = Color(0xFF06B6D4), onPrimaryContainer = Color(0xFFE0FCFF),
+            secondary = Color(0xFF06B6D4), onSecondary = Color(0xFF002F38),
+            secondaryContainer = Color(0xFF164E63), onSecondaryContainer = Color(0xFFCFFAFE),
+            background = Color(0xFF090D16), surface = Color(0xFF111827),
+            surfaceVariant = Color(0xFF1F2937),
+            onBackground = Color(0xFFE5F7FA), onSurface = Color(0xFFE5F7FA),
+            onSurfaceVariant = Color(0xFFCBD5E1), outline = Color(0xFF1F2937),
+            error = Color(0xFFF87171), onError = Color(0xFF3B0A0A)
+        )
+
+        "Graphite Emerald" -> darkColorScheme(
+            primary = Color(0xFF34D399), onPrimary = Color(0xFF003B2B),
+            primaryContainer = Color(0xFF10B981), onPrimaryContainer = Color(0xFFD1FAE5),
+            secondary = Color(0xFF10B981), onSecondary = Color(0xFF003B2B),
+            secondaryContainer = Color(0xFF064E3B), onSecondaryContainer = Color(0xFFD1FAE5),
+            background = Color(0xFF0A0F0D), surface = Color(0xFF121B17),
+            surfaceVariant = Color(0xFF21312A),
+            onBackground = Color(0xFFE6F5EC), onSurface = Color(0xFFE6F5EC),
+            onSurfaceVariant = Color(0xFFB7CFC1), outline = Color(0xFF21312A),
+            error = Color(0xFFFB7185), onError = Color(0xFF3B0714)
+        )
+
         else -> lightColorScheme(
             primary = Color(0xFF1769C2), onPrimary = Color.White,
             secondary = Color(0xFF00A6A6), background = Color(0xFFF1F6FC),
@@ -358,6 +395,9 @@ private fun themePreviewColor(theme: String): Color = when (theme) {
     "Sunset Glow" -> Color(0xFFFF9B54)
     "Rose Neon" -> Color(0xFFFF70B5)
     "Midnight Gold" -> Color(0xFFFFD166)
+    "Velvet Studio" -> Color(0xFFA855F7)
+    "Midnight Cyan" -> Color(0xFF22D3EE)
+    "Graphite Emerald" -> Color(0xFF34D399)
     else -> Color(0xFF1769C2)
 }
 
