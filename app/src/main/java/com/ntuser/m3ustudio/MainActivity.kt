@@ -1692,22 +1692,43 @@ fun M3UStudioApp() {
                 },
                 bottomBar = {
                     if (!isFullscreen && !isLandscape) {
+                        var playerNavFocused by remember { mutableStateOf(false) }
+                        var playlistNavFocused by remember { mutableStateOf(false) }
+                        var settingsNavFocused by remember { mutableStateOf(false) }
                         NavigationBar(tonalElevation = 0.dp) {
                             NavigationBarItem(
                                 selected = selectedTab == 0,
                                 onClick = { selectedTab = 0 },
+                                modifier = Modifier.onFocusChanged { playerNavFocused = it.isFocused },
+                                colors = NavigationBarItemDefaults.colors(
+                                    indicatorColor = if (playerNavFocused) Color(0xFF006B80) else MaterialTheme.colorScheme.secondaryContainer,
+                                    selectedIconColor = Color.White,
+                                    selectedTextColor = Color.White
+                                ),
                                 icon = { Text("▶") },
                                 label = { Text("Player") }
                             )
                             NavigationBarItem(
                                 selected = selectedTab == 1,
                                 onClick = { selectedTab = 1 },
+                                modifier = Modifier.onFocusChanged { playlistNavFocused = it.isFocused },
+                                colors = NavigationBarItemDefaults.colors(
+                                    indicatorColor = if (playlistNavFocused) Color(0xFF006B80) else MaterialTheme.colorScheme.secondaryContainer,
+                                    selectedIconColor = Color.White,
+                                    selectedTextColor = Color.White
+                                ),
                                 icon = { Text("≡") },
                                 label = { Text("Playlist") }
                             )
                             NavigationBarItem(
                                 selected = selectedTab == 2,
                                 onClick = { selectedTab = 2 },
+                                modifier = Modifier.onFocusChanged { settingsNavFocused = it.isFocused },
+                                colors = NavigationBarItemDefaults.colors(
+                                    indicatorColor = if (settingsNavFocused) Color(0xFF006B80) else MaterialTheme.colorScheme.secondaryContainer,
+                                    selectedIconColor = Color.White,
+                                    selectedTextColor = Color.White
+                                ),
                                 icon = { Text("⚙") },
                                 label = { Text("Settings") }
                             )
