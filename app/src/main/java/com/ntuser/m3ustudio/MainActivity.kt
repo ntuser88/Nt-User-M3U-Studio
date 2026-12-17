@@ -172,7 +172,22 @@ private fun assignChannelNumbers(
         assign(index, null)
     }
 
-    return result
+    // Pemeriksaan akhir bebas: pastikan tiada nombor berulang walaupun
+    // beberapa saluran mempunyai nama/pemetaan Astro yang sama atau nombor manual bertindih.
+    val finalUsedNumbers = mutableSetOf<Int>()
+    var fallbackNumber = 1
+    return result.map { channel ->
+        val currentNumber = channel.channelNumber
+        if (currentNumber > 0 && finalUsedNumbers.add(currentNumber)) {
+            channel
+        } else {
+            while (fallbackNumber in finalUsedNumbers) fallbackNumber++
+            val uniqueNumber = fallbackNumber
+            finalUsedNumbers.add(uniqueNumber)
+            fallbackNumber++
+            channel.copy(channelNumber = uniqueNumber)
+        }
+    }
 }
 
 class MainActivity : ComponentActivity() {
