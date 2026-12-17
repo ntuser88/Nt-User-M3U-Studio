@@ -1537,6 +1537,23 @@ fun M3UStudioApp() {
                                     showStatusOverlay = true
                                 )
                                 Surface(
+                                    modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                                ) {
+                                    IconButton(
+                                        onClick = { selectedTab = 2 },
+                                        modifier = Modifier.size(42.dp)
+                                    ) {
+                                        Text(
+                                            "⚙",
+                                            style = MaterialTheme.typography.titleLarge,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                                Surface(
                                     modifier = Modifier.align(Alignment.BottomCenter)
                                         .fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                                     shape = RoundedCornerShape(16.dp),
