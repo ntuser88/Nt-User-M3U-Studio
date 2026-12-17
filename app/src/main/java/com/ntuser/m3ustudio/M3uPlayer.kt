@@ -867,7 +867,13 @@ object M3uPlayer {
             multiViewPlayer = ExoPlayer.Builder(app)
                 .setMediaSourceFactory(mediaSourceFactory)
                 .build()
-                .apply { repeatMode = Player.REPEAT_MODE_OFF }
+                .apply {
+                    repeatMode = Player.REPEAT_MODE_OFF
+                    volume = 0f
+                    trackSelectionParameters = trackSelectionParameters.buildUpon()
+                        .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+                        .build()
+                }
         }
         return multiViewPlayer!!
     }
@@ -911,6 +917,11 @@ object M3uPlayer {
                 .build()
 
             val secondPlayer = getMultiViewPlayer(context)
+            secondPlayer.volume = 0f
+            secondPlayer.trackSelectionParameters =
+                secondPlayer.trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+                    .build()
             secondPlayer.stop()
             secondPlayer.clearMediaItems()
             secondPlayer.setMediaSource(mediaSourceFactory.createMediaSource(mediaItem))
