@@ -756,6 +756,7 @@ fun M3UStudioApp() {
         }
     }
     var multiViewSearch by remember { mutableStateOf("") }
+    var richCenterSearch by remember { mutableStateOf("") }
     var multiViewFilter by remember { mutableStateOf("Semua") }
     var showMultiViewLayoutMenu by remember { mutableStateOf(false) }
     var showPlaybackError by remember { mutableStateOf(false) }
@@ -2272,6 +2273,37 @@ fun M3UStudioApp() {
                                             modifier = Modifier.fillMaxSize(),
                                             showStatusOverlay = true
                                         )
+                                        playingChannel?.let { channel ->
+                                            Surface(
+                                                modifier = Modifier.align(Alignment.BottomStart)
+                                                    .fillMaxWidth().padding(8.dp),
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = Color(0xD910101A),
+                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f))
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Column(Modifier.weight(1f)) {
+                                                        Text(channel.name, color = Color.White,
+                                                            style = MaterialTheme.typography.titleSmall,
+                                                            fontWeight = FontWeight.Bold, maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis)
+                                                        Text("CH ${channel.channelNumber}  •  Siaran langsung",
+                                                            color = Color(0xFFCBD5E1),
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            maxLines = 1)
+                                                    }
+                                                    Text(
+                                                        if (M3uPlayer.playbackError.value.isNotBlank()) "RALAT" else "● LIVE",
+                                                        color = if (M3uPlayer.playbackError.value.isNotBlank()) Color(0xFFF87171) else Color(0xFF4ADE80),
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                     Surface(
                                         modifier = Modifier.fillMaxWidth().height(58.dp),
@@ -3018,7 +3050,7 @@ fun M3UStudioApp() {
                                     compact = true
                                 )
                                 Surface(
-                                    modifier = Modifier.weight(0.23f).fillMaxHeight(),
+                                    modifier = Modifier.weight(0.20f).fillMaxHeight(),
                                     shape = RoundedCornerShape(12.dp),
                                     color = MaterialTheme.colorScheme.surface,
                                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
@@ -3039,13 +3071,26 @@ fun M3UStudioApp() {
                                             }
                                             LandscapeCategorySelector()
                                         }
-                                        Spacer(Modifier.height(6.dp))
+                                        OutlinedTextField(
+                                            value = richCenterSearch,
+                                            onValueChange = { richCenterSearch = it },
+                                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                                            placeholder = { Text("Cari saluran...", style = MaterialTheme.typography.labelSmall) },
+                                            singleLine = true,
+                                            textStyle = MaterialTheme.typography.labelSmall,
+                                            shape = RoundedCornerShape(9.dp)
+                                        )
+                                        Spacer(Modifier.height(5.dp))
+                                        val richCenterChannels = playerChannels.filter {
+                                            richCenterSearch.isBlank() || it.name.contains(richCenterSearch, ignoreCase = true) ||
+                                                it.channelNumber.toString().contains(richCenterSearch)
+                                        }
                                         LazyColumn(
                                             state = playerListState,
                                             modifier = Modifier.weight(1f).fillMaxWidth(),
-                                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
-                                            items(playerChannels, key = { it.id }) { channel ->
+                                            items(richCenterChannels, key = { it.id }) { channel ->
                                                 Surface(
                                                     modifier = Modifier.fillMaxWidth()
                                                         .heightIn(min = 48.dp)
@@ -3068,7 +3113,9 @@ fun M3UStudioApp() {
                                                             AsyncImage(
                                                                 model = channel.logo,
                                                                 contentDescription = "Logo " + channel.name,
-                                                                modifier = Modifier.size(30.dp),
+                                                                modifier = Modifier.size(30.dp)
+                                                                    .background(Color.White.copy(alpha = 0.045f), RoundedCornerShape(6.dp))
+                                                                    .padding(2.dp),
                                                                 contentScale = ContentScale.Fit
                                                             )
                                                         } else {
@@ -3092,11 +3139,18 @@ fun M3UStudioApp() {
                                                                 maxLines = 2,
                                                                 overflow = TextOverflow.Ellipsis
                                                             )
-                                                            Text(
-                                                                "${channel.channelNumber}",
-                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                                style = MaterialTheme.typography.labelSmall
-                                                            )
+                                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                                Text(
+                                                                    "${channel.channelNumber}",
+                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                    style = MaterialTheme.typography.labelSmall
+                                                                )
+                                                                if (playingChannel?.id == channel.id) {
+                                                                    Text("  •  PLAYING", color = Color(0xFF22C55E),
+                                                                        style = MaterialTheme.typography.labelSmall,
+                                                                        fontWeight = FontWeight.Bold)
+                                                                }
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -3105,7 +3159,7 @@ fun M3UStudioApp() {
                                     }
                                 }
                                 Column(
-                                    modifier = Modifier.weight(0.52f).fillMaxHeight()
+                                    modifier = Modifier.weight(0.57f).fillMaxHeight()
                                         .background(Color.Black, RoundedCornerShape(12.dp))
                                 ) {
                                     if (showPlayingChannelInfo) {
@@ -3163,7 +3217,7 @@ fun M3UStudioApp() {
                                     }
                                 }
                                 Surface(
-                                    modifier = Modifier.weight(0.25f).fillMaxHeight(),
+                                    modifier = Modifier.weight(0.23f).fillMaxHeight(),
                                     shape = RoundedCornerShape(12.dp),
                                     color = MaterialTheme.colorScheme.surface,
                                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
@@ -3257,7 +3311,19 @@ fun M3UStudioApp() {
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Spacer(Modifier.weight(1f))
-                                        Text("Panel maklumat ini memaparkan status pemain dan statistik playlist.",
+                                        HorizontalDivider()
+                                        Text("STATUS PEMAIN", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            if (M3uPlayer.playbackError.value.isNotBlank()) M3uPlayer.playbackError.value
+                                            else M3uPlayer.playbackStatus.value,
+                                            color = if (M3uPlayer.playbackError.value.isNotBlank()) MaterialTheme.colorScheme.error
+                                                else MaterialTheme.colorScheme.onSurface,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 3,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text("EPG tidak tersedia daripada playlist ini.",
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             style = MaterialTheme.typography.labelSmall)
                                     }
@@ -6517,8 +6583,8 @@ private fun LandscapeNavRail(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Text("NT", color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+            Text("▣", color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
             listOf(Triple(0, "▶", "Player"), Triple(1, "≡", "Playlist"), Triple(2, "⚙", "Setting"))
                 .forEach { item ->
                     val selected = selectedTab == item.first
