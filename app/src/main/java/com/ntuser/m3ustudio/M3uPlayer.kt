@@ -30,6 +30,7 @@ import java.util.UUID
 object M3uPlayer {
 
     private var player: ExoPlayer? = null
+    private var multiViewPlayer: ExoPlayer? = null
     private var appContext: Context? = null
     private var mediaHttpFactory: DefaultHttpDataSource.Factory? = null
     private var drmHttpFactory: DefaultHttpDataSource.Factory? = null
@@ -849,14 +850,100 @@ object M3uPlayer {
     }
 
     // ---------------------------------------------------------
+    // PEMAIN KEDUA UNTUK MOD MULTI-VIEW
+    // ---------------------------------------------------------
+
+    fun getMultiViewPlayer(context: Context): ExoPlayer {
+        if (multiViewPlayer == null) {
+            val app = context.applicationContext
+            val httpFactory = createHttpFactory(emptyMap())
+            val dataSourceFactory = DefaultDataSource.Factory(app, httpFactory)
+            val drmProvider = DefaultDrmSessionManagerProvider().apply {
+                setDrmHttpDataSourceFactory(httpFactory)
+            }
+            val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
+                .setDrmSessionManagerProvider(drmProvider)
+
+            multiViewPlayer = ExoPlayer.Builder(app)
+                .setMediaSourceFactory(mediaSourceFactory)
+                .build()
+                .apply { repeatMode = Player.REPEAT_MODE_OFF }
+        }
+        return multiViewPlayer!!
+    }
+
+    fun playMultiView(context: Context, channel: M3uChannel) {
+        try {
+            val (url, pipeHeaders) = splitPipeUrlAndHeaders(channel.url)
+            if (
+                !url.startsWith("http://", true) &&
+                !url.startsWith("https://", true) &&
+                !url.startsWith("file://", true) &&
+                !url.startsWith("content://", true)
+            ) {
+                Toast.makeText(context, "URI saluran kedua tidak sah", Toast.LENGTH_SHORT).show()
+                return
+            }
+
+            val mediaHeaders = buildMediaHeaders(channel, pipeHeaders)
+            val drmHeaders = buildDrmLicenseHeaders(channel)
+            val mediaHttp = createHttpFactory(mediaHeaders)
+            val drmHttp = createHttpFactory(drmHeaders)
+            val dataSourceFactory = DefaultDataSource.Factory(context.applicationContext, mediaHttp)
+            val drmProvider = DefaultDrmSessionManagerProvider().apply {
+                setDrmHttpDataSourceFactory(drmHttp)
+            }
+            val prepared = prepareDrmTarget(url, channel, drmHeaders)
+            val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory).apply {
+                if (prepared.localClearKeySessionManager != null) {
+                    setDrmSessionManagerProvider { prepared.localClearKeySessionManager }
+                } else {
+                    setDrmSessionManagerProvider(drmProvider)
+                }
+            }
+            val mediaItem = prepared.mediaItem.buildUpon()
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(channel.name)
+                        .setArtist("NT-User M3U Studio • Multi-View")
+                        .build()
+                )
+                .build()
+
+            val secondPlayer = getMultiViewPlayer(context)
+            secondPlayer.stop()
+            secondPlayer.clearMediaItems()
+            secondPlayer.setMediaSource(mediaSourceFactory.createMediaSource(mediaItem))
+            secondPlayer.prepare()
+            secondPlayer.play()
+        } catch (_: Exception) {
+            Toast.makeText(
+                context,
+                "Pemain kedua gagal menyediakan saluran.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    fun stopMultiView() {
+        try {
+            multiViewPlayer?.stop()
+            multiViewPlayer?.clearMediaItems()
+        } catch (_: Exception) {
+        }
+    }
+
+    // ---------------------------------------------------------
     // KAWALAN PEMAIN
     // ---------------------------------------------------------
 
     fun pause() {
         player?.pause()
+        multiViewPlayer?.pause()
     }
 
     fun stop() {
+        stopMultiView()
         try {
             player?.stop()
             player?.clearMediaItems()
@@ -875,6 +962,13 @@ object M3uPlayer {
     }
 
     fun release() {
+        try {
+            multiViewPlayer?.stop()
+            multiViewPlayer?.clearMediaItems()
+            multiViewPlayer?.release()
+        } catch (_: Exception) {
+        }
+        multiViewPlayer = null
         try {
             player?.stop()
             player?.clearMediaItems()
