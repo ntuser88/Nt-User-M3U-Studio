@@ -92,134 +92,17 @@ import java.util.UUID
 import java.net.HttpURLConnection
 import java.net.URL
 
-private fun extractChannelNumberFromName(name: String): Int? {
-    val matches = Regex("""\d{1,6}""").findAll(name)
-    for (match in matches) {
-        val number = match.value.toIntOrNull() ?: continue
-        if (number <= 0) continue
-
-        // Abaikan angka resolusi seperti 4K, 1080p dan 1080i.
-        val suffix = name.getOrNull(match.range.last + 1)
-        if (suffix != null && suffix.lowercaseChar() in setOf('k', 'p', 'i')) continue
-
-        return number
-    }
-    return null
-}
-
-private fun isLocalNumberingChannel(channel: M3uChannel): Boolean {
-    if (M3uCategory.normalizeCategory(channel.category) == "Local") return true
-    // Sesetengah saluran Astro/Malaysia dikesan sebagai Sports atau News.
-    return Regex("""\b(?:astro|rtm|tv1|tv2|tv3|tv6|tv9|tvs|8tv|ntv7|bernama|okei)\b|tv\s*okey|didik\s*tv|tv\s*alhijrah""")
-        .containsMatchIn(channel.name.lowercase())
-}
-
-private fun assignChannelNumbers(
-    input: List<M3uChannel>,
-    manualChannelIds: Set<String>,
-    forceSequentialByCategory: Boolean = false
-): List<M3uChannel> {
-    if (forceSequentialByCategory) {
-        val counters = mutableMapOf<String, Int>()
-        return input.map { channel ->
-            val category = M3uCategory.normalizeCategory(channel.category)
-                .ifBlank { "Uncategorized" }
-            val number = (counters[category] ?: 0) + 1
-            counters[category] = number
-            if (channel.channelNumber == number) channel
-            else channel.copy(channelNumber = number)
-        }
-    }
-
-    // Setiap kategori mempunyai ruang nombor sendiri bermula daripada 1.
-    val numberedById = input
-        .groupBy { channel ->
-            M3uCategory.normalizeCategory(channel.category).ifBlank { "Uncategorized" }
-        }
-        .values
-        .flatMap { categoryChannels ->
-            assignChannelNumbersWithinCategory(categoryChannels, manualChannelIds)
-        }
-        .associateBy { it.id }
-    return input.map { numberedById[it.id] ?: it }
-}
-
-private fun assignChannelNumbersWithinCategory(
-    input: List<M3uChannel>,
-    manualChannelIds: Set<String>
-): List<M3uChannel> {
-    val result = input.toMutableList()
-    val mappedNumbers = input.map { AstroChannelNumbers.numberFor(it.name) }
-    val usedNumbers = mutableSetOf<Int>()
-    val assigned = BooleanArray(input.size)
-
-    var nextNumber = 1
-    fun allocate(preferred: Int?): Int {
-        if (preferred != null && preferred > 0 && usedNumbers.add(preferred)) {
-            return preferred
-        }
-        while (nextNumber in usedNumbers) nextNumber++
-        return nextNumber.also {
-            usedNumbers.add(it)
-            nextNumber++
-        }
-    }
-
-    fun assign(index: Int, preferred: Int?) {
-        val channel = input[index]
-        val number = allocate(preferred)
-        result[index] = if (channel.channelNumber == number) channel
-            else channel.copy(channelNumber = number)
-        assigned[index] = true
-    }
-
-    // Utamakan nombor yang ditetapkan secara manual.
-    input.indices.filter { input[it].id in manualChannelIds }.forEach { index ->
-        assign(index, input[index].channelNumber.takeIf { it > 0 })
-    }
-
-    // Kekalkan nombor sedia ada bagi saluran bukan kategori Local.
-    input.indices.filter {
-        !assigned[it] && mappedNumbers[it] == null &&
-            !isLocalNumberingChannel(input[it])
-    }.forEach { index ->
-        assign(index, input[index].channelNumber.takeIf { it > 0 })
-    }
-
-    // Pemetaan rasmi Astro/Malaysia diberi keutamaan seterusnya.
-    input.indices.filter { !assigned[it] && mappedNumbers[it] != null }.forEach { index ->
-        assign(index, mappedNumbers[index])
-    }
-
-    // Saluran Local lain menggunakan nombor pada nama atau nombor asal.
-    input.indices.filter {
-        !assigned[it] && isLocalNumberingChannel(input[it])
-    }.forEach { index ->
-        val preferred = extractChannelNumberFromName(input[index].name)
-            ?: input[index].channelNumber.takeIf { it > 0 }
-        assign(index, preferred)
-    }
-
-    // Pastikan semua saluran mempunyai nombor positif dan unik.
-    input.indices.filter { !assigned[it] }.forEach { index ->
-        assign(index, null)
-    }
-
-    // Pemeriksaan akhir bebas: pastikan tiada nombor berulang walaupun
-    // beberapa saluran mempunyai nama/pemetaan Astro yang sama atau nombor manual bertindih.
-    val finalUsedNumbers = mutableSetOf<Int>()
-    var fallbackNumber = 1
-    return result.map { channel ->
-        val currentNumber = channel.channelNumber
-        if (currentNumber > 0 && finalUsedNumbers.add(currentNumber)) {
-            channel
-        } else {
-            while (fallbackNumber in finalUsedNumbers) fallbackNumber++
-            val uniqueNumber = fallbackNumber
-            finalUsedNumbers.add(uniqueNumber)
-            fallbackNumber++
-            channel.copy(channelNumber = uniqueNumber)
-        }
+private fun assignChannelNumbers(input: List<M3uChannel>): List<M3uChannel> {
+    // Semua kategori menggunakan penomboran turutan tersendiri bermula 1.
+    // Susunan asal senarai dikekalkan; nombor nama saluran dan nombor lama diabaikan.
+    val counters = mutableMapOf<String, Int>()
+    return input.map { channel ->
+        val category = M3uCategory.normalizeCategory(channel.category)
+            .ifBlank { "Uncategorized" }
+        val number = (counters[category] ?: 0) + 1
+        counters[category] = number
+        if (channel.channelNumber == number) channel
+        else channel.copy(channelNumber = number)
     }
 }
 
@@ -650,11 +533,7 @@ fun M3UStudioApp() {
             loadedChannels to loadedPlaylists
         }
         val loadedChannels = startupData.first
-        val numberedChannels = assignChannelNumbers(
-            loadedChannels,
-            M3uStorage.loadManualChannelIds(context),
-            M3uStorage.isSequentialCategoryNumberingEnabled(context)
-        )
+        val numberedChannels = assignChannelNumbers(loadedChannels)
         channels = numberedChannels
         importedPlaylists = startupData.second
         if (loadedChannels != numberedChannels) {
@@ -792,11 +671,7 @@ fun M3UStudioApp() {
     }
 
     fun updateChannelsState(updated: List<M3uChannel>) {
-        val numbered = assignChannelNumbers(
-            updated,
-            M3uStorage.loadManualChannelIds(context),
-            M3uStorage.isSequentialCategoryNumberingEnabled(context)
-        )
+        val numbered = assignChannelNumbers(updated)
         channels = numbered
         val validIds = numbered.map { it.id }.toSet()
         selectedIds = selectedIds.intersect(validIds)
@@ -4258,7 +4133,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
 
                                     OutlinedButton(
                                         onClick = {
-                                            M3uStorage.setSequentialCategoryNumberingEnabled(context, true)
                                             updateChannelsState(channels)
                                             Toast.makeText(context, "Nombor saluran disusun 1, 2, 3 mengikut kategori", Toast.LENGTH_SHORT).show()
                                         },
@@ -4600,7 +4474,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 ) { Text(if (isProcessingPlaylist) "Memproses..." else "Auto Category") }
                                 OutlinedButton(
                                     onClick = {
-                                        M3uStorage.setSequentialCategoryNumberingEnabled(context, true)
                                         updateChannelsState(channels)
                                         Toast.makeText(context, "Nombor saluran disusun 1, 2, 3 mengikut kategori", Toast.LENGTH_SHORT).show()
                                     },
@@ -5257,7 +5130,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                     var name by remember { mutableStateOf(original.name) }
                     var url by remember { mutableStateOf(original.url) }
                     var category by remember { mutableStateOf(original.category) }
-                    var channelNumberText by remember { mutableStateOf(original.channelNumber.toString()) }
                     var userAgent by remember { mutableStateOf(original.userAgent) }
                     var referer by remember { mutableStateOf(original.referer) }
                     var customHeadersText by remember {
@@ -5304,15 +5176,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     keyboardOptions = KeyboardOptions(
                                         keyboardType = KeyboardType.Uri
                                     ),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                OutlinedTextField(
-                                    value = channelNumberText,
-                                    onValueChange = { channelNumberText = it.filter { ch -> ch.isDigit() }.take(6) },
-                                    label = { Text("Nombor Saluran") },
-                                    supportingText = { Text("Digunakan untuk pilih saluran melalui nombor remote TV.") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    singleLine = true,
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 OutlinedTextField(
@@ -5396,13 +5259,8 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                         confirmButton = {
                             TextButton(onClick = {
                                 val newUrl = url.trim()
-                                val newChannelNumber = channelNumberText.toIntOrNull()
-                                val channelUsingTargetNumber = channels.firstOrNull {
-                                    it.id != original.id && it.channelNumber == newChannelNumber
-                                }
                                 if (
                                     name.isNotBlank() &&
-                                    newChannelNumber != null && newChannelNumber > 0 &&
                                     (newUrl.startsWith("http://") ||
                                         newUrl.startsWith("https://"))
                                 ) {
@@ -5411,7 +5269,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     val updatedChannel = original.copy(
                                         name = name.trim(),
                                         url = newUrl,
-                                        channelNumber = newChannelNumber,
                                         category = category.trim().ifBlank {
                                             M3uCategory.detect(name)
                                         },
@@ -5423,16 +5280,10 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         drmHeaders = parsedDrmHeaders
                                     )
 
-                                    if (newChannelNumber != original.channelNumber) {
-                                        M3uStorage.setSequentialCategoryNumberingEnabled(context, false)
-                                        M3uStorage.markManualChannel(context, original.id)
-                                    }
                                     saveChannels(
                                         channels.map { channel ->
                                             when {
                                                 channel.id == original.id -> updatedChannel
-                                                channelUsingTargetNumber?.id == channel.id ->
-                                                    channel.copy(channelNumber = original.channelNumber)
                                                 else -> channel
                                             }
                                         }
