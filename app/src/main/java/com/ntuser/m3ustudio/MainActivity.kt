@@ -749,6 +749,12 @@ fun M3UStudioApp() {
     var hasRestoredLastChannel by remember { mutableStateOf(false) }
     var playingChannel by remember { mutableStateOf<M3uChannel?>(null) }
     var multiViewChannel by remember { mutableStateOf<M3uChannel?>(null) }
+    LaunchedEffect(selectedLandscapeMode, selectedTab, isLandscape) {
+        if (selectedLandscapeMode != "Multi-View" || selectedTab != 0 || !isLandscape) {
+            M3uPlayer.stopMultiView()
+            multiViewChannel = null
+        }
+    }
     var multiViewSearch by remember { mutableStateOf("") }
     var multiViewFilter by remember { mutableStateOf("Semua") }
     var showMultiViewLayoutMenu by remember { mutableStateOf(false) }
