@@ -29,6 +29,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.moveFocus
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusGroup
@@ -91,6 +100,22 @@ import kotlinx.coroutines.coroutineScope
 import java.util.UUID
 import java.net.HttpURLConnection
 import java.net.URL
+
+
+private fun Modifier.searchDpadNavigation(focusManager: FocusManager): Modifier =
+    this.onPreviewKeyEvent { event ->
+        if (event.type != KeyEventType.KeyDown) false
+        else {
+            val direction = when (event.key) {
+                Key.DirectionUp -> FocusDirection.Up
+                Key.DirectionDown -> FocusDirection.Down
+                Key.DirectionLeft -> FocusDirection.Left
+                Key.DirectionRight -> FocusDirection.Right
+                else -> null
+            }
+            direction?.let { focusManager.moveFocus(it) } ?: false
+        }
+    }
 
 private fun assignChannelNumbers(input: List<M3uChannel>): List<M3uChannel> {
     // Semua kategori menggunakan penomboran turutan tersendiri bermula 1.
@@ -362,6 +387,7 @@ private fun findActivity(context: android.content.Context): Activity? {
 fun M3UStudioApp() {
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
+    val searchFocusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val activity = remember(context) { findActivity(context) }
     val configuration = LocalConfiguration.current
@@ -3026,7 +3052,8 @@ fun M3UStudioApp() {
                                             value = channelSearch,
                                             onValueChange = { channelSearch = it },
                                             modifier = Modifier.weight(1f).fillMaxWidth()
-                                                .padding(vertical = 8.dp),
+                                                .padding(vertical = 8.dp)
+                                                .searchDpadNavigation(searchFocusManager),
                                             singleLine = true,
                                             textStyle = MaterialTheme.typography.labelSmall.copy(
                                                 color = MaterialTheme.colorScheme.onSurface
@@ -3394,7 +3421,8 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             value = channelSearch,
                                             onValueChange = { channelSearch = it },
                                             modifier = Modifier.weight(1f).fillMaxWidth()
-                                                .padding(vertical = 8.dp),
+                                                .padding(vertical = 8.dp)
+                                                .searchDpadNavigation(searchFocusManager),
                                             singleLine = true,
                                             textStyle = MaterialTheme.typography.labelSmall.copy(
                                                 color = MaterialTheme.colorScheme.onSurface
@@ -3832,7 +3860,8 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                             OutlinedTextField(
                                 value = channelSearch,
                                 onValueChange = { channelSearch = it },
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth()
+                                    .searchDpadNavigation(searchFocusManager),
                                 shape = RoundedCornerShape(12.dp),
                                 placeholder = { Text("Cari nombor, nama atau kategori...") },
                                  singleLine = true,
@@ -4268,7 +4297,8 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             value = searchQuery,
                                             onValueChange = { searchQuery = it },
                                             modifier = Modifier.weight(1f)
-                                                .heightIn(min = 52.dp),
+                                                .heightIn(min = 52.dp)
+                                                .searchDpadNavigation(searchFocusManager),
                                             shape = RoundedCornerShape(8.dp),
                                             placeholder = {
                                                  Text(
@@ -4489,7 +4519,8 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 OutlinedTextField(
                                     value = searchQuery,
                                     onValueChange = { searchQuery = it },
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.weight(1f)
+                                        .searchDpadNavigation(searchFocusManager),
                                     shape = RoundedCornerShape(12.dp),
                                     placeholder = { Text("Cari nombor, nama atau kategori...") },
                                      singleLine = true,
