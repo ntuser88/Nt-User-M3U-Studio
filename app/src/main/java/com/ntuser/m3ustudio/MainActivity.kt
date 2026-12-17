@@ -531,9 +531,20 @@ fun M3UStudioApp() {
     var playlistRenameName by remember { mutableStateOf("") }
 
     var searchQuery by remember { mutableStateOf("") }
+    var debouncedSearchQuery by remember { mutableStateOf("") }
     var selectedCategoryFilter by remember { mutableStateOf("Semua") }
     var channelSearch by remember { mutableStateOf("") }
+    var debouncedChannelSearch by remember { mutableStateOf("") }
     var showChannelSearch by remember { mutableStateOf(true) }
+
+    LaunchedEffect(searchQuery) {
+        delay(300)
+        debouncedSearchQuery = searchQuery.trim()
+    }
+    LaunchedEffect(channelSearch) {
+        delay(300)
+        debouncedChannelSearch = channelSearch.trim()
+    }
     var showStatusMenu by remember { mutableStateOf(false) }
     var sortMode by remember { mutableStateOf("A-Z") }
     var showSortMenu by remember { mutableStateOf(false) }
@@ -937,16 +948,17 @@ fun M3UStudioApp() {
     val playlistFilteredChannels = remember(
         playlistBaseChannels,
         selectedCategoryFilter,
-        searchQuery
+        debouncedSearchQuery
     ) {
         playlistBaseChannels.filter { channel ->
             val catName = channel.category.ifBlank { "Uncategorized" }
             val matchCat = selectedCategoryFilter == "Semua" ||
                 catName.equals(selectedCategoryFilter, ignoreCase = true)
-            val matchQuery = searchQuery.isBlank() ||
-                channel.name.contains(searchQuery, ignoreCase = true) ||
-                catName.contains(searchQuery, ignoreCase = true) ||
-                channel.url.contains(searchQuery, ignoreCase = true)
+            val matchQuery = debouncedSearchQuery.isBlank() ||
+                channel.channelNumber.toString().contains(debouncedSearchQuery) ||
+                channel.name.contains(debouncedSearchQuery, ignoreCase = true) ||
+                catName.contains(debouncedSearchQuery, ignoreCase = true) ||
+                channel.url.contains(debouncedSearchQuery, ignoreCase = true)
             matchCat && matchQuery
         }
     }
@@ -970,17 +982,18 @@ fun M3UStudioApp() {
     val playerChannels = remember(
         channels,
         selectedCategoryFilter,
-        channelSearch,
+        debouncedChannelSearch,
         sortMode
     ) {
         val filtered = channels.filter { channel ->
             val category = channel.category.ifBlank { "Uncategorized" }
             val matchesCategory = selectedCategoryFilter == "Semua" ||
                 category.equals(selectedCategoryFilter, ignoreCase = true)
-            val matchesSearch = channelSearch.isBlank() ||
-                channel.name.contains(channelSearch, ignoreCase = true) ||
-                category.contains(channelSearch, ignoreCase = true) ||
-                channel.url.contains(channelSearch, ignoreCase = true)
+            val matchesSearch = debouncedChannelSearch.isBlank() ||
+                channel.channelNumber.toString().contains(debouncedChannelSearch) ||
+                channel.name.contains(debouncedChannelSearch, ignoreCase = true) ||
+                category.contains(debouncedChannelSearch, ignoreCase = true) ||
+                channel.url.contains(debouncedChannelSearch, ignoreCase = true)
             matchesCategory && matchesSearch
         }
 
@@ -3663,10 +3676,16 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 onValueChange = { channelSearch = it },
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
-                                placeholder = {
-                                    Text("Cari saluran untuk dimainkan...")
-                                },
-                                singleLine = true
+                                placeholder = { Text("Cari nombor, nama atau kategori...") },
+                                 singleLine = true,
+                                 trailingIcon = {
+                                     if (channelSearch.isNotEmpty()) {
+                                         IconButton(
+                                             onClick = { channelSearch = "" },
+                                             modifier = Modifier.size(30.dp)
+                                         ) { Text("✕", style = MaterialTheme.typography.labelSmall) }
+                                     }
+                                 }
                             )
                             LazyColumn(
                                 modifier = Modifier.fillMaxWidth().weight(1f),
@@ -4030,13 +4049,21 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                 .heightIn(min = 52.dp),
                                             shape = RoundedCornerShape(8.dp),
                                             placeholder = {
-                                                Text(
-                                                    "⌕ Cari nama atau URL...",
-                                                    style = MaterialTheme.typography.bodySmall
-                                                )
-                                            },
-                                            textStyle = MaterialTheme.typography.bodySmall,
-                                            singleLine = true
+                                                 Text(
+                                                     "⌕ Cari nombor, nama atau kategori...",
+                                                     style = MaterialTheme.typography.bodySmall
+                                                 )
+                                             },
+                                             textStyle = MaterialTheme.typography.bodySmall,
+                                             singleLine = true,
+                                             trailingIcon = {
+                                                 if (searchQuery.isNotEmpty()) {
+                                                     IconButton(
+                                                         onClick = { searchQuery = "" },
+                                                         modifier = Modifier.size(30.dp)
+                                                     ) { Text("✕", style = MaterialTheme.typography.labelSmall) }
+                                                 }
+                                             }
                                         )
 
                                         Box {
@@ -4235,8 +4262,16 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     onValueChange = { searchQuery = it },
                                     modifier = Modifier.weight(1f),
                                     shape = RoundedCornerShape(12.dp),
-                                    placeholder = { Text("Cari nama atau URL...") },
-                                    singleLine = true
+                                    placeholder = { Text("Cari nombor, nama atau kategori...") },
+                                     singleLine = true,
+                                     trailingIcon = {
+                                         if (searchQuery.isNotEmpty()) {
+                                             IconButton(
+                                                 onClick = { searchQuery = "" },
+                                                 modifier = Modifier.size(30.dp)
+                                             ) { Text("✕", style = MaterialTheme.typography.labelSmall) }
+                                         }
+                                     }
                                 )
                                 Box {
                                     OutlinedButton(
