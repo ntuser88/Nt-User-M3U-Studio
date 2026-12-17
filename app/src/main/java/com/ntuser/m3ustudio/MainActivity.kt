@@ -17,6 +17,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.foundation.background
@@ -1124,16 +1126,6 @@ fun M3UStudioApp() {
                     playerView.setShutterBackgroundColor(android.graphics.Color.BLACK)
                 },
                 modifier = Modifier.fillMaxSize().background(Color.Black)
-            )
-
-            Box(
-                modifier = Modifier.fillMaxSize().clickable(
-                    indication = null,                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                ) {
-                    showPlayerControls = true
-                    playerControlsActivity++
-                    activePlayerView?.showController()
-                }
             )
 
             if (showPlayerControls) {
@@ -3828,17 +3820,27 @@ private fun TrackSelectionOverlayContent(
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                val switchProgress by animateFloatAsState(
+                                    targetValue = if (disabled) 0f else 1f,
+                                    animationSpec = androidx.compose.animation.core.tween(durationMillis = 180),
+                                    label = "subtitleSwitchPosition"
+                                )
+                                val switchColor by animateColorAsState(
+                                    targetValue = if (disabled) Color(0xFFE53935) else Color(0xFF2E7D32),
+                                    animationSpec = androidx.compose.animation.core.tween(durationMillis = 180),
+                                    label = "subtitleSwitchColor"
+                                )
                                 Canvas(modifier = Modifier.size(width = 32.dp, height = 18.dp)) {
-                                    val trackColor = if (disabled) Color(0xFFE53935) else Color(0xFF2E7D32)
                                     drawRoundRect(
-                                        color = trackColor,
+                                        color = switchColor,
                                         cornerRadius = CornerRadius(size.height / 2f)
                                     )
                                     drawCircle(
                                         color = Color.White,
                                         radius = size.height * 0.38f,
                                         center = Offset(
-                                            x = if (disabled) size.height / 2f else size.width - size.height / 2f,
+                                            x = size.height / 2f +
+                                                (size.width - size.height) * switchProgress,
                                             y = size.height / 2f
                                         )
                                     )
