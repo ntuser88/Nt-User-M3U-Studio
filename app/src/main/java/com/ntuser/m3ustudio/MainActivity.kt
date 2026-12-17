@@ -1647,6 +1647,35 @@ fun M3UStudioApp() {
                                     compact = selectedLandscapeMode == "Minimal Floating"
                                 )
                             }
+                            if (selectedLandscapeMode == "Dashboard Mode") {
+                                // DASHBOARD: PLAYER UTAMA DI TENGAH, PANEL STATISTIK/SALURAN DI KANAN
+                            // PANEL KANAN: VIDEO PLAYER - 60%
+                            Box(
+                                modifier = Modifier.weight(1f - landscapeListWeight).fillMaxHeight()
+                                    .background(Color.Black)
+                            ) {
+                                VideoPlayerPanel(
+                                    modifier = Modifier.fillMaxSize(),
+                                    showStatusOverlay = true
+                                )
+                                Surface(
+                                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+                                ) {
+                                    IconButton(
+                                        onClick = { selectedTab = 2 },
+                                        modifier = Modifier.size(38.dp)
+                                    ) {
+                                        Text(
+                                            "⚙",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                            }
                             // PANEL KIRI: MENU SALURAN
                             Column(
                                 modifier = Modifier.weight(landscapeListWeight).fillMaxHeight(),
@@ -1994,6 +2023,356 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     }
                                 }
                             }
+
+                            } else {
+                            // PANEL KIRI: MENU SALURAN
+                            Column(
+                                modifier = Modifier.weight(landscapeListWeight).fillMaxHeight(),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                if (selectedLandscapeMode == "Dashboard Mode") {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Surface(
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = Color(0xFF123B2A)
+                                        ) {
+                                            Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
+                                                Text("LIVE", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9CF2B9))
+                                                Text("$liveCount", style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.Bold, color = Color.White)
+                                            }
+                                        }
+                                        Surface(
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = Color(0xFF48252B)
+                                        ) {
+                                            Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
+                                                Text("DEAD", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFFB6BC))
+                                                Text("$deadCount", style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.Bold, color = Color.White)
+                                            }
+                                        }
+                                        Surface(
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = MaterialTheme.colorScheme.surfaceVariant
+                                        ) {
+                                            Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
+                                                Text("SALURAN", style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Text("${channels.size}", style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSurface)
+                                            }
+                                        }
+                                    }
+                                }
+                                if (selectedLandscapeMode == "Channel Focus") {
+                                    Text(
+                                        "PILIH SALURAN",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+                                    )
+                                }
+                                // BAR LANDSКAP: CARIAN 50% + MAKLUMAT SALURAN 50%
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 38.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        modifier = Modifier.weight(1f).fillMaxWidth()
+                                            .padding(end = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            "⌕",
+                                            style = MaterialTheme.typography.titleLarge,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.padding(horizontal = 5.dp)
+                                        )
+                                        BasicTextField(
+                                            value = channelSearch,
+                                            onValueChange = { channelSearch = it },
+                                            modifier = Modifier.weight(1f).fillMaxWidth()
+                                                .padding(vertical = 8.dp),
+                                            singleLine = true,
+                                            textStyle = MaterialTheme.typography.labelSmall.copy(
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            ),
+                                            decorationBox = { innerTextField ->
+                                                Box {
+                                                    if (channelSearch.isEmpty()) {
+                                                        Text(
+                                                            "Cari saluran...",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
+                                                    innerTextField()
+                                                }
+                                            }
+                                        )
+                                        if (channelSearch.isNotEmpty()) {
+                                            IconButton(
+                                                onClick = { channelSearch = "" },
+                                                modifier = Modifier.size(28.dp)
+                                            ) {
+                                                Text("✕", style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.weight(1f).fillMaxWidth()
+                                            .padding(start = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                            Column(
+                                                modifier = Modifier.fillMaxWidth()
+                                                    .clickable { showStatusMenu = true }
+                                                    .padding(vertical = 2.dp)
+                                            ) {
+                                                Text(
+                                                    playingChannel?.name ?: "Tiada saluran dimainkan",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    if (M3uPlayer.playbackError.value.isNotBlank())
+                                                        M3uPlayer.playbackError.value
+                                                    else M3uPlayer.playbackStatus.value,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = if (M3uPlayer.playbackError.value.isNotBlank())
+                                                        MaterialTheme.colorScheme.error
+                                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            DropdownMenu(
+                                                expanded = showStatusMenu,
+                                                onDismissRequest = { showStatusMenu = false }
+                                            ) {
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Column {
+                                                            Text(
+                                                                playingChannel?.name ?: "Tiada saluran dipilih",
+                                                                fontWeight = FontWeight.Bold,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                            Text(
+                                                                M3uPlayer.playbackStatus.value,
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                color = MaterialTheme.colorScheme.primary
+                                                            )
+                                                        }
+                                                    },
+                                                    onClick = { showStatusMenu = false }
+                                                )
+                                                if (M3uPlayer.playbackError.value.isNotBlank()) {
+                                                    DropdownMenuItem(
+                                                        text = {
+                                                            Text(
+                                                                M3uPlayer.playbackError.value,
+                                                                color = MaterialTheme.colorScheme.error,
+                                                                maxLines = 4,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                        },
+                                                        onClick = {
+                                                            showPlaybackError = !showPlaybackError
+                                                            showStatusMenu = false
+                                                        }
+                                                    )
+                                                    DropdownMenuItem(
+                                                        text = { Text("Salin Log Diagnostik") },
+                                                        onClick = {
+                                                            val report = """
+NT-USER M3U STUDIO - LAPORAN DIAGNOSTIK
+Saluran: ${playingChannel?.name ?: "-"}
+URL: ${redactStreamUrl(playingChannel?.url)}
+Status: ${M3uPlayer.playbackStatus.value}
+Ralat: ${M3uPlayer.playbackError.value}
+Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
+""".trimIndent()
+                                                            clipboardManager.setText(AnnotatedString(report))
+                                                            Toast.makeText(context, "Laporan disalin", Toast.LENGTH_SHORT).show()
+                                                            showStatusMenu = false
+                                                        }
+                                                    )
+                                                } else {
+                                                    DropdownMenuItem(
+                                                        text = { Text("Tiada mesej ralat") },
+                                                        onClick = { showStatusMenu = false }
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        Box {
+                                            IconButton(
+                                                onClick = { showSortMenu = true },
+                                                modifier = Modifier.size(30.dp)
+                                            ) {
+                                                Text("⇅", style = MaterialTheme.typography.titleMedium)
+                                            }
+                                            DropdownMenu(
+                                                expanded = showSortMenu,
+                                                onDismissRequest = { showSortMenu = false }
+                                            ) {
+                                                listOf("A-Z", "Z-A", "Kategori").forEach { option ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(option) },
+                                                        onClick = {
+                                                            sortMode = option
+                                                            showSortMenu = false
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (selectedLandscapeMode != "Minimal Floating") {
+                                    // KATEGORI
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        allCategoryNames.forEach { category ->
+                                            FilterChip(
+                                                selected = selectedCategoryFilter == category,
+                                                onClick = { selectedCategoryFilter = category },
+                                                modifier = Modifier.heightIn(min = 27.dp),
+                                                label = {
+                                                    Text(
+                                                        category,
+                                                        maxLines = 1,
+                                                        style = MaterialTheme.typography.labelSmall
+                                                    )
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Text(
+                                    "${playerChannels.size} saluran",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+
+                                LazyColumn(
+                                    state = playerListState,
+                                    modifier = Modifier.fillMaxWidth().weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                                ) {
+                                    if (playerChannels.isEmpty()) {
+                                        item {
+                                            MinimalEmptyState(
+                                                if (channels.isEmpty())
+                                                    "Belum ada saluran. Import M3U melalui Playlist."
+                                                else "Tiada saluran ditemui."
+                                            )
+                                        }
+                                    }
+
+                                    items(playerChannels, key = { it.id }) { channel ->
+                                        val isCurrent = playingChannel?.id == channel.id
+                                        val status = streamStatus[channel.id]
+                                        var hasTvFocus by remember(channel.id) { mutableStateOf(false) }
+
+                                        SwipeToRevealDelete(
+                                            onDelete = {
+                                                deleteChannelsKeepingNavigation(setOf(channel.id))
+                                                Toast.makeText(context, "Saluran dipadam", Toast.LENGTH_SHORT).show()
+                                            }
+                                        ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(
+                                                if (selectedLandscapeMode == "Channel Focus") 10.dp else 7.dp
+                                            ),
+                                            color = if (isCurrent)
+                                                MaterialTheme.colorScheme.surfaceVariant
+                                            else MaterialTheme.colorScheme.surface,
+                                            border = BorderStroke(
+                                                if (hasTvFocus) 2.5.dp else if (isCurrent) 1.3.dp else 0.5.dp,
+                                                if (hasTvFocus) MaterialTheme.colorScheme.primary
+                                                else if (isCurrent) MaterialTheme.colorScheme.primary
+                                                else MaterialTheme.colorScheme.outline
+                                            ),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth()
+                                                    .padding(
+                                                        horizontal = if (selectedLandscapeMode == "Channel Focus") 8.dp else 4.dp,
+                                                        vertical = if (selectedLandscapeMode == "Channel Focus") 5.dp else 2.dp
+                                                    ),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.weight(1f)
+                                                        .clickable { playChannel(channel) }
+                                                        .onFocusChanged { hasTvFocus = it.isFocused }
+                                                        .focusable()
+                                                        .padding(horizontal = 2.dp, vertical = 1.dp)
+                                                ) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                                    ) {
+                                                        Text(
+                                                            "${channel.channelNumber}",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.primary
+                                                        )
+                                                        Text(
+                                                            channel.name,
+                                                            modifier = Modifier.weight(1f),
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                                                            color = if (isCurrent) MaterialTheme.colorScheme.primary
+                                                            else MaterialTheme.colorScheme.onSurface,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        if (isCurrent) {
+                                                            Text("●", color = MaterialTheme.colorScheme.primary,
+                                                                style = MaterialTheme.typography.labelSmall)
+                                                        }
+                                                    }
+                                                    Text(
+                                                        channel.category.ifBlank { "Uncategorized" },
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+
+                                            }
+                                        }
+                                        }
+                                    }
+                                }
+                            }
+
                             // PANEL KANAN: VIDEO PLAYER - 60%
                             Box(
                                 modifier = Modifier.weight(1f - landscapeListWeight).fillMaxHeight()
@@ -2020,6 +2399,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         )
                                     }
                                 }
+                            }
                             }
                         }
                         }
