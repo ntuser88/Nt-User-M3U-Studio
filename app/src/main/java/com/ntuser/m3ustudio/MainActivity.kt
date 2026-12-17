@@ -123,15 +123,15 @@ private fun Modifier.searchDpadNavigation(focusManager: FocusManager): Modifier 
         }
     }
 
-private val channelQualityRegex = Regex("""(?i)(?<![A-Z0-9])(4K|8K|UHD|FHD|FULL\\s*HD|1080P|1080I|HD|720P|576P|SD|480P|HEVC|H\\.?265)(?![A-Z0-9])""")
+private val channelQualityRegex = Regex("""(?i)(?<![A-Z0-9])(4K|8K|UHD|FHD|FULL\s*HD|1080P|1080I|HD|720P|576P|SD|480P|HEVC|H\.?265)(?![A-Z0-9])""")
 
 private fun channelNameParts(rawName: String): Pair<String, String> {
     val match = channelQualityRegex.find(rawName) ?: return rawName.trim() to ""
-    val quality = match.value.uppercase().replace(Regex("""\\s+"""), " ")
+    val quality = match.value.uppercase().replace(Regex("""\s+"""), " ")
     val clean = (rawName.substring(0, match.range.first) + " " +
         rawName.substring(match.range.last + 1))
-        .replace(Regex("""[\\[\\](){}|•_-]+"""), " ")
-        .replace(Regex("""\\s{2,}"""), " ")
+        .replace(Regex("""[\[\](){}|•_-]+"""), " ")
+        .replace(Regex("""\s{2,}"""), " ")
         .trim(' ', '-', '_', '|', '•')
     return (clean.ifBlank { rawName.trim() }) to quality
 }
