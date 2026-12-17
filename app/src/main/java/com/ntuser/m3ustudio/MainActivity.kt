@@ -90,7 +90,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 private fun extractChannelNumberFromName(name: String): Int? {
-    val matches = Regex("""\\d{1,6}""").findAll(name)
+    val matches = Regex("""\d{1,6}""").findAll(name)
     for (match in matches) {
         val number = match.value.toIntOrNull() ?: continue
         if (number <= 0) continue
