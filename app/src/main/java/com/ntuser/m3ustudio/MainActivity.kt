@@ -1261,7 +1261,7 @@ fun M3UStudioApp() {
                 modifier = Modifier.fillMaxSize().background(Color.Black)
             )
 
-            if (showPlayingChannelInfo) {
+            if (showPlayingChannelInfo && isLandscape) {
                 playingChannel?.let { channel ->
                     Surface(
                         modifier = Modifier
