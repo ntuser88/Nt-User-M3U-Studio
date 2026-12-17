@@ -987,7 +987,7 @@ fun M3UStudioApp() {
             val matchesCategory = selectedCategoryFilter == "Semua" ||
                 category.equals(selectedCategoryFilter, ignoreCase = true)
             val matchesSearch = debouncedChannelSearch.isBlank() ||
-                channel.channelNumber.toString().contains(debouncedSearchQuery = debouncedChannelSearch) ||
+                channel.channelNumber.toString().contains(debouncedChannelSearch) ||
                 channel.name.contains(debouncedChannelSearch, ignoreCase = true) ||
                 category.contains(debouncedChannelSearch, ignoreCase = true) ||
                 channel.url.contains(debouncedChannelSearch, ignoreCase = true)
