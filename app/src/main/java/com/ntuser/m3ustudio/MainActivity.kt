@@ -419,12 +419,15 @@ fun M3UStudioApp() {
     var showCheckButton by remember { mutableStateOf(featurePrefs.getBoolean("show_check", true)) }
     var showEditButton by remember { mutableStateOf(featurePrefs.getBoolean("show_edit", true)) }
     var backgroundPlayerEnabled by remember { mutableStateOf(featurePrefs.getBoolean("background_player", true)) }
-    var selectedLandscapeMode by remember {
-        mutableStateOf(featurePrefs.getString("landscape_mode", "Classic Split") ?: "Classic Split")
-    }
     val landscapeModeOptions = listOf(
-        "Classic Split", "Cinema Mode", "Dashboard Mode", "Channel Focus", "Minimal Floating", "Multi-View", "Rich Center", "Compact Carousel", "Social & Chat Focus", "Stats & Teletext HUD"
+        "Multi-View", "Rich Center", "Compact Carousel", "Social & Chat Focus", "Stats & Teletext HUD"
     )
+    var selectedLandscapeMode by remember {
+        mutableStateOf(
+            featurePrefs.getString("landscape_mode", "Rich Center")
+                ?.takeIf { it in landscapeModeOptions } ?: "Rich Center"
+        )
+    }
     val landscapeListWeight = when (selectedLandscapeMode) {
         "Cinema Mode" -> 0.22f
         "Dashboard Mode" -> 0.36f
