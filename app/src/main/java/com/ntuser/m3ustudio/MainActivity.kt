@@ -104,24 +104,35 @@ private fun extractChannelNumberFromName(name: String): Int? {
     return null
 }
 
-private fun assignChannelNumbers(input: List<M3uChannel>): List<M3uChannel> {
-    val usedNumbers = mutableSetOf<Int>()
+private fun assignChannelNumbers(
+    input: List<M3uChannel>,
+    manualChannelIds: Set<String>
+): List<M3uChannel> {
+    // Nombor bukan-Local dan nombor yang ditetapkan manual tidak disentuh.
+    val result = input.toMutableList()
+    val usedNumbers = input
+        .filter { M3uCategory.normalizeCategory(it.category) != "Local" || it.id in manualChannelIds }
+        .mapNotNull { it.channelNumber.takeIf { number -> number > 0 } }
+        .toMutableSet()
+
     var nextNumber = 1
+    input.forEachIndexed { index, channel ->
+        if (M3uCategory.normalizeCategory(channel.category) != "Local" ||
+            channel.id in manualChannelIds
+        ) return@forEachIndexed
 
-    return input.map { channel ->
-        val preferredNumber = extractChannelNumberFromName(channel.name)
-            ?: channel.channelNumber.takeIf { it > 0 }
-
-        val assignedNumber = if (preferredNumber != null && usedNumbers.add(preferredNumber)) {
-            preferredNumber
+        val fromName = extractChannelNumberFromName(channel.name)
+        val preferred = fromName ?: channel.channelNumber.takeIf { it > 0 }
+        val assigned = if (preferred != null && usedNumbers.add(preferred)) {
+            preferred
         } else {
             while (nextNumber in usedNumbers) nextNumber++
             nextNumber.also { usedNumbers.add(it); nextNumber++ }
         }
-
-        if (channel.channelNumber == assignedNumber) channel
-        else channel.copy(channelNumber = assignedNumber)
+        result[index] = if (channel.channelNumber == assigned) channel
+        else channel.copy(channelNumber = assigned)
     }
+    return result
 }
 
 class MainActivity : ComponentActivity() {
@@ -539,10 +550,11 @@ fun M3UStudioApp() {
             val loadedChannels = M3uStorage.load(context)
             M3uStorage.initializeTracking(context, loadedChannels)
             val loadedPlaylists = M3uStorage.loadPlaylists(context)
+            M3uStorage.reconcileManualChannels(context, loadedPlaylists)
             loadedChannels to loadedPlaylists
         }
         val loadedChannels = startupData.first
-        val numberedChannels = assignChannelNumbers(loadedChannels)
+        val numberedChannels = assignChannelNumbers(loadedChannels, M3uStorage.loadManualChannelIds(context))
         channels = numberedChannels
         importedPlaylists = startupData.second
         if (loadedChannels != numberedChannels) {
@@ -653,7 +665,7 @@ fun M3UStudioApp() {
     }
 
     fun updateChannelsState(updated: List<M3uChannel>) {
-        val numbered = assignChannelNumbers(updated)
+        val numbered = assignChannelNumbers(updated, M3uStorage.loadManualChannelIds(context))
         channels = numbered
         val validIds = numbered.map { it.id }.toSet()
         selectedIds = selectedIds.intersect(validIds)
@@ -5151,6 +5163,9 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         drmHeaders = parsedDrmHeaders
                                     )
 
+                                    if (newChannelNumber != original.channelNumber) {
+                                        M3uStorage.markManualChannel(context, original.id)
+                                    }
                                     saveChannels(
                                         channels.map { channel ->
                                             when {
