@@ -1616,10 +1616,29 @@ fun M3UStudioApp() {
                                                         else MaterialTheme.colorScheme.outline
                                                     )
                                                 ) {
-                                                    Column(
-                                                        Modifier.fillMaxSize().padding(horizontal = 9.dp, vertical = 6.dp),
-                                                        verticalArrangement = Arrangement.Center
+                                                    Row(
+                                                        Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 5.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(7.dp)
                                                     ) {
+                                                        if (channel.logo.isNotBlank()) {
+                                                            AsyncImage(
+                                                                model = channel.logo,
+                                                                contentDescription = "Logo " + channel.name,
+                                                                modifier = Modifier.size(34.dp),
+                                                                contentScale = ContentScale.Fit
+                                                            )
+                                                        } else {
+                                                            Box(
+                                                                modifier = Modifier.size(34.dp)
+                                                                    .background(Color(0xFF18212B), RoundedCornerShape(6.dp)),
+                                                                contentAlignment = Alignment.Center
+                                                            ) {
+                                                                Text(channel.name.take(1).uppercase(), color = Color.White,
+                                                                    fontWeight = FontWeight.Bold)
+                                                            }
+                                                        }
+                                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                                                         Text("${channel.channelNumber}. ${channel.name}",
                                                             fontWeight = FontWeight.SemiBold,
                                                             color = MaterialTheme.colorScheme.onSurface,
@@ -1628,6 +1647,7 @@ fun M3UStudioApp() {
                                                             style = MaterialTheme.typography.labelSmall,
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                             maxLines = 1)
+                                                        }
                                                     }
                                                 }
                                             }
@@ -2016,14 +2036,32 @@ fun M3UStudioApp() {
                                                         Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp),
                                                         verticalAlignment = Alignment.CenterVertically
                                                     ) {
-                                                        Text("${channel.channelNumber}",
-                                                            color = MaterialTheme.colorScheme.primary,
-                                                            fontWeight = FontWeight.Bold)
-                                                        Spacer(Modifier.width(8.dp))
-                                                        Text(channel.name,
-                                                            color = MaterialTheme.colorScheme.onSurface,
-                                                            fontWeight = FontWeight.Medium,
-                                                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                        if (channel.logo.isNotBlank()) {
+                                                            AsyncImage(
+                                                                model = channel.logo,
+                                                                contentDescription = "Logo " + channel.name,
+                                                                modifier = Modifier.size(34.dp),
+                                                                contentScale = ContentScale.Fit
+                                                            )
+                                                        } else {
+                                                            Box(
+                                                                modifier = Modifier.size(34.dp)
+                                                                    .background(Color(0xFF18212B), RoundedCornerShape(6.dp)),
+                                                                contentAlignment = Alignment.Center
+                                                            ) {
+                                                                Text(channel.name.take(1).uppercase(), color = Color.White,
+                                                                    fontWeight = FontWeight.Bold)
+                                                            }
+                                                        }
+                                                        Column(modifier = Modifier.weight(1f)) {
+                                                            Text("${channel.channelNumber}",
+                                                                color = MaterialTheme.colorScheme.primary,
+                                                                fontWeight = FontWeight.Bold)
+                                                            Text(channel.name,
+                                                                color = MaterialTheme.colorScheme.onSurface,
+                                                                fontWeight = FontWeight.Medium,
+                                                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                        }
                                                     }
                                                 }
                                             }
@@ -2378,6 +2416,23 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                     ),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
+                                                if (channel.logo.isNotBlank()) {
+                                                    AsyncImage(
+                                                        model = channel.logo,
+                                                        contentDescription = "Logo " + channel.name,
+                                                        modifier = Modifier.size(30.dp),
+                                                        contentScale = ContentScale.Fit
+                                                    )
+                                                } else {
+                                                    Box(
+                                                        modifier = Modifier.size(30.dp)
+                                                            .background(Color(0xFF18212B), RoundedCornerShape(6.dp)),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Text(channel.name.take(1).uppercase(), color = Color.White,
+                                                            fontWeight = FontWeight.Bold)
+                                                    }
+                                                }
                                                 Column(
                                                     modifier = Modifier.weight(1f)
                                                         .clickable { playChannel(channel) }
@@ -2727,6 +2782,23 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                     ),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
+                                                if (channel.logo.isNotBlank()) {
+                                                    AsyncImage(
+                                                        model = channel.logo,
+                                                        contentDescription = "Logo " + channel.name,
+                                                        modifier = Modifier.size(30.dp),
+                                                        contentScale = ContentScale.Fit
+                                                    )
+                                                } else {
+                                                    Box(
+                                                        modifier = Modifier.size(30.dp)
+                                                            .background(Color(0xFF18212B), RoundedCornerShape(6.dp)),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Text(channel.name.take(1).uppercase(), color = Color.White,
+                                                            fontWeight = FontWeight.Bold)
+                                                    }
+                                                }
                                                 Column(
                                                     modifier = Modifier.weight(1f)
                                                         .clickable { playChannel(channel) }
@@ -2968,6 +3040,23 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                 .padding(horizontal = 5.dp, vertical = 1.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
+                                            if (channel.logo.isNotBlank()) {
+                                                AsyncImage(
+                                                    model = channel.logo,
+                                                    contentDescription = "Logo " + channel.name,
+                                                    modifier = Modifier.size(32.dp),
+                                                    contentScale = ContentScale.Fit
+                                                )
+                                            } else {
+                                                Box(
+                                                    modifier = Modifier.size(32.dp)
+                                                        .background(Color(0xFF18212B), RoundedCornerShape(6.dp)),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(channel.name.take(1).uppercase(), color = Color.White,
+                                                        fontWeight = FontWeight.Bold)
+                                                }
+                                            }
                                             Column(
                                                 modifier = Modifier.weight(1f)
                                                     .clickable {
