@@ -3814,21 +3814,23 @@ private fun TrackSelectionOverlayContent(
                             modifier = Modifier.fillMaxWidth().clickable {
                                 player.trackSelectionParameters =
                                     player.trackSelectionParameters.buildUpon()
-                                        .clearOverridesOfType(trackType)
-                                        .setTrackTypeDisabled(trackType, true)
+                                        .setTrackTypeDisabled(trackType, !disabled)
                                         .build()
-                                onDismiss()
                             },
                             shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                                horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Subtitle dimatikan", modifier = Modifier.weight(1f),
-                                    color = MaterialTheme.colorScheme.onSurface)
-                                if (disabled) Text("✓", color = MaterialTheme.colorScheme.primary)
+                                Text(
+                                    "⏻",
+                                    color = if (disabled) Color(0xFFE53935) else Color(0xFF2E7D32),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     }
