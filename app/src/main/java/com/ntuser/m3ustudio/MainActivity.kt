@@ -1693,17 +1693,12 @@ fun M3UStudioApp() {
                 },
                 bottomBar = {
                     if (!isFullscreen && !isLandscape) {
-                        var playerNavFocused by remember { mutableStateOf(false) }
-                        var playlistNavFocused by remember { mutableStateOf(false) }
-                        var settingsNavFocused by remember { mutableStateOf(false) }
                         NavigationBar(tonalElevation = 0.dp) {
                             NavigationBarItem(
                                 selected = selectedTab == 0,
                                 onClick = { selectedTab = 0 },
-                                modifier = Modifier.onFocusChanged { playerNavFocused = it.isFocused }
-                                    .then(if (playerNavFocused) Modifier.border(3.dp, Color(0xFFFF1744), RoundedCornerShape(14.dp)) else Modifier),
                                 colors = NavigationBarItemDefaults.colors(
-                                    indicatorColor = if (playerNavFocused) Color(0xFF8B0000) else MaterialTheme.colorScheme.secondaryContainer,
+                                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
                                     selectedIconColor = Color.White,
                                     selectedTextColor = Color.White
                                 ),
@@ -1713,10 +1708,8 @@ fun M3UStudioApp() {
                             NavigationBarItem(
                                 selected = selectedTab == 1,
                                 onClick = { selectedTab = 1 },
-                                modifier = Modifier.onFocusChanged { playlistNavFocused = it.isFocused }
-                                    .then(if (playlistNavFocused) Modifier.border(3.dp, Color(0xFFFF1744), RoundedCornerShape(14.dp)) else Modifier),
                                 colors = NavigationBarItemDefaults.colors(
-                                    indicatorColor = if (playlistNavFocused) Color(0xFF006B80) else MaterialTheme.colorScheme.secondaryContainer,
+                                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
                                     selectedIconColor = Color.White,
                                     selectedTextColor = Color.White
                                 ),
@@ -1726,10 +1719,8 @@ fun M3UStudioApp() {
                             NavigationBarItem(
                                 selected = selectedTab == 2,
                                 onClick = { selectedTab = 2 },
-                                modifier = Modifier.onFocusChanged { settingsNavFocused = it.isFocused }
-                                    .then(if (settingsNavFocused) Modifier.border(3.dp, Color(0xFFFF1744), RoundedCornerShape(14.dp)) else Modifier),
                                 colors = NavigationBarItemDefaults.colors(
-                                    indicatorColor = if (settingsNavFocused) Color(0xFF006B80) else MaterialTheme.colorScheme.secondaryContainer,
+                                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
                                     selectedIconColor = Color.White,
                                     selectedTextColor = Color.White
                                 ),
@@ -2563,7 +2554,7 @@ fun M3UStudioApp() {
                                                     color = MaterialTheme.colorScheme.surfaceVariant,
                                                     border = BorderStroke(
                                                         if (playingChannel?.id == channel.id) 2.dp else 1.dp,
-                                                        if (playingChannel?.id == channel.id) Color(0xFFFF1744)
+                                                        if (playingChannel?.id == channel.id) MaterialTheme.colorScheme.secondary
                                                          else MaterialTheme.colorScheme.outline
                                                     )
                                                 ) {
@@ -5821,8 +5812,7 @@ private fun LandscapeNavRail(
                             selected -> MaterialTheme.colorScheme.secondaryContainer
                             else -> Color.Transparent
                         },
-                        border = if (navFocused) BorderStroke(3.dp, Color(0xFFFF1744))
-                            else if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null
+                        border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null
                     ) {
                         Column(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 2.dp),
@@ -5853,7 +5843,7 @@ private fun LandscapeNavRail(
                     shape = RoundedCornerShape(10.dp),
                     color = if (fullscreenNavFocused) Color(0xFF006B80)
                         else MaterialTheme.colorScheme.surfaceVariant,
-                    border = if (fullscreenNavFocused) BorderStroke(3.dp, Color(0xFF00E5FF)) else null
+                    border = null
                 ) {
                     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
