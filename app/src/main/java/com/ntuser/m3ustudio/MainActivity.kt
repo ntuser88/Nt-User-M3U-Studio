@@ -2,6 +2,7 @@ package com.ntuser.m3ustudio
 
 import android.app.Activity
 import android.content.ContextWrapper
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.net.Uri
@@ -491,7 +492,7 @@ fun M3UStudioApp() {
     }
 
     DisposableEffect(Unit) {
-        onDispose { M3uPlayer.release() }
+        onDispose { activePlayerView = null }
     }
 
     fun updateChannelsState(updated: List<M3uChannel>) {
@@ -520,6 +521,13 @@ fun M3UStudioApp() {
         playingChannel = channel
         navigationChannelId = channel.id
         lastPlayedPrefs.edit().putString("last_channel_id", channel.id).apply()
+        try {
+            context.startForegroundService(
+                Intent(context, M3uPlaybackService::class.java)
+            )
+        } catch (_: Exception) {
+            Toast.makeText(context, "Perkhidmatan main latar tidak dapat dimulakan", Toast.LENGTH_SHORT).show()
+        }
         M3uPlayer.play(context, channel)
         showPlayerControls = true
         playerControlsActivity++
