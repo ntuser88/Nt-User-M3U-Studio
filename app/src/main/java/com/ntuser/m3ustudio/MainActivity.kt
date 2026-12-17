@@ -2154,6 +2154,7 @@ fun M3UStudioApp() {
                                         }
                                         HorizontalDivider(color = Color(0xFF2D4659))
                                         LazyColumn(
+                                            state = playerListState,
                                             modifier = Modifier.weight(1f).fillMaxWidth(),
                                             verticalArrangement = Arrangement.spacedBy(5.dp)
                                         ) {
@@ -2167,8 +2168,7 @@ fun M3UStudioApp() {
                                                         Color(0xFF174C49) else Color(0xFF1A2836),
                                                     border = BorderStroke(
                                                         if (playingChannel?.id == channel.id) 1.5.dp else 0.5.dp,
-                                                        if (playingChannel?.id == channel.id)
-                                                            Color(0xFF80CBC4) else Color(0xFF34495B)
+                                                        if (playingChannel?.id == channel.id) Color(0xFFFF1744) else Color(0xFF34495B)
                                                     )
                                                 ) {
                                                     Row(
@@ -2435,6 +2435,7 @@ fun M3UStudioApp() {
                                         )
                                         HorizontalDivider(color = Color(0xFF1D7890))
                                         LazyColumn(
+                                            state = playerListState,
                                             modifier = Modifier.weight(1f).fillMaxWidth(),
                                             verticalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
@@ -2446,7 +2447,7 @@ fun M3UStudioApp() {
                                                     color = if (playingChannel?.id == channel.id) Color(0xFF164D59) else Color(0xFF122433),
                                                     border = BorderStroke(
                                                         if (playingChannel?.id == channel.id) 1.3.dp else 0.5.dp,
-                                                        if (playingChannel?.id == channel.id) Color(0xFF54D8F2) else Color(0xFF29495B)
+                                                        if (playingChannel?.id == channel.id) Color(0xFFFF1744) else Color(0xFF29495B)
                                                     )
                                                 ) {
                                                     Row(
@@ -2560,9 +2561,8 @@ fun M3UStudioApp() {
                                                     color = MaterialTheme.colorScheme.surfaceVariant,
                                                     border = BorderStroke(
                                                         if (playingChannel?.id == channel.id) 2.dp else 1.dp,
-                                                        if (playingChannel?.id == channel.id)
-                                                            MaterialTheme.colorScheme.primary
-                                                        else MaterialTheme.colorScheme.outline
+                                                        if (playingChannel?.id == channel.id) Color(0xFFFF1744)
+                                                         else MaterialTheme.colorScheme.outline
                                                     )
                                                 ) {
                                                     Column(Modifier.fillMaxSize()) {
@@ -2638,6 +2638,7 @@ fun M3UStudioApp() {
                                             style = MaterialTheme.typography.labelSmall)
                                         Spacer(Modifier.height(6.dp))
                                         LazyColumn(
+                                            state = playerListState,
                                             modifier = Modifier.weight(1f).fillMaxWidth(),
                                             verticalArrangement = Arrangement.spacedBy(5.dp)
                                         ) {
@@ -2652,9 +2653,8 @@ fun M3UStudioApp() {
                                                     else MaterialTheme.colorScheme.surfaceVariant,
                                                     border = BorderStroke(
                                                         if (playingChannel?.id == channel.id) 1.5.dp else 0.5.dp,
-                                                        if (playingChannel?.id == channel.id)
-                                                            MaterialTheme.colorScheme.primary
-                                                        else MaterialTheme.colorScheme.outline
+                                                        if (playingChannel?.id == channel.id) Color(0xFFFF1744)
+                                                         else MaterialTheme.colorScheme.outline
                                                     )
                                                 ) {
                                                     Row(
@@ -2905,6 +2905,7 @@ fun M3UStudioApp() {
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         LazyColumn(
+                                            state = playerListState,
                                             modifier = Modifier.fillMaxSize(),
                                             verticalArrangement = Arrangement.spacedBy(5.dp)
                                         ) {
@@ -3299,8 +3300,8 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             else MaterialTheme.colorScheme.surface,
                                             border = BorderStroke(
                                                 if (hasTvFocus) 3.dp else if (isCurrent) 1.3.dp else 0.5.dp,
-                                                if (hasTvFocus) MaterialTheme.colorScheme.primary
-                                                else if (isCurrent) MaterialTheme.colorScheme.primary
+                                                if (hasTvFocus || isCurrent) Color(0xFFFF1744)
+                                                 else if (isCurrent) Color(0xFFFF1744)
                                                 else MaterialTheme.colorScheme.outline
                                             ),
                                             modifier = Modifier.fillMaxWidth()
@@ -3668,8 +3669,8 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             else MaterialTheme.colorScheme.surface,
                                             border = BorderStroke(
                                                 if (hasTvFocus) 3.dp else if (isCurrent) 1.3.dp else 0.5.dp,
-                                                if (hasTvFocus) MaterialTheme.colorScheme.primary
-                                                else if (isCurrent) MaterialTheme.colorScheme.primary
+                                                if (hasTvFocus || isCurrent) Color(0xFFFF1744)
+                                                 else if (isCurrent) Color(0xFFFF1744)
                                                 else MaterialTheme.colorScheme.outline
                                             ),
                                             modifier = Modifier.fillMaxWidth()
@@ -3908,6 +3909,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                  }
                             )
                             LazyColumn(
+                                            state = playerListState,
                                 modifier = Modifier.fillMaxWidth().weight(1f),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
@@ -3940,8 +3942,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         else MaterialTheme.colorScheme.surface,
                                         border = BorderStroke(
                                             if (hasTvFocus) 3.dp else if (isCurrent) 1.5.dp else 1.dp,
-                                            if (hasTvFocus || isCurrent)
-                                                MaterialTheme.colorScheme.primary
+                                            if (hasTvFocus || isCurrent) Color(0xFFFF1744)
                                             else MaterialTheme.colorScheme.outline
                                         ),
                                         modifier = Modifier.fillMaxWidth()
