@@ -763,6 +763,32 @@ fun M3UStudioApp() {
         updateChannelsState(updated)
     }
 
+    fun removeLeadingChannelNumbers() {
+        val numberPrefix = Regex("""^\\s*\\d+(?:\\s+|[-.)|:_]\\s*)""")
+        var changedCount = 0
+        val updated = channels.map { channel ->
+            val cleanedName = channel.name.replaceFirst(numberPrefix, "").trim()
+            if (cleanedName != channel.name) {
+                changedCount++
+                channel.copy(name = cleanedName)
+            } else channel
+        }
+        if (changedCount > 0) {
+            updateChannelsState(updated)
+            Toast.makeText(
+                context,
+                "Nombor di hadapan nama dibuang daripada $changedCount saluran",
+                Toast.LENGTH_LONG
+            ).show()
+        } else {
+            Toast.makeText(
+                context,
+                "Tiada nombor di hadapan nama saluran ditemui",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
     fun playChannel(channel: M3uChannel) {
         showPlaybackError = false
         showPlayerStatusPopup = true
@@ -4434,6 +4460,13 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     ) { Text("Export M3U") }
 
                                     OutlinedButton(
+                                        onClick = { removeLeadingChannelNumbers() },
+                                        enabled = !isProcessingPlaylist && channels.isNotEmpty(),
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentPadding = PaddingValues(6.dp)
+                                    ) { Text("Buang Nombor Awalan") }
+
+                                    OutlinedButton(
                                         onClick = { autoOrganizeCategories() },
                                         enabled = !isProcessingPlaylist && channels.isNotEmpty(),
                                         modifier = Modifier.fillMaxWidth(),
@@ -4802,6 +4835,10 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         exportLauncher.launch("Nt-User-Playlist.m3u")
                                     }
                                 ) { Text("Export") }
+                                OutlinedButton(
+                                    onClick = { removeLeadingChannelNumbers() },
+                                    enabled = !isProcessingPlaylist && channels.isNotEmpty()
+                                ) { Text("Buang No.") }
                                 OutlinedButton(
                                     onClick = { autoOrganizeCategories() },
                                     enabled = !isProcessingPlaylist && channels.isNotEmpty()
