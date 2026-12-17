@@ -1271,9 +1271,14 @@ fun M3UStudioApp() {
                 playingChannel?.let { channel ->
                     Surface(
                         modifier = Modifier
-                            .align(Alignment.TopCenter)
+                            .align(
+                                if (selectedLandscapeMode == "Rich Center") Alignment.TopEnd
+                                else Alignment.TopCenter
+                            )
                             .padding(
-                                top = if (isLandscape && selectedLandscapeMode == "Channel Focus") 52.dp else 8.dp
+                                top = if (selectedLandscapeMode == "Rich Center") 3.dp
+                                    else if (isLandscape && selectedLandscapeMode == "Channel Focus") 52.dp else 8.dp,
+                                end = if (selectedLandscapeMode == "Rich Center") 145.dp else 0.dp
                             )
                             .widthIn(max = 280.dp),
                         shape = RoundedCornerShape(50),
