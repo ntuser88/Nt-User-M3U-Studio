@@ -545,7 +545,7 @@ fun M3UStudioApp() {
         val numberedChannels = assignChannelNumbers(loadedChannels)
         channels = numberedChannels
         importedPlaylists = startupData.second
-        if (loadedChannels.any { it.channelNumber <= 0 }) {
+        if (loadedChannels != numberedChannels) {
             withContext(Dispatchers.IO) {
                 M3uStorage.save(context, numberedChannels)
             }
