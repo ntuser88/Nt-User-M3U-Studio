@@ -3828,7 +3828,7 @@ private fun TrackSelectionOverlayContent(
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Canvas(modifier = Modifier.size(width = 42.dp, height = 24.dp)) {
+                                Canvas(modifier = Modifier.size(width = 32.dp, height = 18.dp)) {
                                     val trackColor = if (disabled) Color(0xFFE53935) else Color(0xFF2E7D32)
                                     drawRoundRect(
                                         color = trackColor,
@@ -3843,6 +3843,13 @@ private fun TrackSelectionOverlayContent(
                                         )
                                     )
                                 }
+                                Spacer(modifier = Modifier.width(7.dp))
+                                Text(
+                                    text = if (disabled) "OFF" else "ON",
+                                    color = if (disabled) Color(0xFFE53935) else Color(0xFF2E7D32),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     }
