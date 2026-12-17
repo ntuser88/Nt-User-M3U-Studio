@@ -52,6 +52,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.IntOffset
@@ -5589,6 +5590,20 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                     categoryOrderMode = "Manual"
                 }
             },
+            onReset = {
+                manualCategoryOrder = emptyList()
+                categoryOrderMode = "A-Z"
+                categoryPrefs.edit().remove("manual_order")
+                    .putString("order_mode", "A-Z").apply()
+            },
+            onCancel = { original, originalMode ->
+                manualCategoryOrder = original
+                categoryOrderMode = originalMode
+                categoryPrefs.edit()
+                    .putString("manual_order", original.joinToString("\n"))
+                    .putString("order_mode", originalMode).apply()
+                showCategoryOrderDialog = false
+            },
             onDismiss = { showCategoryOrderDialog = false }
         )
     }
@@ -6329,54 +6344,118 @@ private fun MinimalEmptyState(message: String) {
 // =====================================================
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 private fun CategoryOrderDialog(
     categories: List<String>,
     orderMode: String,
     onModeChange: (String) -> Unit,
     onMove: (Int, Int) -> Unit,
+    onReset: () -> Unit,
+    onCancel: (List<String>, String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Susun Kategori") },
-        text = {
+    val originalCategories = remember { categories.toList() }
+    val originalMode = remember { orderMode }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = { onCancel(originalCategories, originalMode) },
+        sheetState = sheetState,
+        scrimColor = Color.Black.copy(alpha = 0.78f),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp)
+                .padding(horizontal = 16.dp).navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Susun Kategori", modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                TextButton(onClick = { onCancel(originalCategories, originalMode) }) { Text("Batal") }
+            }
+            Text("Pilih susunan kategori:", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = orderMode == "A-Z",
+                    onClick = { onModeChange("A-Z") }, label = { Text("Abjad A-Z") })
+                FilterChip(selected = orderMode == "Manual",
+                    onClick = { onModeChange("Manual") }, label = { Text("Manual") })
+            }
+            Text(
+                if (orderMode == "Manual") "Tekan lama pemegang ≡ dan heret kategori, atau gunakan anak panah."
+                else "Pilih Manual untuk mengubah turutan kategori.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            HorizontalDivider()
             Column(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = false)
+                    .heightIn(max = 390.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Text("Pilih susunan kategori:", style = MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = orderMode == "A-Z",
-                        onClick = { onModeChange("A-Z") }, label = { Text("Abjad A-Z") })
-                    FilterChip(selected = orderMode == "Manual",
-                        onClick = { onModeChange("Manual") }, label = { Text("Manual") })
-                }
-                HorizontalDivider()
-                Text(
-                    if (orderMode == "Manual") "Gunakan anak panah untuk mengubah kedudukan."
-                    else "Pilih Manual untuk mengubah turutan kategori.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
                 categories.forEachIndexed { index, category ->
+                    var dragDistance by remember(index, category) { mutableFloatStateOf(0f) }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                RoundedCornerShape(9.dp))
+                            .padding(start = 10.dp, end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("${index + 1}. $category", modifier = Modifier.weight(1f))
-                        TextButton(enabled = orderMode == "Manual" && index > 0,
-                            onClick = { onMove(index, index - 1) },
-                            contentPadding = PaddingValues(horizontal = 8.dp)) { Text("▲") }
-                        TextButton(enabled = orderMode == "Manual" && index < categories.lastIndex,
-                            onClick = { onMove(index, index + 1) },
-                            contentPadding = PaddingValues(horizontal = 8.dp)) { Text("▼") }
+                        Text("${index + 1}. $category", modifier = Modifier.weight(1f),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (orderMode == "Manual") {
+                            Box(
+                                modifier = Modifier.size(width = 34.dp, height = 42.dp)
+                                    .pointerInput(index, categories.size) {
+                                        detectDragGesturesAfterLongPress(
+                                            onDragStart = { dragDistance = 0f },
+                                            onDrag = { change, amount ->
+                                                change.consume()
+                                                dragDistance += amount.y
+                                            },
+                                            onDragEnd = {
+                                                val target = (index + (dragDistance / 50.dp.toPx()).roundToInt())
+                                                    .coerceIn(categories.indices)
+                                                if (target != index) onMove(index, target)
+                                                dragDistance = 0f
+                                            },
+                                            onDragCancel = { dragDistance = 0f }
+                                        )
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("≡", color = MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.titleLarge)
+                            }
+                            TextButton(enabled = index > 0,
+                                onClick = { onMove(index, index - 1) },
+                                contentPadding = PaddingValues(horizontal = 5.dp)) {
+                                Text("▲", color = if (index > 0) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f))
+                            }
+                            TextButton(enabled = index < categories.lastIndex,
+                                onClick = { onMove(index, index + 1) },
+                                contentPadding = PaddingValues(horizontal = 5.dp)) {
+                                Text("▼", color = if (index < categories.lastIndex)
+                                    MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f))
+                            }
+                        }
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Selesai") } }
-    )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = onReset, enabled = orderMode == "Manual") { Text("Reset") }
+                Button(onClick = onDismiss) { Text("Selesai") }
+            }
+        }
+    }
 }
 
 @Composable
