@@ -1315,8 +1315,8 @@ fun M3UStudioApp() {
 
             if (showPlayerControls) {
                 Row(
-                    modifier = Modifier.align(Alignment.TopEnd).padding(5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box {
@@ -1325,8 +1325,11 @@ fun M3UStudioApp() {
                                 playerControlsActivity++
                                 showTrackDialog(C.TRACK_TYPE_TEXT, "CC")
                             },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                        ) { Text("CC") }
+                            modifier = Modifier.height(28.dp),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                        ) {
+                            Text("CC", fontSize = 10.sp, lineHeight = 11.sp)
+                        }
 
                         DropdownMenu(
                             expanded = showTrackDialog && trackDialogType == C.TRACK_TYPE_TEXT,
@@ -1347,8 +1350,11 @@ fun M3UStudioApp() {
                                 playerControlsActivity++
                                 showTrackDialog(C.TRACK_TYPE_AUDIO, "Audio")
                             },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                        ) { Text("🔊") }
+                            modifier = Modifier.height(28.dp),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                        ) {
+                            Text("🔊", fontSize = 10.sp, lineHeight = 11.sp)
+                        }
 
                         DropdownMenu(
                             expanded = showTrackDialog && trackDialogType == C.TRACK_TYPE_AUDIO,
@@ -1368,8 +1374,11 @@ fun M3UStudioApp() {
                             playerControlsActivity++
                             isFullscreen = !isFullscreen
                         },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                    ) { Text(if (fullscreen) "⛶ Keluar" else "⛶") }
+                        modifier = Modifier.height(28.dp),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                    ) {
+                        Text("⛶", fontSize = 11.sp, lineHeight = 12.sp)
+                    }
                 }
             }
 
