@@ -536,6 +536,7 @@ fun M3UStudioApp() {
     var channelSearch by remember { mutableStateOf("") }
     var debouncedChannelSearch by remember { mutableStateOf("") }
     var showChannelSearch by remember { mutableStateOf(true) }
+    var alternativeMenuChannelId by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(searchQuery) {
         delay(300)
@@ -3703,6 +3704,9 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 items(playerChannels, key = { it.id }) { channel ->
                                     val isCurrent = playingChannel?.id == channel.id
                                     val status = streamStatus[channel.id]
+                                    val alternativeFeeds = remember(channel.id, channels) {
+                                        M3uFeedGroups.alternativesFor(channel, channels)
+                                    }
                                     SwipeToRevealDelete(
                                         onDelete = {
                                             deleteChannelsKeepingNavigation(setOf(channel.id))
@@ -3812,6 +3816,54 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                             color = MaterialTheme.colorScheme.primary,
                                                             fontWeight = FontWeight.Bold
                                                         )
+                                                    }
+                                                    if (alternativeFeeds.isNotEmpty()) {
+                                                        Box {
+                                                            TextButton(
+                                                                onClick = { alternativeMenuChannelId = channel.id },
+                                                                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+                                                            ) {
+                                                                Text(
+                                                                    "ALT ${alternativeFeeds.size}",
+                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                    color = MaterialTheme.colorScheme.tertiary
+                                                                )
+                                                            }
+                                                            DropdownMenu(
+                                                                expanded = alternativeMenuChannelId == channel.id,
+                                                                onDismissRequest = { alternativeMenuChannelId = null }
+                                                            ) {
+                                                                DropdownMenuItem(
+                                                                    text = {
+                                                                        Text(
+                                                                            "Sumber alternatif (${alternativeFeeds.size})",
+                                                                            fontWeight = FontWeight.Bold
+                                                                        )
+                                                                    },
+                                                                    onClick = { alternativeMenuChannelId = null },
+                                                                    enabled = false
+                                                                )
+                                                                alternativeFeeds.forEach { alternative ->
+                                                                    DropdownMenuItem(
+                                                                        text = {
+                                                                            Column {
+                                                                                Text("${alternative.channelNumber}. ${alternative.name}")
+                                                                                Text(
+                                                                                    alternative.streamType + " • " +
+                                                                                        alternative.category.ifBlank { "Uncategorized" },
+                                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                                                )
+                                                                            }
+                                                                        },
+                                                                        onClick = {
+                                                                            alternativeMenuChannelId = null
+                                                                            playChannel(alternative)
+                                                                        }
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }
