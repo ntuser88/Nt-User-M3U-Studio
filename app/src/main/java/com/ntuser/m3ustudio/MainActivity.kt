@@ -82,6 +82,7 @@ import java.net.URL
 
 class MainActivity : ComponentActivity() {
     var remoteKeyHandler: ((KeyEvent) -> Boolean)? = null
+    private var mediaControllerFuture: com.google.common.util.concurrent.ListenableFuture<androidx.media3.session.MediaController>? = null
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (remoteKeyHandler?.invoke(event) == true) return true
@@ -99,7 +100,35 @@ class MainActivity : ComponentActivity() {
                 1001
             )
         }
+        val sessionToken = androidx.media3.session.SessionToken(
+            this,
+            android.content.ComponentName(this, M3uPlaybackService::class.java)
+        )
+        val controllerFuture = androidx.media3.session.MediaController.Builder(
+            this,
+            sessionToken
+        ).buildAsync()
+        mediaControllerFuture = controllerFuture
+        controllerFuture.addListener(
+            {
+                try {
+                    controllerFuture.get()
+                } catch (_: Exception) {
+                    // Sambungan media akan dicuba semula apabila aplikasi dibuka semula.
+                }
+            },
+            java.util.concurrent.Executor { command -> runOnUiThread(command) }
+        )
+
         setContent { M3UStudioApp() }
+    }
+
+    override fun onDestroy() {
+        mediaControllerFuture?.let {
+            androidx.media3.session.MediaController.releaseFuture(it)
+        }
+        mediaControllerFuture = null
+        super.onDestroy()
     }
 }
 
