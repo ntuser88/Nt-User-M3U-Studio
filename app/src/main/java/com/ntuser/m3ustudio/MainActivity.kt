@@ -1997,8 +1997,8 @@ fun M3UStudioApp() {
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.Bold
                                             )
-                                            Spacer(Modifier.weight(1f))
                                             LandscapeCategorySelector()
+                                            Spacer(Modifier.weight(1f))
                                             Text(
                                                 "${playerChannels.size} saluran",
                                                 color = Color.White.copy(alpha = 0.65f),
