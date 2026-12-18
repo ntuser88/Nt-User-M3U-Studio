@@ -5562,6 +5562,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                             }
                         }
                     }
+                    }
 
                 else {
                     // =================================================
