@@ -67,12 +67,11 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.4")
     implementation("androidx.documentfile:documentfile:1.0.1")
 
-    // Media3 1.9.4 includes the buffered-percentage overflow crash fix.
-    implementation("androidx.media3:media3-exoplayer:1.9.4")
-    implementation("androidx.media3:media3-ui:1.9.4")
-    implementation("androidx.media3:media3-session:1.9.4")
-    implementation("androidx.media3:media3-exoplayer-hls:1.9.4")
-    implementation("androidx.media3:media3-exoplayer-dash:1.9.4")
+        implementation("androidx.media3:media3-exoplayer:1.8.0")
+    implementation("androidx.media3:media3-ui:1.8.0")
+    implementation("androidx.media3:media3-session:1.8.0")
+    implementation("androidx.media3:media3-exoplayer-hls:1.8.0")
+    implementation("androidx.media3:media3-exoplayer-dash:1.8.0")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 }
