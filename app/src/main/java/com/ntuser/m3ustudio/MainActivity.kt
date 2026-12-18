@@ -6454,7 +6454,7 @@ private fun PortraitMiniPlayerPanel(
                 modifier = Modifier.fillMaxWidth().height(170.dp),
                 factory = { viewContext ->
                     PlayerView(viewContext).apply {
-                        player = M3uPlayer.getPlayer(viewContext)
+                        this.player = M3uPlayer.getPlayer(viewContext)
                         useController = true
                         setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
                         setShutterBackgroundColor(android.graphics.Color.BLACK)
