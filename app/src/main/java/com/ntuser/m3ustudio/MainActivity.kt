@@ -5500,6 +5500,8 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         }
                                     }
                                 }
+                                }
+                            }
                             Text(
                                 "Dipaparkan: ${sortedChannels.size} saluran",
                                 style = MaterialTheme.typography.labelMedium,
