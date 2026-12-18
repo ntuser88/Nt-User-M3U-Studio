@@ -16,6 +16,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider
@@ -736,7 +737,13 @@ object M3uPlayer {
             val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
                 .setDrmSessionManagerProvider(drmProvider)
 
+            // Cuba decoder alternatif jika codec utama peranti gagal dimulakan.
+            // Ini membantu keserasian DASH pada peranti dengan sokongan codec terhad.
+            val renderersFactory = DefaultRenderersFactory(appContext!!)
+                .setEnableDecoderFallback(true)
+
             player = ExoPlayer.Builder(appContext!!)
+                .setRenderersFactory(renderersFactory)
                 .setMediaSourceFactory(mediaSourceFactory)
                 .build()
                 .apply {
@@ -864,7 +871,12 @@ object M3uPlayer {
             val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
                 .setDrmSessionManagerProvider(drmProvider)
 
+            // Gunakan fallback decoder yang sama untuk pemain kedua.
+            val renderersFactory = DefaultRenderersFactory(app)
+                .setEnableDecoderFallback(true)
+
             multiViewPlayer = ExoPlayer.Builder(app)
+                .setRenderersFactory(renderersFactory)
                 .setMediaSourceFactory(mediaSourceFactory)
                 .build()
                 .apply {
