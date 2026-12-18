@@ -750,10 +750,7 @@ fun M3UStudioApp() {
     val playlistListState = rememberLazyListState()
     var hasRestoredLastChannel by remember { mutableStateOf(false) }
     var playingChannel by remember { mutableStateOf<M3uChannel?>(null) }
-    var showPlaylistMiniPlayer by remember { mutableStateOf(false) }
-    LaunchedEffect(selectedTab, isLandscape) {
-        if (selectedTab != 1 || !isLandscape) showPlaylistMiniPlayer = false
-    }
+    var showPortraitMiniPlayer by remember { mutableStateOf(false) }
     var multiViewChannel by remember { mutableStateOf<M3uChannel?>(null) }
     LaunchedEffect(selectedLandscapeMode, selectedTab, isLandscape) {
         if (selectedLandscapeMode != "Multi-View" || selectedTab != 0 || !isLandscape) {
@@ -4816,11 +4813,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         DeadChannelsPanel(
                                             channels = deadChannels,
                                             onMarkLive = { channel -> updateStreamStatus(channel.id, "LIVE") },
-                                            onPlay = { channel ->
-                                                playChannel(channel)
-                                                showPlaylistMiniPlayer = true
-                                            },
-                                            showPlayButton = true,
                                             onDelete = { channel -> deleteChannelsKeepingNavigation(setOf(channel.id)) },
                                             onDeleteAll = { deleteChannelsKeepingNavigation(deadChannels.map { it.id }.toSet()) }
                                         )
@@ -5034,51 +5026,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         }
                                     }
 
-                                    if (showPlaylistMiniPlayer && isLandscape && playingChannel != null) {
-                                        Surface(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            shape = RoundedCornerShape(9.dp),
-                                            color = MaterialTheme.colorScheme.surfaceVariant,
-                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
-                                        ) {
-                                            Column(modifier = Modifier.padding(5.dp)) {
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Text(
-                                                        "▶  ${playingChannel?.name ?: "Mini Player"}",
-                                                        modifier = Modifier.weight(1f),
-                                                        style = MaterialTheme.typography.labelMedium,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    Text(
-                                                        M3uPlayer.playbackStatus.value,
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        maxLines = 1
-                                                    )
-                                                }
-                                                VideoPlayerPanel(
-                                                    modifier = Modifier.fillMaxWidth().height(118.dp),
-                                                    showController = false,
-                                                    showAuxiliaryOverlays = false
-                                                )
-                                                if (M3uPlayer.playbackError.value.isNotBlank()) {
-                                                    Text(
-                                                        M3uPlayer.playbackError.value,
-                                                        color = MaterialTheme.colorScheme.error,
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        maxLines = 2,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-
                                     Text(
                                         "Dipaparkan: ${sortedChannels.size} saluran",
                                         style = MaterialTheme.typography.labelMedium,
@@ -5119,8 +5066,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                 },
                                                 onPlay = {
                                                     playChannel(channel)
-                                                    if (isLandscape) showPlaylistMiniPlayer = true
-                                                    else selectedTab = 0
+                                                    selectedTab = 0
                                                 },
                                                 onCheck = { checkSingleStream(channel) },
                                                 onEdit = { editingChannel = channel },
@@ -5172,6 +5118,13 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 }) {
                                     Text(if (selectionMode) "Batal" else "Pilih")
                                 }
+                            }
+
+                            if (showPortraitMiniPlayer && playingChannel != null) {
+                                PortraitMiniPlayerPanel(
+                                    channelName = playingChannel?.name.orEmpty(),
+                                    onClose = { showPortraitMiniPlayer = false }
+                                )
                             }
 
                             Row(
@@ -5367,8 +5320,10 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 DeadChannelsPanel(
                                     channels = deadChannels,
                                     onMarkLive = { channel -> updateStreamStatus(channel.id, "LIVE") },
-                                    onPlay = { channel -> playChannel(channel); selectedTab = 0 },
-                                    showPlayButton = false,
+                                    onPlay = { channel ->
+                                        playChannel(channel)
+                                        showPortraitMiniPlayer = true
+                                    },
                                     onDelete = { channel -> deleteChannelsKeepingNavigation(setOf(channel.id)) },
                                     onDeleteAll = { deleteChannelsKeepingNavigation(deadChannels.map { it.id }.toSet()) }
                                 )
@@ -5535,10 +5490,8 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                 else selectedIds - channel.id
                                         },
                                         onPlay = {
-                                            playingChannel = channel
-                                            showPlaybackError = false
-                                            M3uPlayer.play(context, channel)
-                                            selectedTab = 0
+                                            playChannel(channel)
+                                            showPortraitMiniPlayer = true
                                         },
                                         onCheck = { checkSingleStream(channel) },
                                         onEdit = { editingChannel = channel },
@@ -6358,8 +6311,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
 private fun DeadChannelsPanel(
     channels: List<M3uChannel>,
     onMarkLive: (M3uChannel) -> Unit,
-    onPlay: (M3uChannel) -> Unit,
-    showPlayButton: Boolean,
+    onPlay: ((M3uChannel) -> Unit)? = null,
     onDelete: (M3uChannel) -> Unit,
     onDeleteAll: () -> Unit
 ) {
@@ -6437,13 +6389,13 @@ private fun DeadChannelsPanel(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            if (showPlayButton) {
+                            if (onPlay != null) {
                                 IconButton(
-                                    onClick = { onPlay(channel) },
+                                    onClick = { onPlay.invoke(channel) },
                                     modifier = Modifier.size(32.dp)
                                 ) {
                                     Text("▶", color = MaterialTheme.colorScheme.primary,
-                                        style = MaterialTheme.typography.labelMedium)
+                                        style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                             TextButton(
@@ -6463,6 +6415,57 @@ private fun DeadChannelsPanel(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PortraitMiniPlayerPanel(
+    channelName: String,
+    onClose: () -> Unit
+) {
+    val context = LocalContext.current
+    val player = remember(context) { M3uPlayer.getPlayer(context) }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
+    ) {
+        Column(modifier = Modifier.padding(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    channelName,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                IconButton(onClick = onClose, modifier = Modifier.size(30.dp)) {
+                    Text("✕", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            AndroidView(
+                modifier = Modifier.fillMaxWidth().height(170.dp),
+                factory = { viewContext ->
+                    PlayerView(viewContext).apply {
+                        player = M3uPlayer.getPlayer(viewContext)
+                        useController = true
+                        setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
+                        setShutterBackgroundColor(android.graphics.Color.BLACK)
+                        setBackgroundColor(android.graphics.Color.BLACK)
+                    }
+                },
+                update = { playerView ->
+                    if (playerView.player !== player) playerView.player = player
+                    playerView.useController = true
+                }
+            )
         }
     }
 }
