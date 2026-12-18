@@ -1124,6 +1124,7 @@ fun M3UStudioApp() {
             availableCategoryNames.filter { it !in manualCategoryOrder }
     }
     val allCategoryNames = listOf("Semua") + orderedCategoryNames
+    val landscapeCategoryNames = listOf("Semua", "Kegemaran", "Terkini") + orderedCategoryNames
     val visiblePlayerCategoryNames = orderedCategoryNames.filterNot { it in hiddenPlayerCategories }
 
     val selectedPlaylist = importedPlaylists.firstOrNull {
@@ -1566,7 +1567,7 @@ fun M3UStudioApp() {
                 expanded = showLandscapeCategoryMenu,
                 onDismissRequest = { showLandscapeCategoryMenu = false }
             ) {
-                allCategoryNames.forEach { category ->
+                landscapeCategoryNames.forEach { category ->
                     DropdownMenuItem(
                         text = {
                             Text(if (selectedCategoryFilter == category) "✓  $category" else category)
