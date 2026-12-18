@@ -63,6 +63,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -1553,22 +1555,12 @@ fun M3UStudioApp() {
                 color = MaterialTheme.colorScheme.primary,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Text("☷", color = MaterialTheme.colorScheme.onPrimary,
-                        fontWeight = FontWeight.Bold)
-                    Text(
-                        selectedCategoryFilter,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text("▾", color = MaterialTheme.colorScheme.onPrimary)
-                }
+                Icon(
+                    imageVector = Icons.Default.Folder,
+                    contentDescription = "Pilih kategori",
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.padding(9.dp).size(20.dp)
+                )
             }
             DropdownMenu(
                 expanded = showLandscapeCategoryMenu,
