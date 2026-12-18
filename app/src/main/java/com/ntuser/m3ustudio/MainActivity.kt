@@ -755,6 +755,24 @@ fun M3UStudioApp() {
             multiViewChannel = null
         }
     }
+
+    // View 2 memainkan saluran selepas saluran utama dalam susunan playlist.
+    // Ia bergerak serentak apabila saluran utama bertukar.
+    LaunchedEffect(selectedLandscapeMode, selectedTab, isLandscape, playingChannel?.id, channels) {
+        if (selectedLandscapeMode == "Multi-View" && selectedTab == 0 && isLandscape) {
+            val mainIndex = channels.indexOfFirst { it.id == playingChannel?.id }
+            if (mainIndex >= 0 && channels.size > 1) {
+                val nextChannel = channels[(mainIndex + 1) % channels.size]
+                if (nextChannel.id != multiViewChannel?.id) {
+                    multiViewChannel = nextChannel
+                    M3uPlayer.playMultiView(context, nextChannel)
+                }
+            } else if (channels.size <= 1) {
+                M3uPlayer.stopMultiView()
+                multiViewChannel = null
+            }
+        }
+    }
     var multiViewSearch by remember { mutableStateOf("") }
     var richCenterSearch by remember { mutableStateOf("") }
     var multiViewFilter by remember { mutableStateOf("Semua") }
