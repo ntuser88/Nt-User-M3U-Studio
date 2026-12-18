@@ -5564,11 +5564,10 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                     }
                 }
 
-                // =================================================
-                // TAB 3: SETTINGS
-                // =================================================
-
                 else {
+                    // =================================================
+                    // TAB 3: SETTINGS
+                    // =================================================
                     if (isLandscape) {
                         Row(
                             modifier = Modifier.fillMaxSize().padding(padding),
