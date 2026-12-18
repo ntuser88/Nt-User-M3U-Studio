@@ -5562,9 +5562,8 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                             }
                         }
                     }
-                    }
+                    } else {
 
-                else {
                     // =================================================
                     // TAB 3: SETTINGS
                     // =================================================
