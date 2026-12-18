@@ -1568,9 +1568,14 @@ fun M3UStudioApp() {
                 onDismissRequest = { showLandscapeCategoryMenu = false }
             ) {
                 landscapeCategoryNames.forEach { category ->
+                    val categoryLabel = when (category) {
+                        "Kegemaran" -> "Fav"
+                        "Terkini" -> "Recent"
+                        else -> category
+                    }
                     DropdownMenuItem(
                         text = {
-                            Text(if (selectedCategoryFilter == category) "✓  $category" else category)
+                            Text(if (selectedCategoryFilter == category) "✓  $categoryLabel" else categoryLabel)
                         },
                         onClick = {
                             selectedCategoryFilter = category
