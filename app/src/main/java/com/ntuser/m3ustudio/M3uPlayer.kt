@@ -292,6 +292,33 @@ object M3uPlayer {
             value.startsWith("https://", true)
     }
 
+    // Saluran yang diketahui boleh menyebabkan crash pada sesetengah peranti.
+    // Tolak sebelum ExoPlayer menerima sumber media tersebut.
+    private fun isKnownUnstableChannel(channel: M3uChannel, url: String): Boolean {
+        val name = channel.name.trim().lowercase()
+        val source = url.lowercase()
+        return name == "history us" ||
+            name == "nat geo sharks" ||
+            "corus-history.isml" in source ||
+            "c9sshqw4lf" in source
+    }
+
+    private fun rejectKnownUnstableChannel(
+        context: Context,
+        channel: M3uChannel,
+        url: String
+    ): Boolean {
+        if (!isKnownUnstableChannel(channel, url)) return false
+
+        val message = "Saluran ini ditandakan bermasalah dan tidak dimainkan untuk melindungi kestabilan aplikasi."
+        playbackStatus.value = "Saluran disekat"
+        playbackError.value = message
+        errorDetailDiagnostic = "Main balik tidak dimulakan. Saluran ini berada dalam senarai sumber tidak stabil."
+        refreshDiagnostics()
+        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        return true
+    }
+
     // ---------------------------------------------------------
     // DIAGNOSTIK DRM
     // ---------------------------------------------------------
@@ -777,6 +804,8 @@ object M3uPlayer {
                 return
             }
 
+            if (rejectKnownUnstableChannel(context, channel, url)) return
+
             playbackError.value = ""
             videoMetaDiagnostic = ""
             firstFrameRendered = false
@@ -902,6 +931,8 @@ object M3uPlayer {
                 Toast.makeText(context, "URI saluran kedua tidak sah", Toast.LENGTH_SHORT).show()
                 return
             }
+
+            if (rejectKnownUnstableChannel(context, channel, url)) return
 
             val mediaHeaders = buildMediaHeaders(channel, pipeHeaders)
             val drmHeaders = buildDrmLicenseHeaders(channel)
