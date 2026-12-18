@@ -167,8 +167,10 @@ object M3uParser {
                 line.startsWith("https://", true) ||
                 line.startsWith("file://", true) ||
                 line.startsWith("content://", true) -> {
+                    // Simpan saluran apabila #EXTINF seterusnya ditemui atau di hujung fail.
+                    // Ini membolehkan arahan seperti #EXTVLCOPT yang diletakkan selepas URL
+                    // masih dikaitkan dengan saluran yang betul.
                     url = line
-                    saveChannel()
                 }
             }
         }
