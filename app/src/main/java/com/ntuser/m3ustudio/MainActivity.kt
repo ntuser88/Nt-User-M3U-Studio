@@ -879,6 +879,21 @@ fun M3UStudioApp() {
             }
         }
         M3uPlayer.play(context, channel)
+
+        // Apabila Player 1 memilih saluran dalam Multi-View,
+        // terus mulakan View 2 dengan saluran seterusnya dalam playlist.
+        if (selectedLandscapeMode == "Multi-View" && selectedTab == 0 && isLandscape) {
+            val mainIndex = channels.indexOfFirst { it.id == channel.id }
+            if (mainIndex >= 0 && channels.size > 1) {
+                val nextChannel = channels[(mainIndex + 1) % channels.size]
+                multiViewChannel = nextChannel
+                M3uPlayer.playMultiView(context, nextChannel)
+            } else {
+                M3uPlayer.stopMultiView()
+                multiViewChannel = null
+            }
+        }
+
         showPlayerControls = true
         playerControlsActivity++
     }
