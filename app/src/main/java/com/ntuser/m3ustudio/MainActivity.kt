@@ -906,10 +906,13 @@ fun M3UStudioApp() {
             val lastId = navigationChannelId
             val lastChannel = channels.firstOrNull { it.id == lastId }
             if (lastChannel != null) {
-                // Telefon kekal menyambung semula saluran terakhir secara automatik.
-                // Di Android TV, tunggu pilihan pengguna supaya decoder video tidak
-                // dimulakan serentak dengan pembinaan paparan utama.
-                if (!isAndroidTv) playChannel(lastChannel)
+                // Jangan auto-play DASH semasa aplikasi dibuka kerana sesetengah
+                // sumber/decoder DASH boleh menyebabkan aplikasi crash ketika startup.
+                // Saluran DASH masih boleh dimainkan secara manual oleh pengguna.
+                // Di Android TV, tunggu pilihan pengguna seperti biasa.
+                if (!isAndroidTv && lastChannel.streamType != "DASH") {
+                    playChannel(lastChannel)
+                }
             } else if (lastId != null) {
                 navigationChannelId = null
                 lastPlayedPrefs.edit().remove("last_channel_id").apply()
