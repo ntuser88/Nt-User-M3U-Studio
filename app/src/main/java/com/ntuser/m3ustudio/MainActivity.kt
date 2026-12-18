@@ -750,6 +750,7 @@ fun M3UStudioApp() {
     val playlistListState = rememberLazyListState()
     var hasRestoredLastChannel by remember { mutableStateOf(false) }
     var playingChannel by remember { mutableStateOf<M3uChannel?>(null) }
+    var showPortraitMiniPlayer by remember { mutableStateOf(false) }
     var multiViewChannel by remember { mutableStateOf<M3uChannel?>(null) }
     LaunchedEffect(selectedLandscapeMode, selectedTab, isLandscape) {
         if (selectedLandscapeMode != "Multi-View" || selectedTab != 0 || !isLandscape) {
@@ -5119,6 +5120,13 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 }
                             }
 
+                            if (showPortraitMiniPlayer && playingChannel != null) {
+                                PortraitMiniPlayerPanel(
+                                    channelName = playingChannel?.name.orEmpty(),
+                                    onClose = { showPortraitMiniPlayer = false }
+                                )
+                            }
+
                             Row(
                                 modifier = Modifier.fillMaxWidth()
                                     .horizontalScroll(rememberScrollState()),
@@ -5312,6 +5320,10 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                 DeadChannelsPanel(
                                     channels = deadChannels,
                                     onMarkLive = { channel -> updateStreamStatus(channel.id, "LIVE") },
+                                    onPlay = { channel ->
+                                        playChannel(channel)
+                                        showPortraitMiniPlayer = true
+                                    },
                                     onDelete = { channel -> deleteChannelsKeepingNavigation(setOf(channel.id)) },
                                     onDeleteAll = { deleteChannelsKeepingNavigation(deadChannels.map { it.id }.toSet()) }
                                 )
@@ -5478,10 +5490,8 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                 else selectedIds - channel.id
                                         },
                                         onPlay = {
-                                            playingChannel = channel
-                                            showPlaybackError = false
-                                            M3uPlayer.play(context, channel)
-                                            selectedTab = 0
+                                            playChannel(channel)
+                                            showPortraitMiniPlayer = true
                                         },
                                         onCheck = { checkSingleStream(channel) },
                                         onEdit = { editingChannel = channel },
@@ -6301,6 +6311,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
 private fun DeadChannelsPanel(
     channels: List<M3uChannel>,
     onMarkLive: (M3uChannel) -> Unit,
+    onPlay: ((M3uChannel) -> Unit)? = null,
     onDelete: (M3uChannel) -> Unit,
     onDeleteAll: () -> Unit
 ) {
@@ -6378,6 +6389,15 @@ private fun DeadChannelsPanel(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            if (onPlay != null) {
+                                IconButton(
+                                    onClick = { onPlay.invoke(channel) },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Text("▶", color = MaterialTheme.colorScheme.primary,
+                                        style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
                             TextButton(
                                 onClick = { onMarkLive(channel) },
                                 contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
@@ -6395,6 +6415,57 @@ private fun DeadChannelsPanel(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PortraitMiniPlayerPanel(
+    channelName: String,
+    onClose: () -> Unit
+) {
+    val context = LocalContext.current
+    val player = remember(context) { M3uPlayer.getPlayer(context) }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
+    ) {
+        Column(modifier = Modifier.padding(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    channelName,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                IconButton(onClick = onClose, modifier = Modifier.size(30.dp)) {
+                    Text("✕", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            AndroidView(
+                modifier = Modifier.fillMaxWidth().height(170.dp),
+                factory = { viewContext ->
+                    PlayerView(viewContext).apply {
+                        player = M3uPlayer.getPlayer(viewContext)
+                        useController = true
+                        setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
+                        setShutterBackgroundColor(android.graphics.Color.BLACK)
+                        setBackgroundColor(android.graphics.Color.BLACK)
+                    }
+                },
+                update = { playerView ->
+                    if (playerView.player !== player) playerView.player = player
+                    playerView.useController = true
+                }
+            )
         }
     }
 }
