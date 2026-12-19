@@ -2825,15 +2825,11 @@ fun M3UStudioApp() {
                                         )
                                     }
                                     Spacer(Modifier.weight(1f))
-                                    OutlinedButton(
-                                        onClick = { showExitConfirmation = true },
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 3.dp)
-                                    ) { Text("EXIT") }
                                     Box {
                                         OutlinedButton(
                                             onClick = { showMultiViewLayoutMenu = true },
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 3.dp)
-                                        ) { Text("▦  Layout") }
+                                            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 3.dp)
+                                        ) { Text("▦") }
                                         DropdownMenu(
                                             expanded = showMultiViewLayoutMenu,
                                             onDismissRequest = { showMultiViewLayoutMenu = false }
