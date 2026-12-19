@@ -2806,7 +2806,7 @@ fun M3UStudioApp() {
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        "▣  M3U Studio",
+                                        "M3U Studio",
                                         color = MaterialTheme.colorScheme.primary,
                                         style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.Black
