@@ -3764,7 +3764,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         SwipeToRevealDelete(
                                             onDelete = {
                                                 requestDeleteChannels(setOf(channel.id))
-                                                Toast.makeText(context, "Saluran dipadam", Toast.LENGTH_SHORT).show()
                                             }
                                         ) {
                                         Surface(
@@ -5073,14 +5072,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
 
                                                     requestDeleteChannels(setOf(channel.id))
 
-                                                    Toast.makeText(
-
-                                                        context, "Saluran dipadam",
-
-                                                        Toast.LENGTH_SHORT
-
-                                                    ).show()
-
                                                 }
                                             )
                                         }
@@ -5433,10 +5424,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                         requestDeleteChannels(selectedIds)
                                                         selectedIds = emptySet()
                                                         selectionMode = false
-                                                        Toast.makeText(
-                                                            context, "Saluran dipadam",
-                                                            Toast.LENGTH_SHORT
-                                                        ).show()
                                                     }
                                                 },
                                                 enabled = selectedIds.isNotEmpty()
@@ -5497,14 +5484,6 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         onDelete = {
 
                                             requestDeleteChannels(setOf(channel.id))
-
-                                            Toast.makeText(
-
-                                                context, "Saluran dipadam",
-
-                                                Toast.LENGTH_SHORT
-
-                                            ).show()
 
                                         }
                                     )
