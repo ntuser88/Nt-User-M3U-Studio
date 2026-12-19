@@ -1550,21 +1550,16 @@ fun M3UStudioApp() {
     @Composable
     fun LandscapeCategorySelector() {
         Box {
-            Surface(
-                modifier = Modifier.clickable {
-                    showLandscapeCategoryMenu = true
-                }.focusable(),
-                shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.primary,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Folder,
-                    contentDescription = "Pilih kategori",
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.padding(9.dp).size(20.dp)
-                )
-            }
+            Icon(
+                imageVector = Icons.Default.Folder,
+                contentDescription = "Pilih kategori",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clickable { showLandscapeCategoryMenu = true }
+                    .focusable()
+                    .padding(9.dp)
+                    .size(20.dp)
+            )
             DropdownMenu(
                 expanded = showLandscapeCategoryMenu,
                 onDismissRequest = { showLandscapeCategoryMenu = false }
