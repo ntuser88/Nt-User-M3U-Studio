@@ -666,6 +666,7 @@ fun M3UStudioApp() {
         mutableStateOf<M3uImportedPlaylist?>(null)
     }
     var playlistRenameName by remember { mutableStateOf("") }
+    var pendingDeleteChannelIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     var searchQuery by remember { mutableStateOf("") }
     var debouncedSearchQuery by remember { mutableStateOf("") }
@@ -1330,7 +1331,7 @@ fun M3UStudioApp() {
         if (targetIndex >= 0) playlistListState.scrollToItem(targetIndex)
     }
 
-    fun deleteChannelsKeepingNavigation(ids: Set<String>) {
+    fun performDeleteChannels(ids: Set<String>) {
         if (ids.isEmpty()) return
         val removesNavigation = navigationChannelId in ids
         val currentIndex = sortedChannels.indexOfFirst { it.id == navigationChannelId }
@@ -1357,6 +1358,10 @@ fun M3UStudioApp() {
                 M3uPlayer.stop()
             }
         }
+    }
+
+    fun requestDeleteChannels(ids: Set<String>) {
+        if (ids.isNotEmpty()) pendingDeleteChannelIds = ids
     }
 
     val categoriesMap = channels.groupBy {
@@ -3758,7 +3763,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
 
                                         SwipeToRevealDelete(
                                             onDelete = {
-                                                deleteChannelsKeepingNavigation(setOf(channel.id))
+                                                requestDeleteChannels(setOf(channel.id))
                                                 Toast.makeText(context, "Saluran dipadam", Toast.LENGTH_SHORT).show()
                                             }
                                         ) {
@@ -4129,7 +4134,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
 
                                         SwipeToRevealDelete(
                                             onDelete = {
-                                                deleteChannelsKeepingNavigation(setOf(channel.id))
+                                                requestDeleteChannels(setOf(channel.id))
                                                 Toast.makeText(context, "Saluran dipadam", Toast.LENGTH_SHORT).show()
                                             }
                                         ) {
@@ -4515,7 +4520,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                     val alternativeFeeds = alternativeFeedMap[channel.id].orEmpty()
                                     SwipeToRevealDelete(
                                         onDelete = {
-                                            deleteChannelsKeepingNavigation(setOf(channel.id))
+                                            requestDeleteChannels(setOf(channel.id))
                                             Toast.makeText(context, "Saluran dipadam", Toast.LENGTH_SHORT).show()
                                         }
                                     ) {
@@ -4807,8 +4812,8 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         DeadChannelsPanel(
                                             channels = deadChannels,
                                             onMarkLive = { channel -> updateStreamStatus(channel.id, "LIVE") },
-                                            onDelete = { channel -> deleteChannelsKeepingNavigation(setOf(channel.id)) },
-                                            onDeleteAll = { deleteChannelsKeepingNavigation(deadChannels.map { it.id }.toSet()) }
+                                            onDelete = { channel -> requestDeleteChannels(setOf(channel.id)) },
+                                            onDeleteAll = { requestDeleteChannels(deadChannels.map { it.id }.toSet()) }
                                         )
                                     }
 
@@ -5003,7 +5008,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                     TextButton(
                                                         onClick = {
                                                             if (selectedIds.isNotEmpty()) {
-                                                                deleteChannelsKeepingNavigation(selectedIds)
+                                                                requestDeleteChannels(selectedIds)
                                                                 selectedIds = emptySet()
                                                                 selectionMode = false
                                                             }
@@ -5066,7 +5071,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                                 onEdit = { editingChannel = channel },
                                                 onDelete = {
 
-                                                    deleteChannelsKeepingNavigation(setOf(channel.id))
+                                                    requestDeleteChannels(setOf(channel.id))
 
                                                     Toast.makeText(
 
@@ -5318,8 +5323,8 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         playChannel(channel)
                                         showPortraitMiniPlayer = true
                                     },
-                                    onDelete = { channel -> deleteChannelsKeepingNavigation(setOf(channel.id)) },
-                                    onDeleteAll = { deleteChannelsKeepingNavigation(deadChannels.map { it.id }.toSet()) }
+                                    onDelete = { channel -> requestDeleteChannels(setOf(channel.id)) },
+                                    onDeleteAll = { requestDeleteChannels(deadChannels.map { it.id }.toSet()) }
                                 )
                             }
 
@@ -5425,7 +5430,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                             TextButton(
                                                 onClick = {
                                                     if (selectedIds.isNotEmpty()) {
-                                                        deleteChannelsKeepingNavigation(selectedIds)
+                                                        requestDeleteChannels(selectedIds)
                                                         selectedIds = emptySet()
                                                         selectionMode = false
                                                         Toast.makeText(
@@ -5491,7 +5496,7 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                                         onEdit = { editingChannel = channel },
                                         onDelete = {
 
-                                            deleteChannelsKeepingNavigation(setOf(channel.id))
+                                            requestDeleteChannels(setOf(channel.id))
 
                                             Toast.makeText(
 
@@ -5748,6 +5753,44 @@ Diagnostik: ${M3uPlayer.playbackDiagnostics.value}
                     },
                     dismissButton = {
                         TextButton(onClick = { playlistToRename = null }) {
+                            Text("Batal")
+                        }
+                    }
+                )
+            }
+
+            // =====================================================
+            // DIALOG PENGESAHAN PADAM SALURAN
+            // =====================================================
+
+            if (pendingDeleteChannelIds.isNotEmpty()) {
+                AlertDialog(
+                    onDismissRequest = { pendingDeleteChannelIds = emptySet() },
+                    title = { Text("Padam saluran?") },
+                    text = {
+                        Text(
+                            if (pendingDeleteChannelIds.size == 1)
+                                "Adakah anda pasti mahu memadam saluran ini?"
+                            else
+                                "Adakah anda pasti mahu memadam ${pendingDeleteChannelIds.size} saluran yang dipilih?"
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val ids = pendingDeleteChannelIds
+                            pendingDeleteChannelIds = emptySet()
+                            performDeleteChannels(ids)
+                            Toast.makeText(
+                                context,
+                                if (ids.size == 1) "Saluran dipadam" else "${ids.size} saluran dipadam",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }) {
+                            Text("Ya, Padam", color = MaterialTheme.colorScheme.error)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { pendingDeleteChannelIds = emptySet() }) {
                             Text("Batal")
                         }
                     }
